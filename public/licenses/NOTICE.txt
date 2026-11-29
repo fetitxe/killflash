@@ -1,0 +1,15 @@
+HEXA 1.0.0
+Código propio: MIT (LICENSE en el repositorio).
+
+Bibliotecas distribuidas en la aplicación compilada:
+- Three.js 0.187.0 — MIT — https://github.com/mrdoob/three.js
+  Texto completo: THREE-LICENSE.txt
+- Manifold 3.5.5, JavaScript y WebAssembly — Apache-2.0
+  https://github.com/elalish/manifold
+  Texto completo y avisos: MANIFOLD-LICENSE.txt
+
+Se ha integrado Manifold mediante su interfaz pública sin modificar su binario
+WASM. Se empaqueta su cargador JavaScript con Vite, sin cambiar sus algoritmos.
+Las dependencias de desarrollo se resuelven en package-lock.json; no se
+redistribuye node_modules en esta entrega. Sus licencias se conservan al
+instalarlas desde npm.

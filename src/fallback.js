@@ -1,25 +1,36 @@
-import { createSection } from './geometry.js';
-const NS = 'http://www.w3.org/2000/svg';
-/** Accurate 2D fallback when a device cannot create a WebGL context. */
+export const NS = 'http://www.w3.org/2000/svg';
+export function polygonPath(polygons) { return polygons.map(poly => `M${poly.map(([x, y]) => `${x},${-y}`).join('L')}Z`).join(''); }
+export function svgElement(name, attrs = {}) {
+  const node = document.createElementNS(NS, name);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+  return node;
+}
+/** Orthographic projection computed by Manifold from the final 3D solids. */
 export function createFallback(container) {
-  const svg = document.createElementNS(NS, 'svg');
-  svg.classList.add('fallback-plan');
-  svg.setAttribute('role', 'img');
-  svg.setAttribute('aria-label', 'Planta de la rejilla generada. Vista 3D no disponible en este navegador.');
-  container.appendChild(svg);
-  return {
-    setMesh(data) {
-      const { p, outer, holes } = createSection(data.parameters);
-      const margin = p.radius * 0.2;
-      svg.setAttribute('viewBox', `${-p.radius - margin} ${-p.radius - margin} ${2 * (p.radius + margin)} ${2 * (p.radius + margin)}`);
-      const path = document.createElementNS(NS, 'path');
-      path.setAttribute('d', [outer, ...holes].map(poly => `M${poly.map(([x, y]) => `${x},${-y}`).join('L')}Z`).join(''));
-      path.setAttribute('fill-rule', 'evenodd');
-      path.setAttribute('fill', '#b9c9c9');
-      path.setAttribute('stroke', '#d7e4df');
-      path.setAttribute('stroke-width', String(p.radius * 0.002));
-      svg.replaceChildren(path);
-    },
-    setView() {}, setEdges() {}, dispose() { svg.remove(); },
-  };
+  const svg = svgElement('svg', { class: 'fallback-plan', role: 'img', 'aria-label': 'Proyección en planta de los sólidos reales. WebGL no disponible.' });
+  container.append(svg);
+  let model, options = { body: true, sleeve: true, separated: false };
+  function draw() {
+    if (!model) return; svg.replaceChildren(); const radius = model.stats.diameter / 2, margin = radius * 0.2;
+    const shift = options.separated && model.pieces.length > 1 ? model.stats.diameter * 1.15 : 0;
+    svg.setAttribute('viewBox', `${-radius - margin} ${-radius - margin} ${2 * (radius + margin) + shift} ${2 * (radius + margin)}`);
+    for (const c of model.pieces) {
+      if (!options[c.id]) continue;
+      const x = c.id === 'sleeve' ? shift : 0;
+      svg.append(svgElement('path', { d: polygonPath(c.plan), transform: `translate(${x} 0)`, 'fill-rule': 'evenodd', fill: c.color, stroke: '#d7e4df', 'stroke-width': radius * 0.002 }));
+    }
+  }
+  return { setMesh(data) { model = data; draw(); }, setOptions(value) { options = { ...options, ...value }; draw(); }, setView() {}, setEdges() {}, dispose() { svg.remove(); } };
+}
+/** Meridional section Y=0 of the exact final solid (including grid walls). */
+export function drawSection(container, model) {
+  container.replaceChildren();
+  const svg = svgElement('svg', { role: 'img', 'aria-label': 'Sección longitudinal real por Y=0. Rejilla Z=0..H, acople hacia Z negativo.' });
+  const p = model.parameters, half = model.stats.diameter / 2;
+  const minZ = Math.min(model.stats.minZ, p.lensKnown ? -p.lensDistance : model.stats.minZ), maxZ = model.stats.maxZ;
+  svg.setAttribute('viewBox', `${-half - 4} ${minZ - 4} ${2 * half + 8} ${maxZ - minZ + 8}`);
+  for (const c of model.pieces) svg.append(svgElement('path', { d: polygonPath(c.longitudinal), 'fill-rule': 'evenodd', fill: c.color, stroke: '#536775', 'stroke-width': 0.08 }));
+  svg.append(svgElement('line', { x1: -half - 2, x2: half + 2, y1: 0, y2: 0, stroke: '#d68d39', 'stroke-width': 0.15, 'stroke-dasharray': '0.6 0.5' }));
+  if (p.lensKnown) svg.append(svgElement('line', { x1: -model.dimensions.opticalFree / 2, x2: model.dimensions.opticalFree / 2, y1: -p.lensDistance, y2: -p.lensDistance, stroke: '#259bd2', 'stroke-width': 0.25, 'stroke-dasharray': '0.8 0.5' }));
+  container.append(svg);
 }

@@ -1,81 +1,79 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-export function createViewer(container) {
+export function createViewer(container, onUnavailable = () => {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setClearColor(0x111d28, 1);
-  renderer.domElement.setAttribute('aria-label', 'Modelo 3D interactivo: arrastra para girar y usa la rueda para acercar');
-  renderer.domElement.tabIndex = 0;
-  container.appendChild(renderer.domElement);
-  const scene = new THREE.Scene();
-  const camera = new THREE.OrthographicCamera(-30, 30, 30, -30, 0.1, 2000);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); renderer.setClearColor(0x111d28, 1);
+  renderer.domElement.setAttribute('aria-label', 'Modelo 3D: arrastra para girar, rueda o pellizco para zoom. Teclas + y − con el lienzo enfocado.');
+  renderer.domElement.tabIndex = 0; container.append(renderer.domElement);
+  const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-30, 30, 30, -30, 0.1, 3000);
   camera.up.set(0, 0, 1);
   let controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.enablePan = true;
-  controls.minZoom = 0.35;
-  controls.maxZoom = 8;
   scene.add(new THREE.HemisphereLight(0xe7f3ff, 0x24302d, 2.3));
-  const light = new THREE.DirectionalLight(0xffffff, 3.2);
-  light.position.set(40, -50, 100);
-  scene.add(light);
-  const fill = new THREE.DirectionalLight(0xc7f16b, 1.0);
-  fill.position.set(-50, 20, 25);
-  scene.add(fill);
-  let model, edges, stats, currentView = 'perspective', visibleEdges = true;
-  let disposed = false, frame;
-  const render = () => { if (disposed) return; controls.update(); renderer.render(scene, camera); frame = requestAnimationFrame(render); };
-  const size = () => {
-    const w = container.clientWidth, h = container.clientHeight, aspect = w / h;
-    const span = stats ? Math.max(stats.diameter, stats.height * 2) * 0.72 : 30;
-    camera.left = -span * aspect; camera.right = span * aspect;
-    camera.top = span; camera.bottom = -span;
+  const light = new THREE.DirectionalLight(0xffffff, 3.2); light.position.set(40, -50, 100); scene.add(light);
+  const fill = new THREE.DirectionalLight(0xc7f16b, 1); fill.position.set(-50, 20, 25); scene.add(fill);
+  let objects = [], model, options = { body: true, sleeve: true, separated: false, clamp: false }, currentView = 'perspective', edgesVisible = true;
+  let disposed = false, frame, extent = 40, center = new THREE.Vector3();
+  function clear() {
+    for (const object of objects) { scene.remove(object); object.geometry.dispose(); object.material.dispose(); }
+    objects = [];
+  }
+  function size() {
+    const w = Math.max(1, container.clientWidth), h = Math.max(1, container.clientHeight), aspect = w / h;
+    const span = extent * 0.75 / Math.min(1, aspect);
+    camera.left = -span * aspect; camera.right = span * aspect; camera.top = span; camera.bottom = -span;
     camera.updateProjectionMatrix(); renderer.setSize(w, h);
-  };
-  const observer = new ResizeObserver(size);
-  observer.observe(container);
+  }
   function setView(view) {
-    currentView = view;
-    const d = stats?.diameter || 40, h = stats?.height || 8;
-    const target = new THREE.Vector3(0, 0, h / 2);
+    currentView = view; const d = extent;
     camera.up.set(0, 0, 1);
-    if (view === 'top') { camera.position.set(0, 0, h / 2 + d * 2); camera.up.set(0, 1, 0); }
-    else if (view === 'front') camera.position.set(0, -d * 2, h / 2);
-    else camera.position.set(d * 1.0, -d * 1.4, h / 2 + d * 1.55);
-    // OrbitControls caches the camera-up quaternion when constructed.
-    // Recreate it after switching between Z-up 3D and Y-up plan view.
-    controls.dispose();
-    controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true; controls.minZoom = 0.35; controls.maxZoom = 8;
-    controls.target.copy(target); camera.lookAt(target); camera.zoom = 1;
-    controls.enableRotate = view === 'perspective';
-    controls.update(); size();
+    if (view === 'top') { camera.position.copy(center).add(new THREE.Vector3(0, 0, d * 3)); camera.up.set(0, 1, 0); }
+    else if (view === 'front') camera.position.copy(center).add(new THREE.Vector3(0, -d * 3, 0));
+    else camera.position.copy(center).add(new THREE.Vector3(d, -d * 1.4, d * 1.55));
+    controls.dispose(); controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; controls.minZoom = 0.35; controls.maxZoom = 8; controls.enableRotate = view === 'perspective';
+    controls.target.copy(center); camera.lookAt(center); camera.zoom = 1; controls.update(); size();
   }
-  function clearModel() {
-    if (model) { scene.remove(model); model.geometry.dispose(); model.material.dispose(); model = null; }
-    if (edges) { scene.remove(edges); edges.geometry.dispose(); edges.material.dispose(); edges = null; }
-  }
-  function setMesh(data) {
-    clearModel(); stats = data.stats;
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
-    geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
-    // Flat normals keep cell walls and top faces distinct without changing STL data.
-    const flat = geometry.toNonIndexed(); geometry.dispose(); flat.computeVertexNormals();
-    model = new THREE.Mesh(flat, new THREE.MeshStandardMaterial({ color: 0xb4c5c7, roughness: 0.57, metalness: 0.27 }));
-    scene.add(model);
-    edges = new THREE.LineSegments(new THREE.EdgesGeometry(flat, 25), new THREE.LineBasicMaterial({ color: 0x32464d, transparent: true, opacity: 0.45 }));
-    edges.visible = visibleEdges; scene.add(edges);
+  function build() {
+    clear(); if (!model) return;
+    const bounds = new THREE.Box3();
+    for (const piece of model.pieces) {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(piece.positions, 3)); geometry.setIndex(new THREE.BufferAttribute(piece.indices, 1));
+      const flat = geometry.toNonIndexed(); geometry.dispose(); flat.computeVertexNormals();
+      const mesh = new THREE.Mesh(flat, new THREE.MeshStandardMaterial({ color: piece.color, roughness: 0.57, metalness: piece.id === 'sleeve' ? 0 : 0.27 }));
+      const edge = new THREE.LineSegments(new THREE.EdgesGeometry(flat, 25), new THREE.LineBasicMaterial({ color: 0x32464d, transparent: true, opacity: 0.45 }));
+      const x = piece.id === 'sleeve' && options.separated ? model.stats.diameter * 1.15 : 0;
+      mesh.position.x = x; edge.position.x = x; mesh.visible = options[piece.id]; edge.visible = mesh.visible && edgesVisible;
+      scene.add(mesh, edge); objects.push(mesh, edge);
+      if (mesh.visible) bounds.expandByObject(mesh);
+    }
+    const p = model.parameters;
+    if (p.mode === 'slotted' && options.clamp) {
+      const t = (p.clampPosition + p.clampWidth / 2) / p.mountLength;
+      const radius = (model.dimensions.skirtOuterEntrance + t * (model.dimensions.skirtOuterEnd - model.dimensions.skirtOuterEntrance)) / 2 + 0.4;
+      const reference = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, p.clampWidth, 64, 1, true), new THREE.MeshBasicMaterial({ color: 0xf0b269, transparent: true, opacity: 0.28, side: THREE.DoubleSide, wireframe: true }));
+      reference.rotation.x = Math.PI / 2; reference.position.z = -p.mountLength + p.clampPosition + p.clampWidth / 2;
+      scene.add(reference); objects.push(reference);
+    }
+    if (p.lensKnown) {
+      const reference = new THREE.Mesh(new THREE.CircleGeometry(model.dimensions.opticalFree / 2, 64), new THREE.MeshBasicMaterial({ color: 0x6bbfee, transparent: true, opacity: 0.15, side: THREE.DoubleSide, depthWrite: false }));
+      reference.position.z = -p.lensDistance; scene.add(reference); objects.push(reference);
+    }
+    if (bounds.isEmpty()) { center.set(0, 0, 0); extent = model.stats.diameter; }
+    else { bounds.getCenter(center); const s = bounds.getSize(new THREE.Vector3()); extent = Math.max(s.x, s.y, s.z); }
     setView(currentView);
   }
-  renderer.domElement.addEventListener('webglcontextlost', event => { event.preventDefault(); document.getElementById('webgl-error').hidden = false; });
+  const observer = new ResizeObserver(size); observer.observe(container);
+  const render = () => { if (disposed) return; controls.update(); renderer.render(scene, camera); frame = requestAnimationFrame(render); };
+  renderer.domElement.addEventListener('webglcontextlost', event => { event.preventDefault(); onUnavailable(); });
   renderer.domElement.addEventListener('keydown', event => {
     if (event.key === '+' || event.key === '=') camera.zoom = Math.min(camera.zoom * 1.15, 8);
-    else if (event.key === '-') camera.zoom = Math.max(camera.zoom / 1.15, 0.35);
-    else return;
+    else if (event.key === '-') camera.zoom = Math.max(camera.zoom / 1.15, 0.35); else return;
     event.preventDefault(); camera.updateProjectionMatrix();
   });
   setView('perspective'); render();
-  return { setMesh, setView, setEdges(value) { visibleEdges = value; if (edges) edges.visible = value; }, dispose() { disposed = true; cancelAnimationFrame(frame); observer.disconnect(); controls.dispose(); clearModel(); renderer.dispose(); renderer.domElement.remove(); } };
+  return { setMesh(data) { model = data; build(); }, setView, setOptions(value) { options = { ...options, ...value }; build(); },
+    setEdges(value) { edgesVisible = value; for (const object of objects) if (object.isLineSegments) object.visible = value && objects[objects.indexOf(object) - 1].visible; },
+    dispose() { disposed = true; cancelAnimationFrame(frame); observer.disconnect(); controls.dispose(); clear(); renderer.dispose(); renderer.domElement.remove(); } };
 }

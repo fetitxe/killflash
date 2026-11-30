@@ -5,9 +5,10 @@ export const MAX_CANDIDATES = 12000;
 export const MAX_CELLS = 2000;
 const LABELS = { hexSize: 'Abertura del hexágono', diameter: 'Diámetro del alojamiento', height: 'Altura', wall: 'Pared de celda', rim: 'Pared exterior', clearance: 'Holgura', rotation: 'Rotación' };
 
-export function validateParameters(input) {
+export function validateParameters(input, { maxDiameter = 150 } = {}) {
   const p = {};
-  for (const [key, [min, max]] of Object.entries(LIMITS)) {
+  for (const [key, [min, limit]] of Object.entries(LIMITS)) {
+    const max = key === 'diameter' ? maxDiameter : limit;
     const value = input[key];
     if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
       throw new Error(`${LABELS[key]}: introduce un número entre ${min} y ${max}.`);
@@ -62,9 +63,14 @@ export function clipPolygon(poly, limits) {
   return clean;
 }
 
-export function createSection(input) {
-  const p = validateParameters(input);
+export function createSection(input, options) {
+  const p = validateParameters(input, options);
+  if (input.openingRadius !== undefined) {
+    if (!Number.isFinite(input.openingRadius) || input.openingRadius <= 0 || input.openingRadius > p.innerRadius + 1e-7) throw new Error('El paso óptico no cabe en el marco.');
+    p.innerRadius = input.openingRadius;
+  }
   const outer = [], limits = [], holes = [];
+  let closedResiduals = 0;
   for (let i = 0; i < p.segments; i++) {
     const a = 2 * Math.PI * i / p.segments;
     const b = 2 * Math.PI * (i + 0.5) / p.segments;
@@ -86,12 +92,30 @@ export function createSection(input) {
         return [co * u - si * v, si * u + co * v];
       });
       const clipped = clipPolygon(hex, limits);
-      if (clipped.length >= 3 && polygonArea(clipped) > 1e-8) holes.push(clipped);
+      if (clipped.length >= 3 && polygonArea(clipped) > 1e-8) {
+        const partial = polygonArea(clipped) < polygonArea(hex) - 1e-7;
+        if (partial && input.perimeterPolicy === 'close' && minimumWidth(clipped) < input.residualWidth) closedResiduals++;
+        else holes.push(clipped);
+      }
       if (holes.length > MAX_CELLS) throw new Error(`El límite es ${MAX_CELLS} aberturas; aumenta su tamaño.`);
     }
   }
   if (!holes.length) throw new Error('No se han generado aberturas.');
-  return { p, outer, holes };
+  return { p, outer, holes, closedResiduals };
+}
+
+/** Minimum caliper width of a convex aperture, in mm; not an area heuristic. */
+export function minimumWidth(poly) {
+  let width = Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length];
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (length < 1e-10) continue;
+    const nx = -(b[1] - a[1]) / length, ny = (b[0] - a[0]) / length;
+    const projections = poly.map(p => nx * p[0] + ny * p[1]);
+    width = Math.min(width, Math.max(...projections) - Math.min(...projections));
+  }
+  return width;
 }
 
 /** Releases every Embind object, including temporary boolean operands. */

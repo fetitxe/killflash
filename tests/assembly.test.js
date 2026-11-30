@@ -1,0 +1,259 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import Module from 'manifold-3d';
+import fs from 'node:fs';
+import { DEFAULTS, generateMesh, createSection, minimumWidth, polygonArea, validateMesh } from '../src/geometry.js';
+import { defaultsForMode, validateConfig, migrateConfig } from '../src/config.js';
+import { generateAssembly } from '../src/assembly.js';
+import { encodeSTL } from '../src/stl.js';
+import { encodeZIP } from '../src/zip.js';
+const wasm = await Module(); wasm.setup();
+const config = (mode, changes = {}) => ({ ...defaultsForMode(mode), ...changes });
+const near = (actual, expected, tolerance = 3e-4) => assert.ok(Math.abs(actual - expected) < tolerance, `${actual} ≠ ${expected}`);
+function allValid(model) {
+  for (const c of [...model.components, ...model.coupons]) {
+    assert.ok(validateMesh(c.positions, c.indices) > 0);
+    assert.ok(c.plan.length && c.longitudinal.length);
+    const data = new DataView(encodeSTL(c.positions, c.indices));
+    assert.equal(data.getUint32(80, true), c.indices.length / 3);
+    assert.equal(data.byteLength, 84 + 50 * c.triangles);
+    for (let t = 0; t < c.triangles; t++) for (let k = 0; k < 9; k++) {
+      assert.equal(data.getFloat32(84 + 50 * t + 12 + 4 * k, true), c.positions[c.indices[3 * t + Math.floor(k / 3)] * 3 + k % 3]);
+    }
+  }
+}
+/** Independent ray through the final float32 triangles, not parameter metadata. */
+function rayX(piece, z, y = 0, angle = 0) {
+  const hits = [];
+  for (let t = 0; t < piece.indices.length; t += 3) {
+    const v = [0, 1, 2].map(k => {
+      const [x, y, z] = piece.positions.subarray(piece.indices[t + k] * 3, piece.indices[t + k] * 3 + 3);
+      return [x * Math.cos(angle) + y * Math.sin(angle), -x * Math.sin(angle) + y * Math.cos(angle), z];
+    });
+    const a = v[1].map((n, k) => n - v[0][k]), b = v[2].map((n, k) => n - v[0][k]);
+    const det = a[1] * b[2] - b[1] * a[2]; if (Math.abs(det) < 1e-10) continue;
+    const u = ((y - v[0][1]) * b[2] - b[1] * (z - v[0][2])) / det;
+    const w = (a[1] * (z - v[0][2]) - (y - v[0][1]) * a[2]) / det;
+    if (u >= -1e-7 && w >= -1e-7 && u + w <= 1 + 1e-7) hits.push(v[0][0] + u * a[0] + w * b[0]);
+  }
+  return hits.filter(x => x > 0).sort((a, b) => a - b).filter((x, i, a) => !i || x - a[i - 1] > 1e-4);
+}
+
+test('v1 migration is explicit, retains eight parameters and produces the exact legacy mesh', () => {
+  for (const raw of [DEFAULTS, { ...DEFAULTS, schemaVersion: 1 }]) {
+    const { config: p, migrated } = migrateConfig(raw); assert.ok(migrated); assert.equal(p.mode, 'insert'); assert.equal(p.mountLength, 0);
+    const legacy = generateMesh(wasm, DEFAULTS), model = generateAssembly(wasm, p);
+    assert.deepEqual(model.components[0].positions, legacy.positions); assert.deepEqual(model.components[0].indices, legacy.indices);
+    assert.equal(model.stats.cells, 121); near(model.stats.totalLength, 8); allValid(model);
+  }
+  assert.throws(() => migrateConfig({ schemaVersion: 3, mode: 'outer' }), /Versión/);
+});
+
+for (const mode of ['insert', 'outer', 'sleeve', 'slotted']) for (const shape of ['cylinder', 'cone']) {
+  test(`${mode} / ${shape}: all final components and coupons are closed, connected, oriented STL solids`, () => {
+    const p = config(mode, { shape, diameterEnd: 38, ...(mode === 'insert' ? { mountLength: 12, opticalDiameter: 30, frameDepth: 1, chamfer: 0.4 } : {}) });
+    const m = generateAssembly(wasm, p); allValid(m);
+    assert.equal(m.components.length, mode === 'sleeve' ? 2 : 1); assert.equal(m.coupons.length, m.components.length);
+    assert.ok(m.components.every(c => ['body', 'sleeve'].includes(c.id)));
+    near(m.stats.totalLength, p.mountLength + p.height + p.frameDepth);
+  });
+}
+
+test('clearance has opposite signs and the final shell bore/exterior matches derived dimensions', () => {
+  for (const mode of ['insert', 'outer']) {
+    const p = config(mode, { mountLength: 12, opticalDiameter: 30, clearance: 0.6 });
+    const d = validateConfig(p), m = generateAssembly(wasm, p), ray = rayX(m.components[0], -6.3);
+    near(d.fitEntrance, mode === 'insert' ? 39.4 : 40.6); assert.equal(ray.length, 2);
+    near(ray[0], d.innerAt(-6.3)); near(ray[1], d.outerAt(-6.3));
+    if (mode === 'outer') near(2 * ray[0] * d.cos, 40.6);
+    else near(2 * ray[1], 39.4);
+  }
+});
+
+test('cell depth and coupling length are independent; rear bore has no grid', () => {
+  const a = generateAssembly(wasm, config('outer', { height: 5, mountLength: 10 }));
+  const b = generateAssembly(wasm, config('outer', { height: 11, mountLength: 10 }));
+  const c = generateAssembly(wasm, config('outer', { height: 5, mountLength: 18 }));
+  assert.equal(a.stats.cells, b.stats.cells); near(b.stats.totalLength - a.stats.totalLength, 6); near(c.stats.totalLength - a.stats.totalLength, 8);
+  for (const m of [a, b, c]) assert.equal(rayX(m.components[0], -4.3).length, 2);
+  assert.deepEqual(rayX(a.components[0], -4.3), rayX(b.components[0], -4.3));
+});
+
+test('cone surface and minimum radial wall are measured from triangles throughout the coupling', () => {
+  for (const mode of ['insert', 'outer', 'sleeve']) for (const end of [36, 44]) {
+    const p = config(mode, { shape: 'cone', diameterEnd: end, mountLength: 14, opticalDiameter: 28, skirt: 1.8 });
+    const d = validateConfig(p), m = generateAssembly(wasm, p);
+    for (const z of [-12.5, -8.2, -3.7, -0.1]) {
+      const ray = rayX(m.components[0], z); assert.equal(ray.length, 2); near(ray[0], d.innerAt(z)); near(ray[1], d.outerAt(z));
+      assert.ok(ray[1] * d.cos - ray[0] >= p.skirt - 1e-4);
+      const coupon = rayX(m.coupons[0], z); near(coupon[0], ray[0]); near(coupon[1], ray[1]);
+    }
+    near(m.coupons[0].bounds.min[2], -14); near(m.coupons[0].bounds.max[2], 0);
+    assert.match(m.couponDescription, /toda la longitud/);
+  }
+});
+
+test('axial shoulder and flange have the specified position, thickness and projection', () => {
+  for (const mode of ['insert', 'outer']) {
+    const p = config(mode, { mountLength: 12, opticalDiameter: 30, stop: mode === 'insert' ? 'flange' : 'shoulder', stopPosition: 3, stopThickness: 1, stopOpening: 32, flangeWidth: 2 });
+    const d = validateConfig(p), m = generateAssembly(wasm, p); allValid(m);
+    const a = rayX(m.components[0], -2.4), b = rayX(m.components[0], -3.1), c = rayX(m.components[0], -1.9);
+    if (mode === 'outer') { near(a[0] * 2 * d.cos, 32); near(b[0], d.innerAt(-3.1)); near(c[0], d.innerAt(-1.9)); }
+    else { near(a[1], d.outerAt(-2.4) + 2); near(b[1], d.outerAt(-3.1)); near(c[1], d.outerAt(-1.9)); }
+  }
+});
+
+test('entry chamfer is on the functional entry, leaving nominal fit beyond its length', () => {
+  for (const mode of ['insert', 'outer']) {
+    const p = config(mode, { mountLength: 12, opticalDiameter: 30, chamfer: 0.6 });
+    const d = validateConfig(p), m = generateAssembly(wasm, p);
+    const tip = rayX(m.components[0], -11.8), nominal = rayX(m.components[0], -11.2);
+    near(tip[mode === 'insert' ? 1 : 0], (mode === 'insert' ? d.outerAt(-11.8) - 0.4 : d.innerAt(-11.8) + 0.4));
+    near(nominal[mode === 'insert' ? 1 : 0], mode === 'insert' ? d.outerAt(-11.2) : d.innerAt(-11.2));
+    const coupon = rayX(m.coupons[0], -11.8); near(coupon[0], tip[0]); near(coupon[1], tip[1]);
+  }
+});
+
+test('conical supports and frontal collars form one solid without coincident shell seams', () => {
+  for (const mode of ['insert', 'outer', 'sleeve', 'slotted']) for (const stopPosition of [1, 3]) {
+    const p = config(mode, { shape: 'cone', diameterEnd: 38, mountLength: 14, opticalDiameter: 30,
+      stop: mode === 'insert' ? 'flange' : 'shoulder', stopPosition, stopOpening: 32, frameDepth: 1,
+      ...(mode === 'sleeve' ? { sleeveFrontGap: 4, sleeveLip: true } : {}) });
+    const m = generateAssembly(wasm, p); allValid(m);
+    const d = validateConfig(p), at = -stopPosition + 0.5;
+    const ray = rayX(m.components[0], at);
+    if (mode === 'insert') near(ray[1], d.outerAt(at) + p.flangeWidth);
+    else near(ray[0] * 2 * d.cos, 32);
+  }
+});
+
+test('sleeve entry relief is present at its mouth, including a positioning lip', () => {
+  for (const sleeveLip of [false, true]) {
+    const p = config('sleeve', { sleeveLip }), d = validateConfig(p), m = generateAssembly(wasm, p);
+    const z = -p.mountLength - (sleeveLip ? p.lipThickness : 0) + 0.1;
+    const ray = rayX(m.components[1], z);
+    near(ray[0], d.sleeveInnerEntrance / (2 * d.cos) + p.chamfer - 0.1);
+    const coupon = rayX(m.coupons[1], z); near(coupon[0], ray[0]); near(coupon[1], ray[1]);
+  }
+});
+
+test('lens references do not add printable components or change exported positions', () => {
+  const a = generateAssembly(wasm, config('outer'));
+  const b = generateAssembly(wasm, config('outer', { lensKnown: true, lensDistance: 20 }));
+  assert.deepEqual(a.components.map(c => c.id), ['body']);
+  assert.deepEqual(a.components[0].positions, b.components[0].positions); assert.deepEqual(a.components[0].indices, b.components[0].indices);
+});
+
+test('sleeve dimensions, explicit interference, lip and shoulder remain coherent and independent', () => {
+  const p = config('sleeve', { sleeveThickness: 1.4, innerFit: -0.2, outerFit: 0.3, interference: true, sleeveLip: true, sleeveFrontGap: 4, stop: 'shoulder', stopPosition: 2, stopOpening: 32 });
+  const d = validateConfig(p), m = generateAssembly(wasm, p); allValid(m);
+  near(d.sleeveInnerEntrance, 39.8); near(d.sleeveOuterEntrance, 42.6); near(d.fitEntrance, 42.9);
+  const body = rayX(m.components[0], -7.3), sleeve = rayX(m.components[1], -7.3);
+  near(sleeve[0] * 2 * d.cos, 39.8); near(sleeve[1] * 2 * d.cos, 42.6); near((body[0] - sleeve[1]) * 2 * d.cos, 0.3);
+  near(m.components[1].bounds.min[2], -15); near(m.components[1].bounds.max[2], -4); near(m.stats.totalLength, 24);
+  assert.match(m.notes.join(' '), /INTERFERENCIA INTENCIONADA/);
+  assert.throws(() => validateConfig({ ...p, interference: false }), /Interferencia/);
+  assert.throws(() => validateConfig({ ...p, sleeveFrontGap: 1 }), /interfiere/);
+});
+
+test('slots are open at the mouth, round-ended and joined by an intact root; recess respects wall', () => {
+  const p = config('slotted', { clampRecess: 0.5, stop: 'shoulder', stopPosition: 2, stopOpening: 32 });
+  const d = validateConfig(p), m = generateAssembly(wasm, p); allValid(m);
+  assert.equal(rayX(m.components[0], -10.3).length, 0); // through radial slot at angle 0
+  assert.equal(rayX(m.components[0], -3.3).length, 2); // continuous root
+  // Between slots, the clamp rebate removes the selected radial depth.
+  const ray = rayX(m.components[0], -10.3, 0, Math.PI / p.slotCount);
+  near(ray[1], d.outerAt(-10.3) - 0.5); near(ray[0], d.innerAt(-10.3));
+  assert.ok(ray[1] * d.cos - ray[0] >= p.skirt - 0.5 - 1e-4);
+  assert.equal(rayX(m.components[0], -5.05, 0.55).length, 2); // outside rounded cap
+  assert.equal(rayX(m.components[0], -5.55, 0.55).length, 0); // inside rounded cap
+  assert.equal(rayX(m.coupons[0], -10.3).length, 0); assert.equal(rayX(m.coupons[0], -3.3).length, 2);
+  assert.throws(() => validateConfig({ ...p, slotLength: p.mountLength }), /puente/);
+  assert.throws(() => validateConfig({ ...p, stopPosition: 6 }), /ranuras/);
+  assert.throws(() => validateConfig({ ...p, clampRecess: p.skirt }), /Rebaje/);
+});
+
+test('automatic optical opening respects skirt, cone, sleeve and additional frontal frame', () => {
+  for (const mode of ['insert', 'outer', 'sleeve', 'slotted']) {
+    const m = generateAssembly(wasm, config(mode, { mountLength: 14, opticalDiameter: 0, frameDepth: 2 }));
+    allValid(m); assert.ok(m.dimensions.opticalFree > 30);
+  }
+  allValid(generateAssembly(wasm, config('insert', { frameDepth: 2 })));
+});
+
+test('perimeter suppression uses minimum width, fills partial holes and preserves complete cells', () => {
+  const base = createSection(DEFAULTS), filtered = createSection({ ...DEFAULTS, perimeterPolicy: 'close', residualWidth: 0.8 });
+  const fullArea = 3 * DEFAULTS.hexSize ** 2 / (2 * Math.sqrt(3));
+  const full = s => s.holes.filter(h => Math.abs(polygonArea(h) - fullArea) < 1e-7).length;
+  assert.ok(filtered.closedResiduals > 0); assert.equal(filtered.holes.length + filtered.closedResiduals, base.holes.length);
+  assert.equal(full(base), full(filtered));
+  assert.ok(filtered.holes.every(h => Math.abs(polygonArea(h) - fullArea) < 1e-7 || minimumWidth(h) >= 0.8));
+  near(minimumWidth([[0, 0], [10, 0], [10, 0.1], [0, 0.1]]), 0.1);
+  const m = generateAssembly(wasm, config('insert', { perimeterPolicy: 'close', residualWidth: 0.8 })); allValid(m);
+  assert.equal(m.stats.cells, filtered.holes.length); assert.ok(m.stats.volume > generateAssembly(wasm, config('insert')).stats.volume);
+});
+
+test('incompatible dimensions, zero walls, misplaced supports, huge counts and malformed parameters are rejected', () => {
+  const cases = [
+    ['outer', { mountLength: 0 }], ['outer', { opticalDiameter: 44 }], ['outer', { chamfer: 1.5 }],
+    ['outer', { stop: 'shoulder', stopPosition: 0.4, stopThickness: 1 }], ['outer', { stop: 'shoulder', stopOpening: 10 }],
+    ['insert', { shape: 'cone' }], ['insert', { stop: 'shoulder' }], ['outer', { stop: 'flange' }],
+    ['outer', { skirt: 0 }], ['sleeve', { innerFit: -0.2 }], ['sleeve', { outerFit: -3, interference: true }],
+    ['slotted', { slotCount: 2.5 }], ['slotted', { slotLength: 14 }], ['slotted', { clampPosition: 9 }],
+    ['outer', { height: NaN }], ['outer', { wall: Infinity }], ['outer', { segments: 97 }],
+    ['outer', { diameter: 150, hexSize: 0.5, wall: 0.2 }], ['outer', { lensKnown: true, lensDistance: 0 }],
+    ['outer', { lensKnown: true, lensDistance: 1.5, stop: 'shoulder', stopOpening: 32 }],
+  ];
+  for (const [mode, changes] of cases) assert.throws(() => generateAssembly(wasm, config(mode, changes)), `${mode}: ${JSON.stringify(changes)}`);
+  assert.throws(() => generateAssembly(wasm, config('outer', { diameter: 150, opticalDiameter: 140, hexSize: 2, wall: 0.2, segments: 96 })), /2000 aberturas/);
+});
+
+test('ZIP contains exact independent STL bytes, UTF8 names, central directory and valid CRC32', () => {
+  const model = generateAssembly(wasm, config('sleeve'));
+  const files = model.components.map(c => ({ name: `${c.id}.stl`, data: encodeSTL(c.positions, c.indices) }));
+  files.push({ name: 'configuración.json', data: JSON.stringify(model.parameters) });
+  const zip = encodeZIP(files), view = new DataView(zip); const bytes = new Uint8Array(zip), decoder = new TextDecoder();
+  let at = 0;
+  for (const f of files) {
+    assert.equal(view.getUint32(at, true), 0x04034b50);
+    const n = view.getUint16(at + 26, true), size = view.getUint32(at + 18, true);
+    assert.equal(decoder.decode(bytes.subarray(at + 30, at + 30 + n)), f.name);
+    const raw = bytes.slice(at + 30 + n, at + 30 + n + size);
+    const expected = typeof f.data === 'string' ? new TextEncoder().encode(f.data) : new Uint8Array(f.data);
+    assert.deepEqual(raw, expected);
+    // CRC known vector, separately from the writer loop.
+    at += 30 + n + size;
+  }
+  assert.equal(view.getUint32(at, true), 0x02014b50); assert.equal(view.getUint32(zip.byteLength - 22, true), 0x06054b50);
+  assert.equal(view.getUint16(zip.byteLength - 12, true), files.length);
+  const vector = new DataView(encodeZIP([{ name: 'test', data: '123456789' }])); assert.equal(vector.getUint32(14, true), 0xcbf43926);
+});
+
+test('all eight saved examples and twenty STL files match current solids and remain valid when decoded', () => {
+  let count = 0;
+  for (const mode of ['insert', 'outer', 'sleeve', 'slotted']) for (const shape of ['cylinder', 'cone']) {
+    const stem = `${mode}_${shape}`, p = JSON.parse(fs.readFileSync(`examples/v2/${stem}.json`, 'utf8'));
+    const model = generateAssembly(wasm, p);
+    for (const [kind, pieces] of [['completo', model.components], ['probeta', model.coupons]]) for (const c of pieces) {
+      const bytes = fs.readFileSync(`examples/v2/${stem}_${kind}_${c.id}_mm.stl`);
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), triangles = view.getUint32(80, true);
+      assert.equal(bytes.length, 84 + 50 * triangles);
+      // Recover implicit STL indices using exact coordinate identity only; no
+      // tolerance, welding distance, mesh repair or modification of exported data.
+      const vertices = [], indices = [], ids = new Map();
+      for (let t = 0; t < triangles; t++) for (let k = 0; k < 3; k++) {
+        const xyz = [0, 1, 2].map(a => view.getFloat32(84 + 50 * t + 12 + 12 * k + 4 * a, true)), key = xyz.join(',');
+        if (!ids.has(key)) { ids.set(key, vertices.length / 3); vertices.push(...xyz); }
+        indices.push(ids.get(key));
+      }
+      const volume = validateMesh(new Float32Array(vertices), new Uint32Array(indices));
+      near(volume, c.volume, 0.002);
+      for (let axis = 0; axis < 3; axis++) {
+        const coordinates = vertices.filter((_, i) => i % 3 === axis);
+        near(Math.min(...coordinates), c.bounds.min[axis]); near(Math.max(...coordinates), c.bounds.max[axis]);
+      }
+      count++;
+    }
+  }
+  assert.equal(count, 20);
+});

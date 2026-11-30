@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import Module from 'manifold-3d';
 import { DEFAULTS, createSection, generateMesh, validateParameters, validateMesh, polygonArea } from '../src/geometry.js';
 import { encodeSTL } from '../src/stl.js';
@@ -12,7 +11,7 @@ function dimensions(positions) {
   return { min, max, size: max.map((v, k) => v - min[k]) };
 }
 
-test('default dimensions, positive volume and Blender reference hole count', () => {
+test('default dimensions, positive volume and aperture count', () => {
   const m = generateMesh(wasm, DEFAULTS);
   assert.equal(m.stats.cells, 121);
   const { min, size } = dimensions(m.positions);
@@ -86,8 +85,6 @@ test('binary STL has exact length, finite normalized normals and unscaled millim
     assert.equal(view.getUint16(start + 48, true), 0);
   }
   assert.ok(Math.abs(dimensions(emitted).size[0] - 39.8) < 1e-4);
-  fs.mkdirSync('examples', { recursive: true });
-  fs.writeFileSync('examples/killflash_D40_H8_s3_mm.stl', new Uint8Array(buffer));
 });
 
 test('height changes scale volume but do not change the section', () => {

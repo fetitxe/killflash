@@ -1,0 +1,40 @@
+# Killflash
+
+[Aplicación web](https://fetitxe.github.io/killflash/)
+
+Generador de rejillas hexagonales para visores ópticos. Permite configurar un
+inserto interior, un acople exterior, un casquillo independiente o una falda
+ranurada, sobre superficies cilíndricas o cónicas. Incluye previsualización 3D,
+probetas de ajuste y exportación STL en milímetros.
+
+## Documentación
+
+- [Guía de uso](docs/GUIA_USUARIO.md)
+- [Parámetros y formato JSON](docs/PARAMETROS.md)
+- [Ejemplos](docs/EJEMPLOS.md)
+- [Arquitectura y geometría](docs/ARQUITECTURA.md)
+
+## Desarrollo
+
+Requiere Node.js 22.12+ de la rama 22 o Node.js 24+.
+
+```sh
+npm ci
+npm run dev
+```
+
+| Comando | Resultado |
+| --- | --- |
+| `npm test` | Ejecuta las pruebas geométricas y de exportación. |
+| `npm run build` | Compila la aplicación en `dist/`. |
+| `npm run preview:subpath` | Sirve el build en `http://127.0.0.1:4175/hexa/`. |
+| `npm run examples` | Actualiza `examples/v2/` y genera STL y ZIP en `artifacts/examples/v2/`. |
+
+`src/` contiene la aplicación; `tests/`, las pruebas y mallas de referencia.
+La geometría se calcula en el navegador mediante Manifold WASM y se visualiza con
+Three.js. Los módulos y el archivo WASM se sirven por HTTP o HTTPS.
+
+## Licencia
+
+Código propio y Three.js bajo MIT; Manifold bajo Apache-2.0.
+Consulta [LICENSE](LICENSE) y los [avisos de dependencias](public/licenses/NOTICE.txt).

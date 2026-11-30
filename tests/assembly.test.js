@@ -229,13 +229,13 @@ test('ZIP contains exact independent STL bytes, UTF8 names, central directory an
   const vector = new DataView(encodeZIP([{ name: 'test', data: '123456789' }])); assert.equal(vector.getUint32(14, true), 0xcbf43926);
 });
 
-test('all eight saved examples and twenty STL files match current solids and remain valid when decoded', () => {
+test('eight example configurations match twenty reference STL fixtures when independently decoded', () => {
   let count = 0;
   for (const mode of ['insert', 'outer', 'sleeve', 'slotted']) for (const shape of ['cylinder', 'cone']) {
     const stem = `${mode}_${shape}`, p = JSON.parse(fs.readFileSync(`examples/v2/${stem}.json`, 'utf8'));
     const model = generateAssembly(wasm, p);
     for (const [kind, pieces] of [['completo', model.components], ['probeta', model.coupons]]) for (const c of pieces) {
-      const bytes = fs.readFileSync(`examples/v2/${stem}_${kind}_${c.id}_mm.stl`);
+      const bytes = fs.readFileSync(`tests/fixtures/v2/${stem}_${kind}_${c.id}_mm.stl`);
       const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), triangles = view.getUint32(80, true);
       assert.equal(bytes.length, 84 + 50 * triangles);
       // Recover implicit STL indices using exact coordinate identity only; no

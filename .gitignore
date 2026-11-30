@@ -1,3 +1,14 @@
 node_modules/
 .DS_Store
 *.log
+
+# Generated build, documentation copies and exports
+/dist/
+/public/docs/
+/public/examples/
+/public/licenses/HEXA-LICENSE.txt
+/artifacts/
+/examples/*.stl
+/examples/v2/*.stl
+/examples/v2/*.zip
+/examples/v2/results.json

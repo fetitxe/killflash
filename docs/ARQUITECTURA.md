@@ -86,4 +86,5 @@ al sustituirlos. Las URL de descarga se revocan tras su uso.
 Los STL contienen los buffers validados de cada pieza, en coordenadas nominales.
 El ZIP STORE añade la configuración y las notas, con CRC32 y nombres UTF-8.
 Las pruebas cubren cotas, conectividad, orientación, restricciones de montaje,
-probetas y formatos de exportación.
+probetas y formatos de exportación; las [mallas de referencia](../tests/fixtures/README.md)
+permiten comparar regresiones.

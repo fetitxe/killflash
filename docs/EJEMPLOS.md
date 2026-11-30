@@ -26,5 +26,5 @@ npm run examples
 ```
 
 El comando actualiza las configuraciones en `examples/v2/` y genera STL, probetas,
-ZIP y resultados en `examples/v2/`. Cada ZIP del generador de ejemplos
+ZIP y resultados en `artifacts/examples/v2/`. Cada ZIP del generador de ejemplos
 incluye la pieza completa y su probeta; en la interfaz se descargan por separado.

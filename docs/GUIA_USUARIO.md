@@ -78,8 +78,9 @@ La lente y la abrazadera de referencia no forman parte de las descargas.
 
 Las descargas se bloquean al editar y se habilitan cuando termina el cálculo.
 Un modelo anterior puede permanecer visible mientras corriges las medidas.
-Los errores aparecen en el estado del modelo. Corrige las cotas y pulsa
-«Actualizar modelo» para regenerar.
+Los mensajes indican los campos relacionados; «Revisar…» permite enfocarlos.
+Al pulsar «Actualizar modelo» o importar una configuración inválida, el foco va
+al campo implicado. La validación automática conserva el foco mientras escribes.
 
 Si se supera el límite de celdas o el tiempo de cálculo, aumenta la abertura
 hexagonal o reduce el diámetro. «Restablecer modo» recupera los valores iniciales

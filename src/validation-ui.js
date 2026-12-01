@@ -1,0 +1,49 @@
+/** Present errors using field IDs supplied by validation, never parsed messages. */
+export function createValidationFeedback(form, panel, status, actions) {
+  function clear() {
+    for (const input of form.querySelectorAll('[aria-invalid]')) {
+      input.removeAttribute('aria-invalid');
+      input.removeAttribute('aria-errormessage');
+      const description = (input.getAttribute('aria-describedby') || '').split(' ').filter(id => id && id !== `error-${input.name}`);
+      if (description.length) input.setAttribute('aria-describedby', description.join(' '));
+      else input.removeAttribute('aria-describedby');
+    }
+    form.querySelectorAll('.field-error').forEach(node => node.remove());
+    actions.replaceChildren(); actions.hidden = true;
+    panel.classList.remove('error');
+    status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
+  }
+  function focus(input) {
+    input.focus({ preventScroll: true });
+    const wrapper = input.closest('[data-field]') || input;
+    const rect = wrapper.getBoundingClientRect();
+    const margin = panel.offsetHeight + 28;
+    if (rect.top < margin || rect.bottom > window.innerHeight - 20) {
+      window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - margin), behavior: 'instant' });
+    }
+  }
+  function show(error, { focus: moveFocus = false, preferredField } = {}) {
+    clear(); panel.classList.add('error');
+    status.setAttribute('role', 'alert'); status.setAttribute('aria-live', 'assertive');
+    status.textContent = error.message;
+    const fields = [...new Set(Array.isArray(error.fields) ? error.fields : [])];
+    if (fields.includes(preferredField)) fields.unshift(...fields.splice(fields.indexOf(preferredField), 1));
+    const controls = fields.map(key => form.elements.namedItem(key)).filter(input => input && !input.disabled && !input.closest('[hidden]'));
+    for (const input of controls) {
+      const message = document.createElement('p');
+      message.id = `error-${input.name}`; message.className = 'field-error'; message.textContent = error.message;
+      input.closest('[data-field]').append(message);
+      input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-errormessage', message.id);
+      input.setAttribute('aria-describedby', [input.getAttribute('aria-describedby'), message.id].filter(Boolean).join(' '));
+      const button = document.createElement('button'); button.type = 'button'; button.className = 'error-field';
+      button.textContent = `Revisar ${input.labels[0].textContent.trim()}`;
+      button.addEventListener('click', () => focus(input)); actions.append(button);
+    }
+    actions.hidden = controls.length === 0;
+    if (moveFocus) {
+      if (controls.length) focus(controls[0]);
+      else { status.focus({ preventScroll: true }); panel.scrollIntoView({ block: 'start' }); }
+    }
+  }
+  return { clear, show };
+}

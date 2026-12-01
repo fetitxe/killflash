@@ -8,6 +8,6 @@ self.onmessage = async ({ data }) => {
     const buffers = [...model.components, ...model.coupons].flatMap(c => [c.positions.buffer, c.indices.buffer]);
     self.postMessage({ id: data.id, ok: true, ...model }, buffers);
   } catch (error) {
-    self.postMessage({ id: data.id, ok: false, error: error.message || 'No se ha podido generar la pieza.' });
+    self.postMessage({ id: data.id, ok: false, error: error.message || 'No se ha podido generar la pieza.', fields: error.fields || [] });
   }
 };

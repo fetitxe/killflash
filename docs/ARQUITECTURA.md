@@ -12,6 +12,7 @@ la previsualización y las descargas.
 | `generator.worker.js` | Carga del kernel y transferencia de buffers. |
 | `branding.js` | Contorno y dimensiones del rebaje lateral del cuerpo. |
 | `controls.js`, `main.js` | Formulario, estado, cálculo y descargas. |
+| `validation.js`, `validation-ui.js` | Asociación de errores a campos y gestión del foco. |
 | `viewer.js`, `fallback.js` | Vista 3D, planta SVG y sección longitudinal. |
 | `stl.js`, `zip.js` | Serialización STL binaria y paquetes ZIP. |
 
@@ -78,7 +79,8 @@ Los límites son 12.000 candidatos y 2.000 aberturas.
 
 Cada edición cancela el trabajo anterior y bloquea las exportaciones. El cálculo
 se inicia tras 550 ms; los identificadores de trabajo descartan respuestas
-obsoletas. El tiempo máximo es 25 s.
+obsoletas. El tiempo máximo es 25 s. Los errores dimensionales incluyen claves
+`fields` que la interfaz asocia a los controles y a sus ayudas accesibles.
 
 Los objetos nativos de Manifold y CrossSection se registran en `own()` y se
 liberan con `.delete()` en `finally`. El visor libera geometrías y materiales

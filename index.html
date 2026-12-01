@@ -34,6 +34,13 @@
           Genera las piezas y una probeta antes de imprimir.
         </p>
       </div>
+      <div id="model-feedback" class="model-feedback">
+        <p id="status" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">
+          Inicializando el generador…
+        </p>
+        <div id="error-fields" class="error-fields" hidden></div>
+        <p id="coupon-description" class="export-description" hidden></p>
+      </div>
       <div class="workspace">
         <section class="settings" aria-labelledby="settings-title">
           <div class="section-heading">
@@ -163,8 +170,6 @@
             </button>
             <button data-export="config" class="secondary" disabled>Configuración JSON ↓</button>
           </div>
-          <p id="coupon-description" class="export-description"></p>
-          <div id="status" role="status" aria-live="polite">Inicializando el generador…</div>
           <p id="model-notes" class="model-notes"></p>
         </section>
       </div>

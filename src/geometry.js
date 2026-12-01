@@ -1,3 +1,4 @@
+import { ParameterError } from './validation.js';
 /** Pure geometry in millimetres. Independent of the DOM, Three.js and Blender. */
 export const DEFAULTS = Object.freeze({ hexSize: 3, diameter: 40, height: 8, wall: 0.6, rim: 1.2, clearance: 0.2, rotation: 0, segments: 192 });
 export const LIMITS = Object.freeze({ hexSize: [0.5, 25], diameter: [5, 150], height: [0.5, 50], wall: [0.2, 5], rim: [0.3, 10], clearance: [0, 3], rotation: [-180, 180] });
@@ -11,22 +12,22 @@ export function validateParameters(input, { maxDiameter = 150 } = {}) {
     const max = key === 'diameter' ? maxDiameter : limit;
     const value = input[key];
     if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
-      throw new Error(`${LABELS[key]}: introduce un número entre ${min} y ${max}.`);
+      throw new ParameterError(`${LABELS[key]}: introduce un número entre ${min} y ${max}.`, [key]);
     }
     p[key] = value;
   }
-  if (![96, 192, 384].includes(input.segments)) throw new Error('Resolución del contorno no válida.');
+  if (![96, 192, 384].includes(input.segments)) throw new ParameterError('Resolución del contorno no válida.', ['segments']);
   p.segments = input.segments;
   const radius = (p.diameter - p.clearance) / 2;
   // Inscribed inner cutter preserves at least rim at the outer polygon's flats.
   const innerRadius = radius * Math.cos(Math.PI / p.segments) - p.rim;
   if (innerRadius <= 0 || p.hexSize >= 2 * innerRadius * Math.cos(Math.PI / p.segments)) {
-    throw new Error('El diámetro y la pared exterior no dejan espacio para una celda central completa.');
+    throw new ParameterError('El diámetro y la pared exterior no dejan espacio para una celda central completa.', ['hexSize', 'rim', 'diameter', 'clearance']);
   }
   const side = p.hexSize / Math.sqrt(3);
   const pitchSide = (p.hexSize + p.wall) / Math.sqrt(3);
   const reach = Math.ceil((innerRadius + side) / (1.5 * pitchSide)) + 1;
-  if ((2 * reach + 1) ** 2 > MAX_CANDIDATES) throw new Error('Demasiadas celdas: aumenta la abertura o reduce el diámetro.');
+  if ((2 * reach + 1) ** 2 > MAX_CANDIDATES) throw new ParameterError('Demasiadas celdas: aumenta la abertura o reduce el diámetro.', ['hexSize', 'diameter', 'wall']);
   return { ...p, radius, innerRadius, reach };
 }
 
@@ -66,7 +67,7 @@ export function clipPolygon(poly, limits) {
 export function createSection(input, options) {
   const p = validateParameters(input, options);
   if (input.openingRadius !== undefined) {
-    if (!Number.isFinite(input.openingRadius) || input.openingRadius <= 0 || input.openingRadius > p.innerRadius + 1e-7) throw new Error('El paso óptico no cabe en el marco.');
+    if (!Number.isFinite(input.openingRadius) || input.openingRadius <= 0 || input.openingRadius > p.innerRadius + 1e-7) throw new ParameterError('El paso óptico no cabe en el marco.', ['opticalDiameter', 'rim']);
     p.innerRadius = input.openingRadius;
   }
   const outer = [], limits = [], holes = [];
@@ -97,10 +98,10 @@ export function createSection(input, options) {
         if (partial && input.perimeterPolicy === 'close' && minimumWidth(clipped) < input.residualWidth) closedResiduals++;
         else holes.push(clipped);
       }
-      if (holes.length > MAX_CELLS) throw new Error(`El límite es ${MAX_CELLS} aberturas; aumenta su tamaño.`);
+      if (holes.length > MAX_CELLS) throw new ParameterError(`El límite es ${MAX_CELLS} aberturas; aumenta su tamaño.`, ['hexSize', 'diameter', 'wall']);
     }
   }
-  if (!holes.length) throw new Error('No se han generado aberturas.');
+  if (!holes.length) throw new ParameterError('No se han generado aberturas.', ['hexSize', 'opticalDiameter', 'rim']);
   return { p, outer, holes, closedResiduals };
 }
 

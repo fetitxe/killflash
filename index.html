@@ -1,29 +1,204 @@
 <!doctype html>
 <html lang="es">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111d28"><meta name="description" content="Rejillas hexagonales paramétricas: inserto, acople exterior, casquillo y falda ranurada. Generación y STL locales."><title>HEXA / Rejilla y acople</title></head>
-<body>
-<header class="topbar"><a class="brand" href="./"><span class="brand-icon" aria-hidden="true">⬡</span> HEXA<span class="brand-sub"> / PARAMETRIC LAB</span></a><span class="local-badge"><i></i> Cálculo local · sin registro</span></header>
-<main>
-<div class="intro"><p class="eyebrow">DISEÑO PARAMÉTRICO / 02</p><h1>Una rejilla.<br>Tu acople.</h1><p>Define la superficie, la rejilla y el montaje.<br class="desktop"> Genera las piezas y una probeta antes de imprimir.</p></div>
-<div class="workspace">
-<section class="settings" aria-labelledby="settings-title"><div class="section-heading"><h2 id="settings-title">Configuración</h2><span>mm</span></div>
-<form id="parameters" novalidate></form>
-<div class="config-files"><label for="import-config">Importar configuración JSON (v1 / v2)</label><input id="import-config" type="file" accept=".json,application/json"><p id="import-notice" role="status"></p></div>
-</section>
-<section class="preview-panel" aria-label="Previsualización y exportación"><div class="viewer-top"><div><span class="eyebrow">SÓLIDOS REALES</span><span id="model-state" class="model-state">Preparando geometría</span></div><div class="view-controls" role="group" aria-label="Vista del modelo"><button data-view="perspective" aria-pressed="true">3D</button><button data-view="top" aria-pressed="false">Planta</button><button data-view="front" aria-pressed="false">Alzado</button></div></div>
-<div id="viewport"><div id="loading" class="loading"><span class="spinner"></span><span>Generando y validando…</span></div><div id="webgl-error" class="webgl-error" hidden>WebGL no disponible. Proyección SVG de los sólidos; STL disponible tras validar.</div><div class="viewer-corner">Z ↑ <span>mm</span></div></div>
-<div class="viewer-bottom"><span>Arrastra para girar · pellizca o usa la rueda para acercar</span><label class="toggle"><input type="checkbox" id="edges" checked> Aristas</label></div>
-<div class="component-controls"><label for="preview-kind">Mostrar <select id="preview-kind"><option value="full">Modelo completo</option><option value="coupon">Probeta de ajuste</option></select></label><label><input type="checkbox" id="show-body" checked> Cuerpo rígido</label><span id="sleeve-controls" hidden><label><input type="checkbox" id="show-sleeve" checked> Casquillo</label><label><input type="checkbox" id="separated"> Separar piezas</label></span><span id="clamp-controls" hidden><label><input type="checkbox" id="show-clamp"> Referencia de abrazadera</label></span></div>
-<p class="presentation-note">Las cotas resumen el conjunto completo. Ocultar o separar componentes solo cambia la vista; los STL conservan las coordenadas nominales. Lente y abrazadera son referencias sin exportación.</p>
-<div class="stats"><div><span>Ø MÁXIMO</span><strong id="stat-diameter">—</strong></div><div><span>LONGITUD TOTAL</span><strong id="stat-height">—</strong></div><div><span>ABERTURAS</span><strong id="stat-cells">—</strong></div><div><span>VOLUMEN MATERIAL</span><strong id="stat-volume">—</strong></div></div>
-<div id="dimensions" class="dimensions" aria-live="polite"></div>
-<details class="section-view" open><summary>Sección longitudinal real · plano Y=0</summary><div id="longitudinal"></div><p>Arriba: extremo libre del acople (Z negativo). Abajo: frente de rejilla (Z positivo). Línea ámbar: Z=0; azul: plano de lente, solo si has proporcionado su posición. Gris: rígido; verde: casquillo nominal sin comprimir. Los solapes por interferencia no simulan deformación.</p></details>
-<div class="export-row"><div><h2>Piezas para tu laminador</h2><p>STL binario · coordenadas en milímetros</p></div><button id="download" data-export="body" class="download" disabled>STL del cuerpo ↓</button></div>
-<div class="export-actions"><button id="download-sleeve" data-export="sleeve" class="secondary" disabled hidden>STL del casquillo ↓</button><button id="download-all" data-export="all" class="secondary" disabled>Conjunto de archivos ZIP ↓</button><button id="download-coupon" data-export="coupon" class="secondary" disabled>Descargar probeta de ajuste ↓</button><button data-export="config" class="secondary" disabled>Configuración JSON ↓</button></div>
-<p id="coupon-description" class="export-description"></p>
-<div id="status" role="status" aria-live="polite">Inicializando el generador…</div>
-<p id="model-notes" class="model-notes"></p>
-</section></div>
-<section class="notes"><article><span>01 / REFERENCIAS</span><h3>Interior y exterior son medidas distintas.</h3><p>Cada montaje guarda sus valores durante la sesión. En el inserto se resta la holgura; en el exterior se suma. El cono usa dos diámetros medidos y una longitud.</p></article><article><span>02 / AJUSTE</span><h3>Prueba las superficies funcionales.</h3><p>La probeta reproduce el montaje seleccionado. Un casquillo se fabrica aparte. Las ranuras no garantizan un rango de cierre y un acople con holgura no garantiza retención.</p></article><article><span>03 / IMPRESIÓN Y ÓPTICA</span><h3>La geometría es nominal.</h3><p>No hay compensaciones ocultas. Comprueba el STL, ajuste, deformación y resistencia con tu proceso. El paso libre no permite descartar viñeteo sin conocer el sistema óptico.</p></article></section>
-<footer><span>HEXA / Generador de rejillas · v2.0</span><span>Parámetros y STL en tu dispositivo.</span></footer>
-</main><script type="module" src="./src/main.js"></script></body></html>
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#171C19">
+    <link rel="icon" type="image/svg+xml" href="./brand/manada.svg">
+    <meta
+      name="description"
+      content="Rejillas hexagonales paramétricas: inserto, acople exterior, casquillo y falda ranurada. Generación y STL locales."
+    >
+    <title>Killflash · ALPHA TACTICAL</title>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="ALPHA TACTICAL · Inicio de Killflash">
+        <img src="./brand/alpha-tactical-white.svg" alt="ALPHA TACTICAL" width="1317" height="475">
+      </a>
+      <div class="brand-project">
+        <strong>KILLFLASH</strong>
+        <span>Generador paramétrico</span>
+      </div>
+      <span class="local-badge">
+        Autonomía en común
+      </span>
+    </header>
+    <main>
+      <div class="intro">
+        <p class="eyebrow">HERRAMIENTAS ALPHA TACTICAL</p>
+        <h1>Killflash.</h1>
+        <p>
+          Define la superficie, la rejilla y el montaje.
+          <br class="desktop">
+          Genera las piezas y una probeta antes de imprimir.
+        </p>
+      </div>
+      <div class="workspace">
+        <section class="settings" aria-labelledby="settings-title">
+          <div class="section-heading">
+            <h2 id="settings-title">Configuración</h2>
+            <span>mm</span>
+          </div>
+          <form id="parameters" novalidate></form>
+          <div class="config-files">
+            <label for="import-config">Importar configuración JSON (v1 / v2)</label>
+            <input id="import-config" type="file" accept=".json,application/json">
+            <p id="import-notice" role="status"></p>
+          </div>
+        </section>
+        <section class="preview-panel" aria-label="Previsualización y exportación">
+          <div class="viewer-top">
+            <div>
+              <span class="eyebrow">SÓLIDOS REALES</span>
+              <span id="model-state" class="model-state">Preparando geometría</span>
+            </div>
+            <div class="view-controls" role="group" aria-label="Vista del modelo">
+              <button data-view="perspective" aria-pressed="true">3D</button>
+              <button data-view="top" aria-pressed="false">Planta</button>
+              <button data-view="front" aria-pressed="false">Alzado</button>
+            </div>
+          </div>
+          <div id="viewport">
+            <div id="loading" class="loading">
+              <span class="spinner"></span>
+              <span>Generando y validando…</span>
+            </div>
+            <div id="webgl-error" class="webgl-error" hidden>
+              WebGL no disponible. Proyección SVG de los sólidos; STL disponible tras validar.
+            </div>
+            <div class="viewer-corner">
+              Z ↑
+              <span>mm</span>
+            </div>
+          </div>
+          <div class="viewer-bottom">
+            <span>Arrastra para girar · pellizca o usa la rueda para acercar</span>
+            <label class="toggle">
+              <input type="checkbox" id="edges" checked>
+              Aristas
+            </label>
+          </div>
+          <div class="component-controls">
+            <label for="preview-kind">
+              Mostrar
+              <select id="preview-kind">
+                <option value="full">Modelo completo</option>
+                <option value="coupon">Probeta de ajuste</option>
+              </select>
+            </label>
+            <label>
+              <input type="checkbox" id="show-body" checked>
+              Cuerpo rígido
+            </label>
+            <span id="sleeve-controls" hidden>
+              <label>
+                <input type="checkbox" id="show-sleeve" checked>
+                Casquillo
+              </label>
+              <label>
+                <input type="checkbox" id="separated">
+                Separar piezas
+              </label>
+            </span>
+            <span id="clamp-controls" hidden>
+              <label>
+                <input type="checkbox" id="show-clamp">
+                Referencia de abrazadera
+              </label>
+            </span>
+          </div>
+          <p class="presentation-note">
+            Las cotas resumen el conjunto completo. Ocultar o separar componentes solo cambia la
+            vista; los STL conservan las coordenadas nominales. Lente y abrazadera son referencias
+            sin exportación.
+          </p>
+          <div class="stats">
+            <div>
+              <span>Ø MÁXIMO</span>
+              <strong id="stat-diameter">—</strong>
+            </div>
+            <div>
+              <span>LONGITUD TOTAL</span>
+              <strong id="stat-height">—</strong>
+            </div>
+            <div>
+              <span>ABERTURAS</span>
+              <strong id="stat-cells">—</strong>
+            </div>
+            <div>
+              <span>VOLUMEN MATERIAL</span>
+              <strong id="stat-volume">—</strong>
+            </div>
+          </div>
+          <div id="dimensions" class="dimensions" aria-live="polite"></div>
+          <details class="section-view" open>
+            <summary>Sección longitudinal real · plano Y=0</summary>
+            <div id="longitudinal"></div>
+            <p>
+              Arriba: extremo libre del acople (Z negativo). Abajo: frente de rejilla (Z positivo).
+              Línea óxido: Z=0; oliva: plano de lente, solo si has proporcionado su posición. Claro:
+              rígido; oliva: casquillo nominal sin comprimir. Los solapes por interferencia no
+              simulan deformación.
+            </p>
+          </details>
+          <div class="export-row">
+            <div>
+              <h2>Piezas para tu laminador</h2>
+              <p>STL binario · coordenadas en milímetros</p>
+            </div>
+            <button id="download" data-export="body" class="download" disabled>
+              STL del cuerpo ↓
+            </button>
+          </div>
+          <div class="export-actions">
+            <button id="download-sleeve" data-export="sleeve" class="secondary" disabled hidden>
+              STL del casquillo ↓
+            </button>
+            <button id="download-all" data-export="all" class="secondary" disabled>
+              Conjunto de archivos ZIP ↓
+            </button>
+            <button id="download-coupon" data-export="coupon" class="secondary" disabled>
+              Descargar probeta de ajuste ↓
+            </button>
+            <button data-export="config" class="secondary" disabled>Configuración JSON ↓</button>
+          </div>
+          <p id="coupon-description" class="export-description"></p>
+          <div id="status" role="status" aria-live="polite">Inicializando el generador…</div>
+          <p id="model-notes" class="model-notes"></p>
+        </section>
+      </div>
+      <section class="notes">
+        <article>
+          <span>01 / REFERENCIAS</span>
+          <h3>Interior y exterior son medidas distintas.</h3>
+          <p>
+            Cada montaje guarda sus valores durante la sesión. En el inserto se resta la holgura; en
+            el exterior se suma. El cono usa dos diámetros medidos y una longitud.
+          </p>
+        </article>
+        <article>
+          <span>02 / AJUSTE</span>
+          <h3>Prueba las superficies funcionales.</h3>
+          <p>
+            La probeta reproduce el montaje seleccionado. Un casquillo se fabrica aparte. Las
+            ranuras no garantizan un rango de cierre y un acople con holgura no garantiza retención.
+          </p>
+        </article>
+        <article>
+          <span>03 / IMPRESIÓN Y ÓPTICA</span>
+          <h3>La geometría es nominal.</h3>
+          <p>
+            No hay compensaciones ocultas. Comprueba el STL, ajuste, deformación y resistencia con
+            tu proceso. El paso libre no permite descartar viñeteo sin conocer el sistema óptico.
+          </p>
+        </article>
+      </section>
+      <footer>
+        <span>Killflash · ALPHA TACTICAL · v2.0</span>
+        <span>Parámetros y STL en tu dispositivo.</span>
+      </footer>
+    </main>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

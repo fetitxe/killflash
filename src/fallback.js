@@ -1,3 +1,4 @@
+import { PALETTE } from './palette.js';
 export const NS = 'http://www.w3.org/2000/svg';
 export function polygonPath(polygons) { return polygons.map(poly => `M${poly.map(([x, y]) => `${x},${-y}`).join('L')}Z`).join(''); }
 export function svgElement(name, attrs = {}) {
@@ -17,7 +18,7 @@ export function createFallback(container) {
     for (const c of model.pieces) {
       if (!options[c.id]) continue;
       const x = c.id === 'sleeve' ? shift : 0;
-      svg.append(svgElement('path', { d: polygonPath(c.plan), transform: `translate(${x} 0)`, 'fill-rule': 'evenodd', fill: c.color, stroke: '#d7e4df', 'stroke-width': radius * 0.002 }));
+      svg.append(svgElement('path', { d: polygonPath(c.plan), transform: `translate(${x} 0)`, 'fill-rule': 'evenodd', fill: c.color, stroke: PALETTE.carbon, 'stroke-width': radius * 0.002 }));
     }
   }
   return { setMesh(data) { model = data; draw(); }, setOptions(value) { options = { ...options, ...value }; draw(); }, setView() {}, setEdges() {}, dispose() { svg.remove(); } };
@@ -29,8 +30,8 @@ export function drawSection(container, model) {
   const p = model.parameters, half = model.stats.diameter / 2;
   const minZ = Math.min(model.stats.minZ, p.lensKnown ? -p.lensDistance : model.stats.minZ), maxZ = model.stats.maxZ;
   svg.setAttribute('viewBox', `${-half - 4} ${minZ - 4} ${2 * half + 8} ${maxZ - minZ + 8}`);
-  for (const c of model.pieces) svg.append(svgElement('path', { d: polygonPath(c.longitudinal), 'fill-rule': 'evenodd', fill: c.color, stroke: '#536775', 'stroke-width': 0.08 }));
-  svg.append(svgElement('line', { x1: -half - 2, x2: half + 2, y1: 0, y2: 0, stroke: '#d68d39', 'stroke-width': 0.15, 'stroke-dasharray': '0.6 0.5' }));
-  if (p.lensKnown) svg.append(svgElement('line', { x1: -model.dimensions.opticalFree / 2, x2: model.dimensions.opticalFree / 2, y1: -p.lensDistance, y2: -p.lensDistance, stroke: '#259bd2', 'stroke-width': 0.25, 'stroke-dasharray': '0.8 0.5' }));
+  for (const c of model.pieces) svg.append(svgElement('path', { d: polygonPath(c.longitudinal), 'fill-rule': 'evenodd', fill: c.color, stroke: PALETTE.carbon, 'stroke-width': 0.08 }));
+  svg.append(svgElement('line', { x1: -half - 2, x2: half + 2, y1: 0, y2: 0, stroke: PALETTE.oxide, 'stroke-width': 0.15, 'stroke-dasharray': '0.6 0.5' }));
+  if (p.lensKnown) svg.append(svgElement('line', { x1: -model.dimensions.opticalFree / 2, x2: model.dimensions.opticalFree / 2, y1: -p.lensDistance, y2: -p.lensDistance, stroke: PALETTE.olive, 'stroke-width': 0.25, 'stroke-dasharray': '0.8 0.5' }));
   container.append(svg);
 }

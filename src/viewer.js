@@ -1,17 +1,18 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { PALETTE } from './palette.js';
 
 export function createViewer(container, onUnavailable = () => {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); renderer.setClearColor(0x111d28, 1);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); renderer.setClearColor(PALETTE.carbon, 1);
   renderer.domElement.setAttribute('aria-label', 'Modelo 3D: arrastra para girar, rueda o pellizco para zoom. Teclas + y − con el lienzo enfocado.');
   renderer.domElement.tabIndex = 0; container.append(renderer.domElement);
   const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-30, 30, 30, -30, 0.1, 3000);
   camera.up.set(0, 0, 1);
   let controls = new OrbitControls(camera, renderer.domElement);
-  scene.add(new THREE.HemisphereLight(0xe7f3ff, 0x24302d, 2.3));
-  const light = new THREE.DirectionalLight(0xffffff, 3.2); light.position.set(40, -50, 100); scene.add(light);
-  const fill = new THREE.DirectionalLight(0xc7f16b, 1); fill.position.set(-50, 20, 25); scene.add(fill);
+  scene.add(new THREE.HemisphereLight(PALETTE.mineral, PALETTE.carbon, 2.3));
+  const light = new THREE.DirectionalLight(PALETTE.mineral, 3.2); light.position.set(40, -50, 100); scene.add(light);
+  const fill = new THREE.DirectionalLight(PALETTE.mineral, 1); fill.position.set(-50, 20, 25); scene.add(fill);
   let objects = [], model, options = { body: true, sleeve: true, separated: false, clamp: false }, currentView = 'perspective', edgesVisible = true;
   let disposed = false, frame, extent = 40, center = new THREE.Vector3();
   function clear() {
@@ -42,7 +43,7 @@ export function createViewer(container, onUnavailable = () => {}) {
       geometry.setAttribute('position', new THREE.BufferAttribute(piece.positions, 3)); geometry.setIndex(new THREE.BufferAttribute(piece.indices, 1));
       const flat = geometry.toNonIndexed(); geometry.dispose(); flat.computeVertexNormals();
       const mesh = new THREE.Mesh(flat, new THREE.MeshStandardMaterial({ color: piece.color, roughness: 0.57, metalness: piece.id === 'sleeve' ? 0 : 0.27 }));
-      const edge = new THREE.LineSegments(new THREE.EdgesGeometry(flat, 25), new THREE.LineBasicMaterial({ color: 0x32464d, transparent: true, opacity: 0.45 }));
+      const edge = new THREE.LineSegments(new THREE.EdgesGeometry(flat, 25), new THREE.LineBasicMaterial({ color: PALETTE.carbon, transparent: true, opacity: 0.45 }));
       const x = piece.id === 'sleeve' && options.separated ? model.stats.diameter * 1.15 : 0;
       mesh.position.x = x; edge.position.x = x; mesh.visible = options[piece.id]; edge.visible = mesh.visible && edgesVisible;
       scene.add(mesh, edge); objects.push(mesh, edge);
@@ -52,12 +53,12 @@ export function createViewer(container, onUnavailable = () => {}) {
     if (p.mode === 'slotted' && options.clamp) {
       const t = (p.clampPosition + p.clampWidth / 2) / p.mountLength;
       const radius = (model.dimensions.skirtOuterEntrance + t * (model.dimensions.skirtOuterEnd - model.dimensions.skirtOuterEntrance)) / 2 + 0.4;
-      const reference = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, p.clampWidth, 64, 1, true), new THREE.MeshBasicMaterial({ color: 0xf0b269, transparent: true, opacity: 0.28, side: THREE.DoubleSide, wireframe: true }));
+      const reference = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, p.clampWidth, 64, 1, true), new THREE.MeshBasicMaterial({ color: PALETTE.oxide, transparent: true, opacity: 0.5, side: THREE.DoubleSide, wireframe: true }));
       reference.rotation.x = Math.PI / 2; reference.position.z = -p.mountLength + p.clampPosition + p.clampWidth / 2;
       scene.add(reference); objects.push(reference);
     }
     if (p.lensKnown) {
-      const reference = new THREE.Mesh(new THREE.CircleGeometry(model.dimensions.opticalFree / 2, 64), new THREE.MeshBasicMaterial({ color: 0x6bbfee, transparent: true, opacity: 0.15, side: THREE.DoubleSide, depthWrite: false }));
+      const reference = new THREE.Mesh(new THREE.CircleGeometry(model.dimensions.opticalFree / 2, 64), new THREE.MeshBasicMaterial({ color: PALETTE.olive, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }));
       reference.position.z = -p.lensDistance; scene.add(reference); objects.push(reference);
     }
     if (bounds.isEmpty()) { center.set(0, 0, 0); extent = model.stats.diameter; }

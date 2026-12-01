@@ -1,0 +1,48 @@
+/* ALPHA TACTICAL identity: approved artwork, independent of product controls. */
+.topbar {
+  min-height: 108px;
+  height: auto;
+  justify-content: flex-start;
+  gap: 30px;
+  padding: 10px 5%;
+  background: var(--alpha-carbon);
+  color: var(--alpha-surface);
+  border-bottom: 1px solid var(--alpha-line);
+}
+.brand { display: block; flex-shrink: 0; line-height: 0; }
+.brand img { display: block; width: 230px; height: auto; }
+.brand-project {
+  display: grid;
+  gap: 6px;
+  padding-left: 30px;
+  border-left: 2px solid var(--alpha-oxide);
+}
+.brand-project strong { font-size: 15px; letter-spacing: .13em; }
+.brand-project span { font-size: 14px; color: var(--alpha-dark-muted); }
+.local-badge { margin-left: auto; font-size: 14px; color: var(--alpha-dark-muted); }
+.intro .eyebrow { font-size: 12px; }
+.intro h1 { font-size: clamp(52px, 6vw, 78px); }
+.intro > p:last-child { font-size: 16px; }
+form label, legend { font-size: 14px; }
+.hint { font-size: 13px; }
+.brand:focus-visible { outline-color: var(--alpha-surface); }
+@media (max-width: 1000px) {
+  .topbar { gap: 20px; padding-inline: 4%; }
+  .brand img { width: 205px; }
+  .brand-project { padding-left: 20px; }
+  .local-badge { max-width: 130px; line-height: 1.5; }
+}
+@media (max-width: 720px) {
+  .topbar { gap: 12px 18px; padding: 12px 5% 16px; flex-wrap: wrap; }
+  .brand img { width: 180px; }
+  .brand-project { padding-left: 18px; }
+  .brand-project strong { font-size: 14px; letter-spacing: .08em; }
+  .brand-project span { font-size: 12px; }
+  .local-badge { margin-left: 0; max-width: none; flex-basis: 100%; font-size: 13px; }
+  .intro > p:last-child { font-size: 16px; }
+}
+@media (max-width: 360px) {
+  .brand img { width: 150px; }
+  .brand-project { padding-left: 12px; }
+  .brand-project span { max-width: 90px; }
+}

@@ -1,8 +1,8 @@
-/** STL has no unit field. These positions are always millimetres, Z from 0 to H. */
+/** STL has no unit field. Positions use millimetres and nominal assembly axes. */
 export function encodeSTL(positions, indices) {
   const buffer = new ArrayBuffer(84 + (indices.length / 3) * 50);
   const view = new DataView(buffer);
-  new Uint8Array(buffer, 0, 80).set(new TextEncoder().encode('HEXA / millimetres / local model coordinates / v1'));
+  new Uint8Array(buffer, 0, 80).set(new TextEncoder().encode('Killflash / ALPHA TACTICAL / millimetres / nominal coordinates / v2'));
   view.setUint32(80, indices.length / 3, true);
   let offset = 84;
   for (let i = 0; i < indices.length; i += 3) {

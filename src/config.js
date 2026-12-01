@@ -1,4 +1,5 @@
 import { DEFAULTS, validateParameters } from './geometry.js';
+import { automaticMark } from './branding.js';
 
 export const SCHEMA_VERSION = 2;
 export const MODES = { insert: 'Inserto interior rígido', outer: 'Acople exterior rígido', sleeve: 'Exterior con casquillo flexible', slotted: 'Falda ranurada y abrazadera' };
@@ -12,6 +13,7 @@ export const V2_DEFAULTS = Object.freeze({
   clampPosition: 2, clampWidth: 4, clampRecess: 0,
   lensKnown: false, lensDistance: 15,
   perimeterPolicy: 'clip', residualWidth: 0.8, couponLength: 5,
+  mark: true,
 });
 
 export function defaultsForMode(mode) {
@@ -26,11 +28,11 @@ export function migrateConfig(raw) {
   if (raw.schemaVersion !== 2) {
     const result = { ...V2_DEFAULTS };
     for (const key of Object.keys(DEFAULTS)) if (Object.hasOwn(raw, key)) result[key] = raw[key];
-    return { config: result, migrated: true, message: 'Formato v1 migrado a v2 como inserto interior, sin falda ni marco adicional.' };
+    return { config: result, migrated: true, message: 'Formato v1 migrado a v2 como inserto interior, sin falda ni marco adicional. Manada se incluye siempre en el cuerpo.' };
   }
   const result = defaultsForMode(raw.mode);
-  for (const key of Object.keys(V2_DEFAULTS)) if (Object.hasOwn(raw, key)) result[key] = raw[key];
-  return { config: result, migrated: false, message: 'Configuración v2 cargada.' };
+  for (const key of Object.keys(V2_DEFAULTS)) if (key !== 'mark' && Object.hasOwn(raw, key)) result[key] = raw[key];
+  return { config: result, migrated: false, message: 'Configuración v2 cargada. El grabado obligatorio de Manada se calcula automáticamente.' };
 }
 
 function range(p, key, min, max, label = key) {
@@ -137,6 +139,7 @@ export function validateConfig(input) {
     if (p.clampPosition < p.chamfer || p.clampPosition + p.clampWidth > p.slotLength - p.slotWidth / 2) throw new Error('La zona de abrazadera debe quedar fuera del chaflán y dentro de la parte recta ranurada.');
     if (p.stop !== 'none' && p.stopPosition > p.mountLength - p.slotLength - 0.2) throw new Error('El hombro debe quedar en la zona continua, separado de las ranuras.');
   }
+  Object.assign(p, automaticMark({ height: p.height, radius, openingRadius, cos }));
   return { p, gridInput, fitEntrance, fitEnd, fitAt, innerAt, outerAt, openingRadius, opticalFree,
     sleeveInnerEntrance, sleeveInnerEnd, sleeveOuterEntrance, sleeveOuterEnd,
     totalLength: p.mountLength + p.height + p.frameDepth + (flexible && p.sleeveLip ? p.lipThickness : 0), cos };

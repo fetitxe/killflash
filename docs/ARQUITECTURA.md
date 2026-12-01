@@ -10,6 +10,7 @@ la previsualización y las descargas.
 | `config.js` | Parámetros, compatibilidad del JSON y dimensiones derivadas. |
 | `assembly.js` | Sólidos completos, probetas y secciones. |
 | `generator.worker.js` | Carga del kernel y transferencia de buffers. |
+| `branding.js` | Contorno y dimensiones del rebaje lateral del cuerpo. |
 | `controls.js`, `main.js` | Formulario, estado, cálculo y descargas. |
 | `viewer.js`, `fallback.js` | Vista 3D, planta SVG y sección longitudinal. |
 | `stl.js`, `zip.js` | Serialización STL binaria y paquetes ZIP. |

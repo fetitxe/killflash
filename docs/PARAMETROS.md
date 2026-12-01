@@ -74,3 +74,4 @@ Un JSON sin versión o con `schemaVersion: 1` importa `hexSize`, `diameter`,
 cilíndrico, con L=F=0. `diameter` conserva su significado de diámetro interior.
 Las versiones desconocidas se rechazan.
 
+El JSON exportado puede incluir valores calculados que se recalculan al importar.

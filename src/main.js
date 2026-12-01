@@ -1,4 +1,6 @@
+import './palette.css';
 import './styles.css';
+import './brand.css';
 import { defaultsForMode, validateConfig, migrateConfig } from './config.js';
 import { renderControls, readControls, updateControls } from './controls.js';
 import { encodeSTL } from './stl.js';
@@ -55,6 +57,7 @@ function updateSummary(data) {
   if (p.stop !== 'none') values.push(`Cara trasera de apoyo Z=−${fmt(p.stopPosition)} mm; espesor axial ${fmt(p.stopThickness)} mm; tramo nominal desde extremo libre hasta apoyo: ${fmt(p.mountLength - p.stopPosition)} mm.`);
   if (p.mode === 'sleeve') values.push(`Casquillo Ø interior extremo libre / frontal (Z=−${fmt(p.sleeveFrontGap)}): ${fmt(d.sleeveInnerEntrance)} / ${fmt(d.sleeveInnerEnd)}; Ø exterior: ${fmt(d.sleeveOuterEntrance)} / ${fmt(d.sleeveOuterEnd)} mm (nominal entre caras, fuera de chaflán/pestaña).`);
   if (p.lensKnown) values.push(`Lente de referencia Z=−${fmt(p.lensDistance)} mm; separación al plano trasero de rejilla: ${fmt(p.lensDistance)} mm.`);
+  values.push(`Manada automático: ${fmt(p.markHeight, 3)} mm de alto × ${fmt(p.markDepth, 3)} mm de profundidad, incluido en el STL del cuerpo.`);
   $('dimensions').replaceChildren(...values.map(text => { const line = document.createElement('p'); line.textContent = text; return line; }));
   $('dimensions').classList.remove('stale'); $('longitudinal').classList.remove('stale');
   $('model-notes').textContent = data.notes.join(' '); $('coupon-description').textContent = data.couponDescription;
@@ -110,12 +113,12 @@ function save(data, name, type) {
   const url = URL.createObjectURL(new Blob([data], { type })), anchor = document.createElement('a');
   anchor.href = url; anchor.download = name; document.body.append(anchor); anchor.click(); anchor.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
-function stem(kind) { return `hexa_v2_${lastModel.parameters.mode}_${kind}_mm`; }
+function stem(kind) { return `killflash_v2_${lastModel.parameters.mode}_${kind}_mm`; }
 function packagePieces(pieces, kind, description) {
   const prefix = stem(kind);
   const files = pieces.map(c => ({ name: `${prefix}_${c.id}.stl`, data: encodeSTL(c.positions, c.indices) }));
   files.push({ name: 'configuracion_v2.json', data: JSON.stringify(lastModel.parameters, null, 2) },
-    { name: 'LEEME.txt', data: `HEXA v2 · ${kind}\nCoordenadas en milímetros; STL no almacena unidades.\n${description}\n${lastModel.notes.join('\n')}\nLas transformaciones del visor, lente y abrazadera no se exportan.\n` });
+    { name: 'LEEME.txt', data: `Killflash · ALPHA TACTICAL · v2 · ${kind}\nCoordenadas en milímetros; STL no almacena unidades.\n${description}\n${lastModel.notes.join('\n')}\nLas transformaciones del visor, lente y abrazadera no se exportan.\n` });
   save(encodeZIP(files), `${prefix}.zip`, 'application/zip');
 }
 for (const button of exportButtons) button.addEventListener('click', () => {

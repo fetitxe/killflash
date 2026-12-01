@@ -7,6 +7,8 @@ import { defaultsForMode, validateConfig, migrateConfig } from '../src/config.js
 import { generateAssembly } from '../src/assembly.js';
 import { encodeSTL } from '../src/stl.js';
 import { encodeZIP } from '../src/zip.js';
+import { MANADA_OUTLINE, MANADA_ASPECT } from '../src/branding.js';
+import { FIELDS } from '../src/controls.js';
 const wasm = await Module(); wasm.setup();
 const config = (mode, changes = {}) => ({ ...defaultsForMode(mode), ...changes });
 const near = (actual, expected, tolerance = 3e-4) => assert.ok(Math.abs(actual - expected) < tolerance, `${actual} ≠ ${expected}`);
@@ -39,11 +41,91 @@ function rayX(piece, z, y = 0, angle = 0) {
   return hits.filter(x => x > 0).sort((a, b) => a - b).filter((x, i, a) => !i || x - a[i - 1] > 1e-4);
 }
 
-test('v1 migration is explicit, retains eight parameters and produces the exact legacy mesh', () => {
+test('Manada engraving uses the exact approved SVG contour', () => {
+  const svg = fs.readFileSync(new URL('../public/brand/manada.svg', import.meta.url), 'utf8');
+  const points = [...svg.matchAll(/(?:M|L)\s*([\d.]+),([\d.]+)/g)].map(([, x, y]) => [Number(x), Number(y)]);
+  assert.deepEqual(MANADA_OUTLINE, points);
+});
+
+test('Manada is always engraved in the final body, including configurations that request mark:false', () => {
+  for (const mode of ['insert', 'outer', 'sleeve', 'slotted']) for (const shape of ['cylinder', 'cone']) {
+    const p = config(mode, shape === 'cone' ? { shape, diameterEnd: 38, mountLength: 14, opticalDiameter: 30 } : {});
+    const original = generateAssembly(wasm, p);
+    const marked = generateAssembly(wasm, { ...p, mark: false });
+    allValid(marked);
+    const before = original.components[0], after = marked.components[0];
+    assert.equal(marked.parameters.mark, true);
+    assert.deepEqual(after.positions, before.positions);
+    assert.deepEqual(after.indices, before.indices);
+    near(marked.stats.diameter, original.stats.diameter);
+    near(marked.stats.totalLength, original.stats.totalLength);
+    near(marked.dimensions.opticalFree, original.dimensions.opticalFree);
+    assert.equal(marked.stats.cells, original.stats.cells);
+    // Independent intersections with final triangles at the bottom of the muzzle.
+    const q = marked.parameters;
+    const z = p.height / 2 - q.markHeight / 4;
+    const radius = validateConfig(p).outerAt(0);
+    near(rayX(after, z, 0, -Math.PI / 2).at(-1), radius - q.markDepth);
+    near(rayX(after, z, 0, Math.PI / 2).at(-1), radius);
+    near(rayX(after, 0.25, 0, -Math.PI / 2).at(-1), rayX(before, 0.25, 0, -Math.PI / 2).at(-1));
+    if (p.mountLength) assert.deepEqual(rayX(after, -1.3, 0, -Math.PI / 2), rayX(before, -1.3, 0, -Math.PI / 2));
+    for (let i = 0; i < original.coupons.length; i++) {
+      assert.deepEqual(marked.coupons[i].positions, original.coupons[i].positions);
+      assert.deepEqual(marked.coupons[i].indices, original.coupons[i].indices);
+    }
+    if (mode === 'sleeve') {
+      assert.deepEqual(marked.components[1].positions, original.components[1].positions);
+      assert.deepEqual(marked.components[1].indices, original.components[1].indices);
+    }
+    assert.match(marked.notes.join(' '), /grabado obligatorio/);
+  }
+  assert.ok(!FIELDS.some(field => ['mark', 'markHeight', 'markDepth'].includes(field.key)));
+});
+
+test('branding is derived from geometry and ignores all imported branding settings', () => {
+  const p = config('outer', { mark: true, markHeight: 5, markDepth: 0.3 });
+  const loaded = migrateConfig(JSON.parse(JSON.stringify(p))).config;
+  assert.equal(loaded.mark, true);
+  assert.ok(!Object.hasOwn(loaded, 'markHeight')); assert.ok(!Object.hasOwn(loaded, 'markDepth'));
+  assert.equal(migrateConfig({ schemaVersion: 2, mode: 'insert' }).config.mark, true);
+  assert.equal(migrateConfig({ ...p, mark: false }).config.mark, true);
+  assert.match(migrateConfig({ ...p, mark: false }).message, /obligatorio/);
+  const baseline = generateAssembly(wasm, config('outer'));
+  const tampered = generateAssembly(wasm, { ...p, mark: false, markHeight: 'invalid', markDepth: -999 });
+  assert.deepEqual(tampered.components[0].positions, baseline.components[0].positions);
+  assert.deepEqual(tampered.components[0].indices, baseline.components[0].indices);
+  const roundTrip = generateAssembly(wasm, JSON.parse(JSON.stringify(baseline.parameters)));
+  assert.deepEqual(roundTrip.components[0].positions, baseline.components[0].positions);
+  assert.deepEqual(roundTrip.components[0].indices, baseline.components[0].indices);
+  assert.equal(validateConfig({ ...p, mark: false }).p.mark, true);
+  assert.ok(validateConfig({ ...p, height: 2, mark: false }).p.markHeight < 2);
+});
+
+test('automatic engraving scales to short grids, small diameters and thin frames without changing product dimensions', () => {
+  for (const changes of [
+    { height: 0.5 }, { rim: 0.3 }, { height: 0.5, rim: 0.3 },
+    { diameter: 5, hexSize: 0.5, wall: 0.2, rim: 0.3, height: 0.5 },
+    { diameter: 5, hexSize: 0.5, wall: 0.2, rim: 0.3, height: 20 },
+  ]) {
+    const input = config('insert', changes), d = validateConfig(input), m = generateAssembly(wasm, input);
+    allValid(m); const p = m.parameters, radius = d.outerAt(0);
+    assert.ok(p.markHeight > 0 && p.markHeight <= p.height * 0.65 + 1e-9);
+    assert.ok(p.markHeight * MANADA_ASPECT <= radius * 0.5 + 1e-9);
+    assert.ok(p.markDepth > 0 && p.markDepth <= (radius * d.cos - d.openingRadius) * 0.25 + 1e-9);
+    near(m.stats.height, input.height); near(m.stats.diameter, input.diameter - input.clearance);
+    const z = p.height / 2 - p.markHeight / 4;
+    near(rayX(m.components[0], z, 0, -Math.PI / 2).at(-1), radius - p.markDepth);
+  }
+});
+
+test('v1 migration retains dimensions and adds the mandatory signature explicitly', () => {
   for (const raw of [DEFAULTS, { ...DEFAULTS, schemaVersion: 1 }]) {
-    const { config: p, migrated } = migrateConfig(raw); assert.ok(migrated); assert.equal(p.mode, 'insert'); assert.equal(p.mountLength, 0);
+    const { config: p, migrated, message } = migrateConfig(raw); assert.ok(migrated); assert.equal(p.mode, 'insert'); assert.equal(p.mountLength, 0);
+    assert.equal(p.mark, true); assert.match(message, /Manada/);
+    for (const key of Object.keys(DEFAULTS)) assert.equal(p[key], raw[key]);
     const legacy = generateMesh(wasm, DEFAULTS), model = generateAssembly(wasm, p);
-    assert.deepEqual(model.components[0].positions, legacy.positions); assert.deepEqual(model.components[0].indices, legacy.indices);
+    assert.ok(model.components[0].volume < legacy.stats.volume);
+    near(model.stats.diameter, legacy.stats.diameter);
     assert.equal(model.stats.cells, 121); near(model.stats.totalLength, 8); allValid(model);
   }
   assert.throws(() => migrateConfig({ schemaVersion: 3, mode: 'outer' }), /Versión/);
@@ -229,7 +311,7 @@ test('ZIP contains exact independent STL bytes, UTF8 names, central directory an
   const vector = new DataView(encodeZIP([{ name: 'test', data: '123456789' }])); assert.equal(vector.getUint32(14, true), 0xcbf43926);
 });
 
-test('eight example configurations match twenty reference STL fixtures when independently decoded', () => {
+test('legacy STL fixtures retain their bounds and technical pieces; bodies now include the mandatory engraving', () => {
   let count = 0;
   for (const mode of ['insert', 'outer', 'sleeve', 'slotted']) for (const shape of ['cylinder', 'cone']) {
     const stem = `${mode}_${shape}`, p = JSON.parse(fs.readFileSync(`examples/v2/${stem}.json`, 'utf8'));
@@ -247,7 +329,13 @@ test('eight example configurations match twenty reference STL fixtures when inde
         indices.push(ids.get(key));
       }
       const volume = validateMesh(new Float32Array(vertices), new Uint32Array(indices));
-      near(volume, c.volume, 0.002);
+      if (kind === 'completo' && c.id === 'body') {
+        const q = model.parameters;
+        const removed = volume - c.volume;
+        // The entire cut is inside the logo's bounding rectangle and radial
+        // shell; the width limit keeps projection stretch below 1.1.
+        assert.ok(removed > 0.1 && removed < q.markHeight ** 2 * MANADA_ASPECT * q.markDepth * 1.2);
+      } else near(volume, c.volume, 0.002);
       for (let axis = 0; axis < 3; axis++) {
         const coordinates = vertices.filter((_, i) => i % 3 === axis);
         near(Math.min(...coordinates), c.bounds.min[axis]); near(Math.max(...coordinates), c.bounds.max[axis]);

@@ -1,5 +1,7 @@
 import { createSection, polygonArea, validateMesh } from './geometry.js';
 import { validateConfig, MODES } from './config.js';
+import { manadaSection } from './branding.js';
+import { PALETTE } from './palette.js';
 
 /** Every native handle, including transforms and slices, is owned until finally. */
 export function generateAssembly(wasm, input) {
@@ -108,8 +110,21 @@ export function generateAssembly(wasm, input) {
       const inside = nodes.map(z => [inner(Math.max(a, z)) + Math.max(0, p.chamfer - (z - start)), z]);
       sleeve = revolve([...outside, ...inside.reverse()]);
     }
-    const components = [exportPiece(body, 'body', 'Cuerpo rígido', '#b4c5c7')];
-    if (sleeve) components.push(exportPiece(sleeve, 'sleeve', 'Casquillo flexible', '#c7f16b'));
+    {
+      // Mandatory product signature; no UI or imported configuration can skip it.
+      // The planar silhouette is projected toward -Y and clipped to a radial
+      // shell. It removes material only from the grid's exterior, Z=0..H,
+      // leaving all optical apertures and the coupling/sleeve untouched.
+      const radius = d.outerAt(0);
+      const profile = cross([manadaSection(p.markHeight)]);
+      const prism = own(own(own(profile.extrude(radius + 1)).rotate([90, 0, 0])).translate([0, 0, p.height / 2]));
+      const shell = ring(0, p.height, radius - p.markDepth, radius - p.markDepth, radius + 1, radius + 1);
+      const engraving = own(prism.intersect(shell));
+      if (engraving.isEmpty()) throw new Error('La marca no intersecta el lateral. Revisa sus dimensiones.');
+      body = subtract(body, engraving);
+    }
+    const components = [exportPiece(body, 'body', 'Cuerpo rígido', PALETTE.mineral)];
+    if (sleeve) components.push(exportPiece(sleeve, 'sleeve', 'Casquillo flexible', PALETTE.olive));
 
     // Cylinders can be sampled at the mouth. Cones, slots and stops need their
     // full functional length: shortening them would change contact or connectivity.
@@ -125,10 +140,11 @@ export function generateAssembly(wasm, input) {
       couponSpan = Math.min(p.height, p.couponLength);
       couponBody = ring(0, couponSpan, d.openingRadius, d.openingRadius, d.outerAt(0), d.outerAt(0));
     }
-    const coupons = [exportPiece(couponBody, 'body', 'Probeta · cuerpo rígido', '#b4c5c7')];
-    if (couponSleeve) coupons.push(exportPiece(couponSleeve, 'sleeve', 'Probeta · casquillo', '#c7f16b'));
+    const coupons = [exportPiece(couponBody, 'body', 'Probeta · cuerpo rígido', PALETTE.mineral)];
+    if (couponSleeve) coupons.push(exportPiece(couponSleeve, 'sleeve', 'Probeta · casquillo', PALETTE.olive));
     const notes = [p.mode === 'insert' ? 'Inserto: el diámetro medido es INTERIOR. La holgura diametral se resta.' : 'Exterior: el diámetro medido es EXTERIOR. Una holgura positiva no asegura retención por fricción.',
       'Geometría nominal en mm. Ajuste, deformación, resistencia y viñeteo requieren comprobación física.'];
+    notes.push(`Manada · ALPHA TACTICAL: grabado obligatorio y automático de ${Number(p.markHeight.toFixed(3))} mm de alto y ${Number(p.markDepth.toFixed(3))} mm de profundidad nominal en Z=0..H, cara −Y. Incluido en el STL del cuerpo principal; casquillo y probetas son piezas técnicas sin marca.`);
     if (p.mode === 'sleeve') notes.push(p.interference && (p.innerFit < 0 || p.outerFit < 0) ? 'INTERFERENCIA INTENCIONADA: las superficies nominales pueden solaparse en el conjunto. No se simula compresión ni se garantiza aptitud de ningún material.' : 'El espesor del casquillo es nominal sin comprimir; no se aplica compensación de material.');
     if (p.mode === 'slotted') notes.push('Las ranuras conservan una raíz continua. El rango de cierre no está calculado. La zona de abrazadera es una referencia; no se exporta una abrazadera.');
     const diameter = Math.max(...components.flatMap(c => [c.bounds.max[0] - c.bounds.min[0], c.bounds.max[1] - c.bounds.min[1]]));

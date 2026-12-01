@@ -1,0 +1,15 @@
+/* ALPHA TACTICAL - paleta aprobada v1.0. Neutrales derivados solo para interfaz. */
+:root {
+  --alpha-carbon: #171C19;
+  --alpha-mineral: #F1F3EE;
+  --alpha-olive: #626E46;
+  --alpha-oxide: #923D36;
+  --alpha-surface: #fafbf9;
+  --alpha-muted: #585c59;
+  --alpha-dark-muted: #c1c4bf;
+  --alpha-line: #caccc8;
+  --alpha-input-line: #6e726e;
+  --alpha-dark-surface: #313633;
+  --alpha-overlay: #171C19B8;
+  --alpha-accent-halo: #626E4640;
+}

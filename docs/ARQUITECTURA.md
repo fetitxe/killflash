@@ -7,6 +7,7 @@ la previsualización y las descargas.
 | Módulo de `src/` | Función |
 | --- | --- |
 | `geometry.js` | Patrón hexagonal, recorte, anchura de huecos y validación de mallas. |
+| `i18n.js`, `locales/`, `model-text.js` | Diccionarios ES/EN, formatos y textos del modelo. |
 | `config.js` | Parámetros, compatibilidad del JSON y dimensiones derivadas. |
 | `assembly.js` | Sólidos completos, probetas y secciones. |
 | `generator.worker.js` | Carga del kernel y transferencia de buffers. |
@@ -91,3 +92,9 @@ El ZIP STORE añade la configuración y las notas, con CRC32 y nombres UTF-8.
 Las pruebas cubren cotas, conectividad, orientación, restricciones de montaje,
 probetas y formatos de exportación; las [mallas de referencia](../tests/fixtures/README.md)
 permiten comparar regresiones.
+
+Los errores del worker contienen `code`, `params` y `fields`. El hilo principal
+los traduce junto con los metadatos del modelo. Los diccionarios locales tienen
+las mismas claves y sustituciones; cambiar de idioma actualiza textos y atributos
+accesibles sin repetir el cálculo. Solo el idioma se guarda en `localStorage`,
+con la clave `killflash.language`.

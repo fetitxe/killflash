@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PALETTE } from './palette.js';
+import { t } from './i18n.js';
 
 export function createViewer(container, onUnavailable = () => {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); renderer.setClearColor(PALETTE.carbon, 1);
-  renderer.domElement.setAttribute('aria-label', 'Modelo 3D: arrastra para girar, rueda o pellizco para zoom. Teclas + y − con el lienzo enfocado.');
+  const refreshLabels = () => renderer.domElement.setAttribute('aria-label', t('view.canvas'));
+  refreshLabels();
   renderer.domElement.tabIndex = 0; container.append(renderer.domElement);
   const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-30, 30, 30, -30, 0.1, 3000);
   camera.up.set(0, 0, 1);
@@ -74,7 +76,7 @@ export function createViewer(container, onUnavailable = () => {}) {
     event.preventDefault(); camera.updateProjectionMatrix();
   });
   setView('perspective'); render();
-  return { setMesh(data) { model = data; build(); }, setView, setOptions(value) { options = { ...options, ...value }; build(); },
+  return { setMesh(data) { model = data; build(); }, setView, refreshLabels, setOptions(value) { options = { ...options, ...value }; build(); },
     setEdges(value) { edgesVisible = value; for (const object of objects) if (object.isLineSegments) object.visible = value && objects[objects.indexOf(object) - 1].visible; },
     dispose() { disposed = true; cancelAnimationFrame(frame); observer.disconnect(); controls.dispose(); clear(); renderer.dispose(); renderer.domElement.remove(); } };
 }

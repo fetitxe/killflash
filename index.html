@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#171C19">
     <link rel="icon" type="image/svg+xml" href="./brand/manada.svg">
     <meta
+      data-i18n-attrs="content:ui.description"
       name="description"
       content="Rejillas hexagonales paramétricas: inserto, acople exterior, casquillo y falda ranurada. Generación y STL locales."
     >
@@ -13,22 +14,29 @@
   </head>
   <body>
     <header class="topbar">
-      <a class="brand" href="./" aria-label="ALPHA TACTICAL · Inicio de Killflash">
+      <a class="brand" href="./" aria-label="ALPHA TACTICAL · Inicio de Killflash" data-i18n-attrs="aria-label:ui.home">
         <img src="./brand/alpha-tactical-white.svg" alt="ALPHA TACTICAL" width="1317" height="475">
       </a>
       <div class="brand-project">
         <strong>KILLFLASH</strong>
-        <span>Generador paramétrico</span>
+        <span data-i18n="ui.generator">Generador paramétrico</span>
       </div>
-      <span class="local-badge">
+      <span class="local-badge" lang="es">
         Autonomía en común
       </span>
+      <label class="language-control" for="language">
+        <span class="language-label" data-i18n="ui.language">Idioma</span>
+        <select id="language">
+          <option value="es" lang="es">Español</option>
+          <option value="en" lang="en">English</option>
+        </select>
+      </label>
     </header>
     <main>
       <div class="intro">
-        <p class="eyebrow">HERRAMIENTAS ALPHA TACTICAL</p>
+        <p class="eyebrow" data-i18n="ui.tools">HERRAMIENTAS ALPHA TACTICAL</p>
         <h1>Killflash.</h1>
-        <p>Mide. Configura. Descarga.</p>
+        <p data-i18n="ui.intro">Mide. Configura. Descarga.</p>
       </div>
       <div id="model-feedback" class="model-feedback">
         <p id="status" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">
@@ -40,34 +48,34 @@
       <div class="workspace">
         <section class="settings" aria-labelledby="settings-title">
           <div class="section-heading">
-            <h2 id="settings-title">Configuración</h2>
+            <h2 id="settings-title" data-i18n="ui.settings">Configuración</h2>
             <span>mm</span>
           </div>
           <form id="parameters" novalidate></form>
           <div class="config-files">
-            <label for="import-config">Importar configuración JSON (v1 / v2)</label>
+            <label for="import-config" data-i18n="ui.import">Importar configuración JSON (v1 / v2)</label>
             <input id="import-config" type="file" accept=".json,application/json">
             <p id="import-notice" role="status"></p>
           </div>
         </section>
-        <section class="preview-panel" aria-label="Previsualización y exportación">
+        <section class="preview-panel" aria-label="Previsualización y exportación" data-i18n-attrs="aria-label:ui.preview">
           <div class="viewer-top">
             <div>
-              <span class="eyebrow">SÓLIDOS REALES</span>
+              <span class="eyebrow" data-i18n="ui.solids">SÓLIDOS REALES</span>
               <span id="model-state" class="model-state">Preparando geometría</span>
             </div>
-            <div class="view-controls" role="group" aria-label="Vista del modelo">
+            <div class="view-controls" role="group" aria-label="Vista del modelo" data-i18n-attrs="aria-label:ui.views">
               <button data-view="perspective" aria-pressed="true">3D</button>
-              <button data-view="top" aria-pressed="false">Planta</button>
-              <button data-view="front" aria-pressed="false">Alzado</button>
+              <button data-view="top" aria-pressed="false" data-i18n="ui.top">Planta</button>
+              <button data-view="front" aria-pressed="false" data-i18n="ui.front">Alzado</button>
             </div>
           </div>
           <div id="viewport">
             <div id="loading" class="loading">
               <span class="spinner"></span>
-              <span>Generando y validando…</span>
+              <span data-i18n="ui.loading">Generando y validando…</span>
             </div>
-            <div id="webgl-error" class="webgl-error" hidden>
+            <div id="webgl-error" data-i18n="view.fallback" class="webgl-error" hidden>
               WebGL no disponible. Proyección SVG de los sólidos; STL disponible tras validar.
             </div>
             <div class="viewer-corner">
@@ -76,69 +84,69 @@
             </div>
           </div>
           <div class="viewer-bottom">
-            <span>Arrastra para girar · pellizca o usa la rueda para acercar</span>
+            <span data-i18n="ui.gestures">Arrastra para girar · pellizca o usa la rueda para acercar</span>
             <label class="toggle">
               <input type="checkbox" id="edges" checked>
-              Aristas
+              <span data-i18n="ui.edges">Aristas</span>
             </label>
           </div>
           <div class="component-controls">
             <label for="preview-kind">
-              Mostrar
+              <span data-i18n="ui.show">Mostrar</span>
               <select id="preview-kind">
-                <option value="full">Modelo completo</option>
-                <option value="coupon">Probeta de ajuste</option>
+                <option value="full" data-i18n="ui.full">Modelo completo</option>
+                <option value="coupon" data-i18n="ui.coupon">Probeta de ajuste</option>
               </select>
             </label>
             <label>
               <input type="checkbox" id="show-body" checked>
-              Cuerpo rígido
+              <span data-i18n="ui.body">Cuerpo rígido</span>
             </label>
             <span id="sleeve-controls" hidden>
               <label>
                 <input type="checkbox" id="show-sleeve" checked>
-                Casquillo
+                <span data-i18n="ui.sleeve">Casquillo</span>
               </label>
               <label>
                 <input type="checkbox" id="separated">
-                Separar piezas
+                <span data-i18n="ui.separate">Separar piezas</span>
               </label>
             </span>
             <span id="clamp-controls" hidden>
               <label>
                 <input type="checkbox" id="show-clamp">
-                Referencia de abrazadera
+                <span data-i18n="ui.clamp">Referencia de abrazadera</span>
               </label>
             </span>
           </div>
-          <p class="presentation-note">
+          <p class="presentation-note" data-i18n="ui.presentation">
             Las cotas resumen el conjunto completo. Ocultar o separar componentes solo cambia la
             vista; los STL conservan las coordenadas nominales. Lente y abrazadera son referencias
             sin exportación.
           </p>
           <div class="stats">
             <div>
-              <span>Ø MÁXIMO</span>
+              <span data-i18n="ui.maxDiameter">Ø MÁXIMO</span>
               <strong id="stat-diameter">—</strong>
             </div>
             <div>
-              <span>LONGITUD TOTAL</span>
+              <span data-i18n="ui.totalLength">LONGITUD TOTAL</span>
               <strong id="stat-height">—</strong>
             </div>
             <div>
-              <span>ABERTURAS</span>
+              <span data-i18n="ui.apertures">ABERTURAS</span>
               <strong id="stat-cells">—</strong>
             </div>
             <div>
-              <span>VOLUMEN MATERIAL</span>
+              <span data-i18n="ui.volume">VOLUMEN MATERIAL</span>
               <strong id="stat-volume">—</strong>
             </div>
           </div>
           <div id="dimensions" class="dimensions" aria-live="polite"></div>
           <details class="section-view" open>
-            <summary>Sección longitudinal real · plano Y=0</summary>
+            <summary data-i18n="ui.section">Sección longitudinal real · plano Y=0</summary>
             <div id="longitudinal"></div>
-            <p>
+            <p data-i18n="ui.sectionHelp">
               Arriba: extremo libre del acople (Z negativo). Abajo: frente de rejilla (Z positivo).
               Línea óxido: Z=0; oliva: plano de lente, solo si has proporcionado su posición. Claro:
               rígido; oliva: casquillo nominal sin comprimir. Los solapes por interferencia no
@@ -147,32 +155,32 @@
           </details>
           <div class="export-row">
             <div>
-              <h2>Piezas para tu laminador</h2>
-              <p>STL binario · coordenadas en milímetros</p>
+              <h2 data-i18n="ui.slicer">Piezas para tu laminador</h2>
+              <p data-i18n="ui.stlUnits">STL binario · coordenadas en milímetros</p>
             </div>
-            <button id="download" data-export="body" class="download" disabled>
+            <button id="download" data-export="body" data-i18n="ui.downloadBody" class="download" disabled>
               STL del cuerpo ↓
             </button>
           </div>
           <div class="export-actions">
-            <button id="download-sleeve" data-export="sleeve" class="secondary" disabled hidden>
+            <button id="download-sleeve" data-export="sleeve" data-i18n="ui.downloadSleeve" class="secondary" disabled hidden>
               STL del casquillo ↓
             </button>
-            <button id="download-all" data-export="all" class="secondary" disabled>
+            <button id="download-all" data-export="all" data-i18n="ui.downloadAll" class="secondary" disabled>
               Conjunto de archivos ZIP ↓
             </button>
-            <button id="download-coupon" data-export="coupon" class="secondary" disabled>
+            <button id="download-coupon" data-export="coupon" data-i18n="ui.downloadCoupon" class="secondary" disabled>
               Descargar probeta de ajuste ↓
             </button>
-            <button data-export="config" class="secondary" disabled>Configuración JSON ↓</button>
+            <button data-export="config" data-i18n="ui.downloadConfig" class="secondary" disabled>Configuración JSON ↓</button>
           </div>
           <p id="model-notes" class="model-notes"></p>
         </section>
       </div>
       <section class="notes" aria-labelledby="support-title">
         <div>
-          <h2 id="support-title">Apoya el desarrollo de Killflash.</h2>
-          <p>Si esta herramienta te resulta útil, puedes contribuir a su desarrollo.</p>
+          <h2 id="support-title" data-i18n="ui.supportTitle">Apoya el desarrollo de Killflash.</h2>
+          <p data-i18n="ui.supportText">Si esta herramienta te resulta útil, puedes contribuir a su desarrollo.</p>
         </div>
         <a
           class="support-link"
@@ -180,22 +188,28 @@
           target="_blank"
           rel="noopener noreferrer"
           aria-label="Apoyar en Ko-fi (abre en otra pestaña)"
+          data-i18n-attrs="aria-label:ui.supportAria"
+          data-i18n="ui.support"
         >Apoyar en Ko-fi</a>
       </section>
       <footer>
         <span>Killflash · ALPHA TACTICAL · v2.0</span>
-        <nav aria-label="Enlaces del proyecto">
+        <nav aria-label="Enlaces del proyecto" data-i18n-attrs="aria-label:ui.projectLinks">
           <a
             href="https://github.com/fetitxe/killflash"
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Repositorio en GitHub (abre en otra pestaña)"
+            data-i18n-attrs="aria-label:ui.repoAria"
+            data-i18n="ui.repo"
           >Repositorio</a>
           <a
             href="https://ko-fi.com/fetitxe"
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Donar en Ko-fi (abre en otra pestaña)"
+            data-i18n-attrs="aria-label:ui.donateAria"
+            data-i18n="ui.donate"
           >Donar</a>
         </nav>
       </footer>

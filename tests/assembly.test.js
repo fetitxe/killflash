@@ -77,7 +77,7 @@ test('Manada is always engraved in the final body, including configurations that
       assert.deepEqual(marked.components[1].positions, original.components[1].positions);
       assert.deepEqual(marked.components[1].indices, original.components[1].indices);
     }
-    assert.match(marked.notes.join(' '), /grabado obligatorio/);
+    assert.ok(marked.notes.some(note => note.key === 'note.mark'));
   }
   assert.ok(!FIELDS.some(field => ['mark', 'markHeight', 'markDepth'].includes(field.key)));
 });
@@ -89,7 +89,7 @@ test('branding is derived from geometry and ignores all imported branding settin
   assert.ok(!Object.hasOwn(loaded, 'markHeight')); assert.ok(!Object.hasOwn(loaded, 'markDepth'));
   assert.equal(migrateConfig({ schemaVersion: 2, mode: 'insert' }).config.mark, true);
   assert.equal(migrateConfig({ ...p, mark: false }).config.mark, true);
-  assert.match(migrateConfig({ ...p, mark: false }).message, /obligatorio/);
+  assert.equal(migrateConfig({ ...p, mark: false }).notice.key, 'migration.v2');
   const baseline = generateAssembly(wasm, config('outer'));
   const tampered = generateAssembly(wasm, { ...p, mark: false, markHeight: 'invalid', markDepth: -999 });
   assert.deepEqual(tampered.components[0].positions, baseline.components[0].positions);
@@ -120,15 +120,15 @@ test('automatic engraving scales to short grids, small diameters and thin frames
 
 test('v1 migration retains dimensions and adds the mandatory signature explicitly', () => {
   for (const raw of [DEFAULTS, { ...DEFAULTS, schemaVersion: 1 }]) {
-    const { config: p, migrated, message } = migrateConfig(raw); assert.ok(migrated); assert.equal(p.mode, 'insert'); assert.equal(p.mountLength, 0);
-    assert.equal(p.mark, true); assert.match(message, /Manada/);
+    const { config: p, migrated, notice } = migrateConfig(raw); assert.ok(migrated); assert.equal(p.mode, 'insert'); assert.equal(p.mountLength, 0);
+    assert.equal(p.mark, true); assert.equal(notice.key, 'migration.v1');
     for (const key of Object.keys(DEFAULTS)) assert.equal(p[key], raw[key]);
     const legacy = generateMesh(wasm, DEFAULTS), model = generateAssembly(wasm, p);
     assert.ok(model.components[0].volume < legacy.stats.volume);
     near(model.stats.diameter, legacy.stats.diameter);
     assert.equal(model.stats.cells, 121); near(model.stats.totalLength, 8); allValid(model);
   }
-  assert.throws(() => migrateConfig({ schemaVersion: 3, mode: 'outer' }), /Versión/);
+  assert.throws(() => migrateConfig({ schemaVersion: 3, mode: 'outer' }), { code: 'error.unsupportedVersion' });
 });
 
 for (const mode of ['insert', 'outer', 'sleeve', 'slotted']) for (const shape of ['cylinder', 'cone']) {
@@ -171,7 +171,7 @@ test('cone surface and minimum radial wall are measured from triangles throughou
       const coupon = rayX(m.coupons[0], z); near(coupon[0], ray[0]); near(coupon[1], ray[1]);
     }
     near(m.coupons[0].bounds.min[2], -14); near(m.coupons[0].bounds.max[2], 0);
-    assert.match(m.couponDescription, /toda la longitud/);
+    assert.equal(m.couponDescription.key, 'coupon.full');
   }
 });
 
@@ -233,9 +233,9 @@ test('sleeve dimensions, explicit interference, lip and shoulder remain coherent
   const body = rayX(m.components[0], -7.3), sleeve = rayX(m.components[1], -7.3);
   near(sleeve[0] * 2 * d.cos, 39.8); near(sleeve[1] * 2 * d.cos, 42.6); near((body[0] - sleeve[1]) * 2 * d.cos, 0.3);
   near(m.components[1].bounds.min[2], -15); near(m.components[1].bounds.max[2], -4); near(m.stats.totalLength, 24);
-  assert.match(m.notes.join(' '), /INTERFERENCIA INTENCIONADA/);
-  assert.throws(() => validateConfig({ ...p, interference: false }), /Interferencia/);
-  assert.throws(() => validateConfig({ ...p, sleeveFrontGap: 1 }), /interfiere/);
+  assert.ok(m.notes.some(note => note.key === 'note.interference'));
+  assert.throws(() => validateConfig({ ...p, interference: false }), { code: 'error.interferenceRequired' });
+  assert.throws(() => validateConfig({ ...p, sleeveFrontGap: 1 }), { code: 'error.shoulderSleeve' });
 });
 
 test('slots are open at the mouth, round-ended and joined by an intact root; recess respects wall', () => {
@@ -250,9 +250,9 @@ test('slots are open at the mouth, round-ended and joined by an intact root; rec
   assert.equal(rayX(m.components[0], -5.05, 0.55).length, 2); // outside rounded cap
   assert.equal(rayX(m.components[0], -5.55, 0.55).length, 0); // inside rounded cap
   assert.equal(rayX(m.coupons[0], -10.3).length, 0); assert.equal(rayX(m.coupons[0], -3.3).length, 2);
-  assert.throws(() => validateConfig({ ...p, slotLength: p.mountLength }), /puente/);
-  assert.throws(() => validateConfig({ ...p, stopPosition: 6 }), /ranuras/);
-  assert.throws(() => validateConfig({ ...p, clampRecess: p.skirt }), /Rebaje/);
+  assert.throws(() => validateConfig({ ...p, slotLength: p.mountLength }), { code: 'error.slotBridge' });
+  assert.throws(() => validateConfig({ ...p, stopPosition: 6 }), { code: 'error.stopSlots' });
+  assert.throws(() => validateConfig({ ...p, clampRecess: p.skirt }), error => error.code === 'error.range' && error.params.field === 'clampRecess');
 });
 
 test('automatic optical opening respects skirt, cone, sleeve and additional frontal frame', () => {
@@ -287,7 +287,7 @@ test('incompatible dimensions, zero walls, misplaced supports, huge counts and m
     ['outer', { lensKnown: true, lensDistance: 1.5, stop: 'shoulder', stopOpening: 32 }],
   ];
   for (const [mode, changes] of cases) assert.throws(() => generateAssembly(wasm, config(mode, changes)), `${mode}: ${JSON.stringify(changes)}`);
-  assert.throws(() => generateAssembly(wasm, config('outer', { diameter: 150, opticalDiameter: 140, hexSize: 2, wall: 0.2, segments: 96 })), /2000 aberturas/);
+  assert.throws(() => generateAssembly(wasm, config('outer', { diameter: 150, opticalDiameter: 140, hexSize: 2, wall: 0.2, segments: 96 })), { code: 'error.cellsLimit' });
 });
 
 test('ZIP contains exact independent STL bytes, UTF8 names, central directory and valid CRC32', () => {

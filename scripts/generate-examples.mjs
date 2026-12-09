@@ -4,6 +4,7 @@ import { generateAssembly } from '../src/assembly.js';
 import { defaultsForMode } from '../src/config.js';
 import { encodeSTL } from '../src/stl.js';
 import { encodeZIP } from '../src/zip.js';
+import { localizeModel } from '../src/model-text.js';
 const wasm = await Module(); wasm.setup();
 fs.mkdirSync('examples/v2', { recursive: true });
 const outputDirectory = 'artifacts/examples/v2';
@@ -15,7 +16,7 @@ for (const mode of ['insert', 'outer', 'sleeve', 'slotted']) for (const shape of
   if (mode === 'outer') Object.assign(parameters, { stop: 'shoulder', stopOpening: 32 });
   if (mode === 'sleeve') Object.assign(parameters, { sleeveLip: true, sleeveFrontGap: 4, stop: 'shoulder', stopOpening: 32 });
   if (mode === 'slotted') parameters.clampRecess = 0.5;
-  const model = generateAssembly(wasm, parameters), stem = `${mode}_${shape}`;
+  const model = localizeModel(generateAssembly(wasm, parameters), 'es'), stem = `${mode}_${shape}`;
   fs.writeFileSync(`examples/v2/${stem}.json`, JSON.stringify(model.parameters, null, 2) + '\n');
   const files = [];
   for (const [kind, pieces] of [['completo', model.components], ['probeta', model.coupons]]) for (const c of pieces) {

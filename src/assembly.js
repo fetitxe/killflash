@@ -1,3 +1,4 @@
+import { ModelError } from './validation.js';
 import { createSection, polygonArea, validateMesh } from './geometry.js';
 import { validateConfig, MODES } from './config.js';
 import { manadaSection } from './branding.js';
@@ -15,19 +16,19 @@ export function generateAssembly(wasm, input) {
   };
   const subtract = (a, b) => own(a.subtract(b));
   const ring = (z0, z1, inner0, inner1, outer0, outer1) => revolve([[inner0, z0], [outer0, z0], [outer1, z1], [inner1, z1]]);
-  function exportPiece(solid, id, label, color) {
-    if (solid.status() !== 'NoError' || solid.isEmpty()) throw new Error(`${label}: el motor no ha producido un sólido válido.`);
+  function exportPiece(solid, id, labelKey, color) {
+    if (solid.status() !== 'NoError' || solid.isEmpty()) throw new ModelError('error.pieceInvalid', { piece: labelKey });
     const raw = solid.getMesh();
     const positions = new Float32Array(raw.numVert * 3);
     for (let i = 0; i < raw.numVert; i++) positions.set(raw.vertProperties.subarray(i * raw.numProp, i * raw.numProp + 3), i * 3);
     const indices = new Uint32Array(raw.triVerts);
     const volume = validateMesh(positions, indices);
     // Independent comparison after float32 conversion, on the final boolean solid.
-    if (Math.abs(volume - solid.volume()) > Math.max(0.01, volume * 1e-4)) throw new Error(`${label}: pérdida de precisión en la malla exportada.`);
+    if (Math.abs(volume - solid.volume()) > Math.max(0.01, volume * 1e-4)) throw new ModelError('error.piecePrecision', { piece: labelKey });
     const plan = own(solid.project()).toPolygons();
     const rotated = own(solid.rotate([90, 0, 0]));
     const longitudinal = own(rotated.slice(0)).toPolygons(); // local Y = -Z
-    return { id, label, color, positions, indices, volume, triangles: indices.length / 3,
+    return { id, labelKey, color, positions, indices, volume, triangles: indices.length / 3,
       bounds: solid.boundingBox(), plan, longitudinal };
   }
   try {
@@ -35,7 +36,7 @@ export function generateAssembly(wasm, input) {
     const sheet = subtract(cross([section.outer]), cross(section.holes));
     let body = own(sheet.extrude(p.height));
     const expected = (polygonArea(section.outer) - section.holes.reduce((v, h) => v + polygonArea(h), 0)) * p.height;
-    if (Math.abs(body.volume() - expected) > Math.max(0.01, expected * 1e-4)) throw new Error('La rejilla no coincide con la sección calculada.');
+    if (Math.abs(body.volume() - expected) > Math.max(0.01, expected * 1e-4)) throw new ModelError('error.gridVolume');
     const frontProfile = [
       [d.outerAt(0), p.height + p.frameDepth],
       // Circumscribe the grid clipping circle: this collar never clips another
@@ -120,11 +121,11 @@ export function generateAssembly(wasm, input) {
       const prism = own(own(own(profile.extrude(radius + 1)).rotate([90, 0, 0])).translate([0, 0, p.height / 2]));
       const shell = ring(0, p.height, radius - p.markDepth, radius - p.markDepth, radius + 1, radius + 1);
       const engraving = own(prism.intersect(shell));
-      if (engraving.isEmpty()) throw new Error('La marca no intersecta el lateral. Revisa sus dimensiones.');
+      if (engraving.isEmpty()) throw new ModelError('error.markIntersection');
       body = subtract(body, engraving);
     }
-    const components = [exportPiece(body, 'body', 'Cuerpo rígido', PALETTE.mineral)];
-    if (sleeve) components.push(exportPiece(sleeve, 'sleeve', 'Casquillo flexible', PALETTE.olive));
+    const components = [exportPiece(body, 'body', 'piece.body', PALETTE.mineral)];
+    if (sleeve) components.push(exportPiece(sleeve, 'sleeve', 'piece.sleeve', PALETTE.olive));
 
     // Cylinders can be sampled at the mouth. Cones, slots and stops need their
     // full functional length: shortening them would change contact or connectivity.
@@ -140,13 +141,12 @@ export function generateAssembly(wasm, input) {
       couponSpan = Math.min(p.height, p.couponLength);
       couponBody = ring(0, couponSpan, d.openingRadius, d.openingRadius, d.outerAt(0), d.outerAt(0));
     }
-    const coupons = [exportPiece(couponBody, 'body', 'Probeta · cuerpo rígido', PALETTE.mineral)];
-    if (couponSleeve) coupons.push(exportPiece(couponSleeve, 'sleeve', 'Probeta · casquillo', PALETTE.olive));
-    const notes = [p.mode === 'insert' ? 'Inserto: el diámetro medido es INTERIOR. La holgura diametral se resta.' : 'Exterior: el diámetro medido es EXTERIOR. Una holgura positiva no asegura retención por fricción.',
-      'Geometría nominal en mm. Ajuste, deformación, resistencia y viñeteo requieren comprobación física.'];
-    notes.push(`Manada · ALPHA TACTICAL: grabado obligatorio y automático de ${Number(p.markHeight.toFixed(3))} mm de alto y ${Number(p.markDepth.toFixed(3))} mm de profundidad nominal en Z=0..H, cara −Y. Incluido en el STL del cuerpo principal; casquillo y probetas son piezas técnicas sin marca.`);
-    if (p.mode === 'sleeve') notes.push(p.interference && (p.innerFit < 0 || p.outerFit < 0) ? 'INTERFERENCIA INTENCIONADA: las superficies nominales pueden solaparse en el conjunto. No se simula compresión ni se garantiza aptitud de ningún material.' : 'El espesor del casquillo es nominal sin comprimir; no se aplica compensación de material.');
-    if (p.mode === 'slotted') notes.push('Las ranuras conservan una raíz continua. El rango de cierre no está calculado. La zona de abrazadera es una referencia; no se exporta una abrazadera.');
+    const coupons = [exportPiece(couponBody, 'body', 'piece.couponBody', PALETTE.mineral)];
+    if (couponSleeve) coupons.push(exportPiece(couponSleeve, 'sleeve', 'piece.couponSleeve', PALETTE.olive));
+    const notes = [{ key: p.mode === 'insert' ? 'note.insert' : 'note.outer' }, { key: 'note.nominal' },
+      { key: 'note.mark', params: { height: Number(p.markHeight.toFixed(3)), depth: Number(p.markDepth.toFixed(3)) } }];
+    if (p.mode === 'sleeve') notes.push({ key: p.interference && (p.innerFit < 0 || p.outerFit < 0) ? 'note.interference' : 'note.sleeve' });
+    if (p.mode === 'slotted') notes.push({ key: 'note.slotted' });
     const diameter = Math.max(...components.flatMap(c => [c.bounds.max[0] - c.bounds.min[0], c.bounds.max[1] - c.bounds.min[1]]));
     const minZ = Math.min(...components.map(c => c.bounds.min[2])), maxZ = Math.max(...components.map(c => c.bounds.max[2]));
     return { parameters: p, components, coupons, stats: { diameter, height: p.height, mountLength: p.mountLength,
@@ -159,7 +159,7 @@ export function generateAssembly(wasm, input) {
         sleeveOuterEntrance: d.sleeveOuterEntrance,
         sleeveOuterEnd: p.mode === 'sleeve' ? d.sleeveOuterEntrance + (d.sleeveOuterEnd - d.sleeveOuterEntrance) * (1 - p.sleeveFrontGap / p.mountLength) : undefined,
         taperDegrees: p.shape === 'cone' ? Math.atan((p.diameterEnd - p.diameter) / (2 * p.mountLength)) * 180 / Math.PI : 0 },
-      notes, couponDescription: fullContact ? `Se conserva toda la longitud funcional (${p.mountLength} mm), sin rejilla: acortar el cono, las ranuras o el apoyo alteraría el contacto o separaría sectores. No comprueba resistencia ni el comportamiento óptico.` : `Banda de ${couponSpan} mm en el extremo libre, con el mismo ajuste, espesor y entrada. No comprueba retención axial, longitud completa ni óptica.` };
+      notes, couponDescription: { key: fullContact ? 'coupon.full' : 'coupon.band', params: { length: fullContact ? p.mountLength : couponSpan } } };
   } finally {
     for (const object of allocated.reverse()) object.delete();
   }

@@ -46,3 +46,11 @@ form label, legend { font-size: 14px; }
   .brand-project { padding-left: 12px; }
   .brand-project span { max-width: 90px; }
 }
+
+.language-control { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.language-control select { padding: 8px; border: 1px solid var(--alpha-dark-muted); border-radius: 5px; background: var(--alpha-carbon); color: var(--alpha-mineral); font: inherit; }
+@media (max-width: 720px) {
+  .local-badge { flex-basis: auto; margin-right: auto; }
+  .language-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .language-control { margin-left: auto; }
+}

@@ -1,3 +1,4 @@
+import { t } from './i18n.js';
 /** Present errors using field IDs supplied by validation, never parsed messages. */
 export function createValidationFeedback(form, panel, status, actions) {
   function clear() {
@@ -36,7 +37,7 @@ export function createValidationFeedback(form, panel, status, actions) {
       input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-errormessage', message.id);
       input.setAttribute('aria-describedby', [input.getAttribute('aria-describedby'), message.id].filter(Boolean).join(' '));
       const button = document.createElement('button'); button.type = 'button'; button.className = 'error-field';
-      button.textContent = `Revisar ${input.labels[0].textContent.trim()}`;
+      button.textContent = t('controls.review', { field: input.labels[0].textContent.trim() });
       button.addEventListener('click', () => focus(input)); actions.append(button);
     }
     actions.hidden = controls.length === 0;

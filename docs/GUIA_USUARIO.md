@@ -1,5 +1,8 @@
 # Guía de uso
 
+El selector Español / English cambia el idioma y recuerda la elección. Las
+medidas, la vista y el modelo calculado se conservan al cambiarlo.
+
 ## 1. Mide el visor
 
 Elige el montaje según la superficie que recibirá la pieza:

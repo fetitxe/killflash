@@ -1,4 +1,5 @@
 import { PALETTE } from './palette.js';
+import { t } from './i18n.js';
 export const NS = 'http://www.w3.org/2000/svg';
 export function polygonPath(polygons) { return polygons.map(poly => `M${poly.map(([x, y]) => `${x},${-y}`).join('L')}Z`).join(''); }
 export function svgElement(name, attrs = {}) {
@@ -8,7 +9,7 @@ export function svgElement(name, attrs = {}) {
 }
 /** Orthographic projection computed by Manifold from the final 3D solids. */
 export function createFallback(container) {
-  const svg = svgElement('svg', { class: 'fallback-plan', role: 'img', 'aria-label': 'Proyección en planta de los sólidos reales. WebGL no disponible.' });
+  const svg = svgElement('svg', { class: 'fallback-plan', role: 'img', 'aria-label': t('view.plan') });
   container.append(svg);
   let model, options = { body: true, sleeve: true, separated: false };
   function draw() {
@@ -21,12 +22,12 @@ export function createFallback(container) {
       svg.append(svgElement('path', { d: polygonPath(c.plan), transform: `translate(${x} 0)`, 'fill-rule': 'evenodd', fill: c.color, stroke: PALETTE.carbon, 'stroke-width': radius * 0.002 }));
     }
   }
-  return { setMesh(data) { model = data; draw(); }, setOptions(value) { options = { ...options, ...value }; draw(); }, setView() {}, setEdges() {}, dispose() { svg.remove(); } };
+  return { setMesh(data) { model = data; draw(); }, setOptions(value) { options = { ...options, ...value }; draw(); }, refreshLabels() { svg.setAttribute('aria-label', t('view.plan')); }, setView() {}, setEdges() {}, dispose() { svg.remove(); } };
 }
 /** Meridional section Y=0 of the exact final solid (including grid walls). */
 export function drawSection(container, model) {
   container.replaceChildren();
-  const svg = svgElement('svg', { role: 'img', 'aria-label': 'Sección longitudinal real por Y=0. Rejilla Z=0..H, acople hacia Z negativo.' });
+  const svg = svgElement('svg', { role: 'img', 'aria-label': t('view.section') });
   const p = model.parameters, half = model.stats.diameter / 2;
   const minZ = Math.min(model.stats.minZ, p.lensKnown ? -p.lensDistance : model.stats.minZ), maxZ = model.stats.maxZ;
   svg.setAttribute('viewBox', `${-half - 4} ${minZ - 4} ${2 * half + 8} ${maxZ - minZ + 8}`);

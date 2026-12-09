@@ -156,7 +156,7 @@ export default {
   "ui.home": "ALPHA TACTICAL · Killflash home",
   "ui.description": "Parametric hexagonal grids: insert, external coupling, sleeve and slotted skirt. Local geometry and STL generation.",
   "ui.generator": "Parametric generator",
-  "ui.tagline": "Autonomy in common",
+  "ui.tagline": "Shared autonomy",
   "ui.tools": "ALPHA TACTICAL TOOLS",
   "ui.intro": "Measure. Configure. Download.",
   "ui.language": "Language",

@@ -156,6 +156,7 @@ export default {
   "ui.home": "ALPHA TACTICAL · Inicio de Killflash",
   "ui.description": "Rejillas hexagonales paramétricas: inserto, acople exterior, casquillo y falda ranurada. Generación y STL locales.",
   "ui.generator": "Generador paramétrico",
+  "ui.tagline": "Autonomía en común",
   "ui.tools": "HERRAMIENTAS ALPHA TACTICAL",
   "ui.intro": "Mide. Configura. Descarga.",
   "ui.language": "Idioma",

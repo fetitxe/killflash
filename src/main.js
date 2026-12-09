@@ -164,6 +164,7 @@ for (const button of exportButtons) button.addEventListener('click', () => {
     else { const c = lastModel.coupons[0]; save(encodeSTL(c.positions, c.indices), `${stem('probeta')}_${c.id}.stl`, 'model/stl'); }
   } else if (action === 'config') save(JSON.stringify(lastModel.parameters, null, 2), `${stem('configuracion')}.json`, 'application/json');
 });
+$('choose-config').addEventListener('click', () => $('import-config').click());
 $('import-config').addEventListener('change', async event => {
   const file = event.target.files[0]; if (!file) return;
   invalidate(); message('status.pending');

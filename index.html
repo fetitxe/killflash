@@ -21,7 +21,7 @@
         <strong>KILLFLASH</strong>
         <span data-i18n="ui.generator">Generador paramétrico</span>
       </div>
-      <span class="local-badge" lang="es">
+      <span class="local-badge" data-i18n="ui.tagline">
         Autonomía en común
       </span>
       <label class="language-control" for="language">
@@ -53,8 +53,8 @@
           </div>
           <form id="parameters" novalidate></form>
           <div class="config-files">
-            <label for="import-config" data-i18n="ui.import">Importar configuración JSON (v1 / v2)</label>
-            <input id="import-config" type="file" accept=".json,application/json">
+            <button id="choose-config" type="button" data-i18n="ui.import">Importar configuración JSON (v1 / v2)</button>
+            <input id="import-config" type="file" accept=".json,application/json" hidden aria-label="Importar configuración JSON (v1 / v2)" data-i18n-attrs="aria-label:ui.import">
             <p id="import-notice" role="status"></p>
           </div>
         </section>

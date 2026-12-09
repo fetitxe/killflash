@@ -52,7 +52,7 @@ fieldset label:has(input[type=checkbox]){justify-content:flex-start;line-height:
 .hint{font-size:11px;color:var(--alpha-muted);margin:6px 0 0;line-height:1.6}
 .formula{font-size:11px;line-height:1.7;padding:12px;background:var(--alpha-mineral);border-radius:8px;color:var(--alpha-olive)}
 .config-files{border-top:1px solid var(--line);padding-top:18px;margin-top:20px;font-size:11px;line-height:1.7}
-.config-files input{max-width:100%;font-size:11px;margin-top:10px}
+.config-files button{max-width:100%;border:1px solid var(--line);border-radius:7px;background:var(--alpha-mineral);color:var(--alpha-carbon);padding:10px 12px;font-size:11px;text-align:left;line-height:1.6}
 .component-controls{display:flex;flex-wrap:wrap;gap:12px;padding:16px 23px 8px;font-size:11px;align-items:center}
 .component-controls label,.component-controls span{display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap}
 .component-controls input{accent-color:var(--alpha-olive)}.component-controls select{padding:7px;border:1px solid var(--line);border-radius:5px}

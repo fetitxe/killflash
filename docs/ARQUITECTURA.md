@@ -13,6 +13,7 @@ la previsualización y las descargas.
 | `generator.worker.js` | Carga del kernel y transferencia de buffers. |
 | `branding.js` | Contorno y dimensiones del rebaje lateral del cuerpo. |
 | `controls.js`, `main.js` | Formulario, estado, cálculo y descargas. |
+| `analytics.js` | Métricas opcionales de uso mediante Umami Cloud. |
 | `validation.js`, `validation-ui.js` | Asociación de errores a campos y gestión del foco. |
 | `viewer.js`, `fallback.js` | Vista 3D, planta SVG y sección longitudinal. |
 | `stl.js`, `zip.js` | Serialización STL binaria y paquetes ZIP. |
@@ -98,3 +99,30 @@ los traduce junto con los metadatos del modelo. Los diccionarios locales tienen
 las mismas claves y sustituciones; cambiar de idioma actualiza textos y atributos
 accesibles sin repetir el cálculo. Solo el idioma se guarda en `localStorage`,
 con la clave `killflash.language`.
+
+## Métricas de uso
+
+Umami Cloud se carga solo en la aplicación publicada en `fetitxe.github.io/killflash/`.
+El identificador del sitio es público; no permite consultar el panel. Las visitas
+se registran una vez por carga. Los eventos son:
+
+| Evento | Significado y propiedades |
+| --- | --- |
+| `model_initial` | Primera generación automática validada; `mode`. |
+| `model_generated` | Configuración posterior validada; `mode`. |
+| `download_started` | Exportación iniciada; `mode`, `kind` y `format`. |
+| `generation_error` | Categoría de error; `mode` y `category`. |
+
+Las configuraciones correctas se deduplican en memoria durante cada carga de la
+aplicación, incluida la inicial. Los errores se cuentan una vez por categoría y
+montaje durante esa carga. Un ZIP cuenta como una exportación. Iniciar una descarga
+no confirma que el usuario haya guardado el archivo ni que haya impreso una pieza.
+
+Cada envío incluye el idioma seleccionado y la ruta fija `/killflash/`. No se envían
+medidas, configuraciones, mallas, nombres de archivo, mensajes de error, parámetros
+de URL, fragmentos ni referencias de navegación. Umami procesa además los datos
+técnicos de la conexión necesarios para sus métricas de visitantes.
+
+La aplicación funciona sin Umami. El desarrollo, las copias en otros dominios y
+las visitas con `?analytics=off` quedan excluidos. También se respetan las señales
+Do Not Track y Global Privacy Control. La aplicación no publica el panel ni sus métricas.

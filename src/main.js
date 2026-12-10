@@ -11,11 +11,13 @@ import { createValidationFeedback } from './validation-ui.js';
 import { t, getLanguage, setLanguage, readLanguage, translatePage, formatNumber, errorMessage } from './i18n.js';
 import { localizeModel, summaryLines, packageNotes } from './model-text.js';
 import { ModelError } from './validation.js';
+import { createAnalytics } from './analytics.js';
 
 const $ = id => document.getElementById(id);
 let languageStorage;
 try { languageStorage = window.localStorage; } catch { /* The selector also works without storage. */ }
 setLanguage(readLanguage(languageStorage)); translatePage(); $('language').value = getLanguage();
+const analytics = createAnalytics({ production: import.meta.env.PROD, language: getLanguage });
 const form = $('parameters'), loading = $('loading'), status = $('status'), state = $('model-state');
 const exportButtons = [...document.querySelectorAll('[data-export]')];
 const modeBank = new Map();
@@ -78,19 +80,20 @@ function updateSummary(data, { fresh = true, resetOptions = false } = {}) {
   $('sleeve-controls').hidden = p.mode !== 'sleeve'; $('clamp-controls').hidden = p.mode !== 'slotted'; $('download-sleeve').hidden = p.mode !== 'sleeve';
   if (resetOptions) { $('show-body').checked = true; $('show-sleeve').checked = true; }
 }
-function regenerate({ focusErrors = false } = {}) {
+function regenerate({ focusErrors = false, initial = false } = {}) {
   invalidate(); let parameters;
   try { parameters = validateConfig(readControls(form)).p; }
-  catch (error) { setState('state.invalid'); showError(error, focusErrors); return; }
+  catch (error) { setState('state.invalid'); showError(error, focusErrors); analytics.error('configuration', activeMode); return; }
   const id = requestID; setState('state.generating'); loading.hidden = false;
   message('status.calculating');
   let instance;
   try { instance = new Worker(new URL('./generator.worker.js', import.meta.url), { type: 'module' }); worker = instance; }
-  catch { loading.hidden = true; setState('state.unavailable'); showError(new ModelError('error.workerStart'), focusErrors); return; }
+  catch { loading.hidden = true; setState('state.unavailable'); showError(new ModelError('error.workerStart'), focusErrors); analytics.error('worker', activeMode); return; }
   const fail = error => {
     if (id !== requestID || worker !== instance) return;
     clearTimeout(timeout); loading.hidden = true; instance.terminate(); worker = null;
     setState('state.failed'); showError(error, focusErrors);
+    analytics.error(error.code === 'error.timeout' ? 'timeout' : error.code === 'error.workerRun' ? 'worker' : 'geometry', activeMode);
   };
   instance.onerror = event => { event.preventDefault(); fail(new ModelError('error.workerRun')); };
   instance.onmessage = ({ data }) => {
@@ -102,6 +105,7 @@ function regenerate({ focusErrors = false } = {}) {
     setState('state.ready');
     message('status.ready', { count: data.components.length + data.coupons.length, triangles: fmt(data.stats.triangles, 0) });
     exportButtons.forEach(b => { b.disabled = false; });
+    analytics.generated(data.parameters, { initial });
   };
   timeout = setTimeout(() => fail(new ModelError('error.timeout')), 25000);
   instance.postMessage({ id, parameters });
@@ -141,9 +145,10 @@ document.querySelectorAll('[data-view]').forEach(button => button.addEventListen
 $('edges').addEventListener('change', event => viewer.setEdges(event.target.checked));
 for (const id of ['show-body', 'show-sleeve', 'separated', 'show-clamp']) $(id).addEventListener('change', () => viewer.setOptions(viewOptions()));
 $('preview-kind').addEventListener('change', showModel);
-function save(data, name, type) {
+function save(data, name, type, kind) {
   const url = URL.createObjectURL(new Blob([data], { type })), anchor = document.createElement('a');
   anchor.href = url; anchor.download = name; document.body.append(anchor); anchor.click(); anchor.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+  analytics.download({ mode: lastModel.parameters.mode, kind, format: type === 'model/stl' ? 'stl' : type === 'application/zip' ? 'zip' : 'json' });
 }
 function stem(kind) { return `killflash_v2_${lastModel.parameters.mode}_${kind}_mm`; }
 function packagePieces(pieces, kind) {
@@ -151,18 +156,18 @@ function packagePieces(pieces, kind) {
   const files = pieces.map(c => ({ name: `${prefix}_${c.id}.stl`, data: encodeSTL(c.positions, c.indices) }));
   files.push({ name: 'configuracion_v2.json', data: JSON.stringify(lastModel.parameters, null, 2) },
     { name: 'LEEME.txt', data: packageNotes(lastModel, kind, getLanguage()) });
-  save(encodeZIP(files), `${prefix}.zip`, 'application/zip');
+  save(encodeZIP(files), `${prefix}.zip`, 'application/zip', kind === 'probeta' ? 'coupon' : 'assembly');
 }
 for (const button of exportButtons) button.addEventListener('click', () => {
   if (!lastModel || button.disabled) return;
   const action = button.dataset.export;
   if (action === 'body' || action === 'sleeve') {
-    const c = lastModel.components.find(c => c.id === action); if (c) save(encodeSTL(c.positions, c.indices), `${stem('completo')}_${c.id}.stl`, 'model/stl');
+    const c = lastModel.components.find(c => c.id === action); if (c) save(encodeSTL(c.positions, c.indices), `${stem('completo')}_${c.id}.stl`, 'model/stl', action);
   } else if (action === 'all') packagePieces(lastModel.components, 'conjunto');
   else if (action === 'coupon') {
     if (lastModel.coupons.length > 1) packagePieces(lastModel.coupons, 'probeta');
-    else { const c = lastModel.coupons[0]; save(encodeSTL(c.positions, c.indices), `${stem('probeta')}_${c.id}.stl`, 'model/stl'); }
-  } else if (action === 'config') save(JSON.stringify(lastModel.parameters, null, 2), `${stem('configuracion')}.json`, 'application/json');
+    else { const c = lastModel.coupons[0]; save(encodeSTL(c.positions, c.indices), `${stem('probeta')}_${c.id}.stl`, 'model/stl', 'coupon'); }
+  } else if (action === 'config') save(JSON.stringify(lastModel.parameters, null, 2), `${stem('configuracion')}.json`, 'application/json', 'config');
 });
 $('choose-config').addEventListener('click', () => $('import-config').click());
 $('import-config').addEventListener('change', async event => {
@@ -180,8 +185,9 @@ $('import-config').addEventListener('change', async event => {
   } catch (error) {
     if (requestID !== importID) return;
     showError({ code: 'error.import', cause: error.code ? error : new ModelError('error.invalidConfig'), fields: [] }, true);
+    analytics.error('import', activeMode);
   } finally { event.target.value = ''; }
 });
 window.addEventListener('pagehide', () => { clearTimeout(timeout); clearTimeout(debounce); worker?.terminate(); viewer?.dispose(); });
 window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });
-regenerate();
+regenerate({ initial: true });

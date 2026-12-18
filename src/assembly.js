@@ -1,3 +1,4 @@
+import { SLOT_ARC_SEGMENTS } from './legacy-config.js';
 import { ModelError } from './validation.js';
 import { createSection, polygonArea, validateMesh } from './geometry.js';
 import { validateConfig, MODES } from './config.js';
@@ -34,7 +35,7 @@ export function generateAssembly(wasm, input) {
   }
   try {
     if (p.construction !== 'integral') return buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, exportPiece });
-    const section = createSection(d.gridInput, { maxDiameter: 200 });
+    const section = createSection(d.gridInput);
     const sheet = subtract(cross([section.outer]), cross(section.holes));
     let body = own(sheet.extrude(p.height));
     const expected = (polygonArea(section.outer) - section.holes.reduce((v, h) => v + polygonArea(h), 0)) * p.height;
@@ -87,8 +88,8 @@ export function generateAssembly(wasm, input) {
       if (p.mode === 'slotted') {
         const r = p.slotWidth / 2, end = z0 + p.slotLength - r;
         const profile = [[-r, z0 - 1], [r, z0 - 1]];
-        for (let i = 0; i <= 16; i++) {
-          const angle = Math.PI * i / 16;
+        for (let i = 0; i <= SLOT_ARC_SEGMENTS; i++) {
+          const angle = Math.PI * i / SLOT_ARC_SEGMENTS;
           profile.push([r * Math.cos(angle), end + r * Math.sin(angle)]);
         }
         const radial = own(cross([profile]).extrude(Math.max(d.outerAt(z0), d.outerAt(0)) + 2));
@@ -134,9 +135,15 @@ export function generateAssembly(wasm, input) {
     const fullContact = p.shape === 'cone' || p.mode === 'slotted' || p.stop !== 'none';
     let couponBody, couponSleeve, couponSpan;
     if (mount) {
-      couponSpan = fullContact ? p.mountLength : Math.min(p.mountLength, Math.max(p.couponLength, p.chamfer + 0.5));
+      // A sample shorter than the bevel would omit the nominal fit.
+      const sample = p.couponLength > p.chamfer ? p.couponLength : (p.chamfer + p.mountLength) / 2;
+      couponSpan = fullContact ? p.mountLength : Math.min(p.mountLength, sample);
       const a = -p.mountLength - (p.sleeveLip && sleeve ? p.lipThickness : 0), b = -p.mountLength + couponSpan;
-      const clip = own(own(wasm.Manifold.cube([400, 400, b - a])).translate([-200, -200, a]));
+      const extent = Math.max(...[mount, sleeve].filter(Boolean).flatMap(solid => {
+        const { min, max } = solid.boundingBox();
+        return [max[0], max[1], -min[0], -min[1]];
+      })) * 2;
+      const clip = own(own(wasm.Manifold.cube([2 * extent, 2 * extent, b - a])).translate([-extent, -extent, a]));
       couponBody = own(mount.intersect(clip));
       if (sleeve) couponSleeve = own(sleeve.intersect(clip));
     } else {

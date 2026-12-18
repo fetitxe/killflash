@@ -78,6 +78,7 @@ export function createViewer(container, onUnavailable = () => {}) {
   function size() {
     const w = Math.max(1, container.clientWidth), h = Math.max(1, container.clientHeight), aspect = w / h;
     const span = extent * 0.75 / Math.min(1, aspect);
+    camera.near = extent / 1000; camera.far = extent * 5;
     camera.left = -span * aspect; camera.right = span * aspect; camera.top = span; camera.bottom = -span;
     camera.updateProjectionMatrix(); renderer.setSize(w, h);
   }

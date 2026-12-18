@@ -2,7 +2,7 @@ import './palette.css';
 import './styles.css';
 import './brand.css';
 import { defaultsForDesign, DESIGNS, validateConfig, toEditorConfig, serializeConfig } from './config.js';
-import { FIELDS, renderControls, readControls, updateControls, translateControls } from './controls.js';
+import { FIELDS, renderControls, readControls, updateControls, translateControls, switchRingSizing } from './controls.js';
 import { fieldErrorMessage } from './field-text.js';
 import { encodeSTL } from './stl.js';
 import { encodeZIP } from './zip.js';
@@ -124,6 +124,7 @@ function regenerate({ focusErrors = false, initial = false } = {}) {
 renderControls(form, defaultsForDesign(activeDesign));
 form.addEventListener('input', event => {
   lastEditedField = event.target.name;
+  if (lastEditedField === 'openingMode') switchRingSizing(form);
   if (event.target.name === 'design') {
     const old = { ...readControls(form), design: activeDesign, ...DESIGNS[activeDesign] }; modeBank.set(activeDesign, old);
     activeDesign = event.target.value; activeMode = DESIGNS[activeDesign].mode;

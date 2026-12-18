@@ -1,20 +1,14 @@
-import { ParameterError, ModelError } from './validation.js';
+import { dimensions, ParameterError, ModelError } from './validation.js';
 /** Pure geometry in millimetres. Independent of the DOM, Three.js and Blender. */
 export const DEFAULTS = Object.freeze({ hexSize: 3, diameter: 40, height: 8, wall: 0.6, rim: 1.2, clearance: 0.2, rotation: 0, segments: 192 });
-export const LIMITS = Object.freeze({ hexSize: [0.5, 25], diameter: [5, 150], height: [0.5, 50], wall: [0.2, 5], rim: [0.3, 10], clearance: [0, 3], rotation: [-180, 180] });
 export const MAX_CANDIDATES = 12000;
 export const MAX_CELLS = 2000;
 
-export function validateParameters(input, { maxDiameter = 150, derivedFrame = false } = {}) {
-  const p = {};
-  for (const [key, [min, limit]] of Object.entries(LIMITS)) {
-    const max = key === 'diameter' ? maxDiameter : key === 'rim' && derivedFrame ? Number.MAX_VALUE : limit;
-    const value = input[key];
-    if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
-      throw new ParameterError('error.range', [key], { field: key, min, max });
-    }
-    p[key] = value;
-  }
+export function validateParameters(input) {
+  dimensions(input, 'hexSize diameter height wall rim');
+  dimensions(input, 'clearance', 'nonnegative');
+  dimensions(input, 'rotation', 'angle');
+  const p = Object.fromEntries(Object.keys(DEFAULTS).map(key => [key, input[key]]));
   if (![96, 192, 384].includes(input.segments)) throw new ParameterError('error.segments', ['segments']);
   p.segments = input.segments;
   const radius = (p.diameter - p.clearance) / 2;
@@ -25,7 +19,9 @@ export function validateParameters(input, { maxDiameter = 150, derivedFrame = fa
   }
   const side = p.hexSize / Math.sqrt(3);
   const pitchSide = (p.hexSize + p.wall) / Math.sqrt(3);
-  const reach = Math.ceil((innerRadius + side) / (1.5 * pitchSide)) + 1;
+  const crop = input.openingRadius ?? innerRadius;
+  if (!Number.isFinite(crop) || crop <= 0) throw new ParameterError('error.apertureFrame', ['opticalDiameter', 'rim']);
+  const reach = Math.ceil((Math.min(innerRadius, crop) + side) / (1.5 * pitchSide)) + 1;
   if ((2 * reach + 1) ** 2 > MAX_CANDIDATES) throw new ParameterError('error.candidates', ['hexSize', 'diameter', 'wall']);
   return { ...p, radius, innerRadius, reach };
 }
@@ -63,8 +59,8 @@ export function clipPolygon(poly, limits) {
   return clean;
 }
 
-export function createSection(input, options) {
-  const p = validateParameters(input, options);
+export function createSection(input) {
+  const p = validateParameters(input);
   if (input.openingRadius !== undefined) {
     if (!Number.isFinite(input.openingRadius) || input.openingRadius <= 0 || input.openingRadius > p.innerRadius + 1e-7) throw new ParameterError('error.apertureFrame', ['opticalDiameter', 'rim']);
     p.innerRadius = input.openingRadius;
@@ -80,7 +76,7 @@ export function createSection(input, options) {
   const side = p.hexSize / Math.sqrt(3);
   const pitch = p.hexSize + p.wall;
   const pitchSide = pitch / Math.sqrt(3);
-  const angle = p.rotation * Math.PI / 180;
+  const angle = (p.rotation % 360) * Math.PI / 180;
   const co = Math.cos(angle), si = Math.sin(angle);
   for (let q = -p.reach; q <= p.reach; q++) {
     for (let r = -p.reach; r <= p.reach; r++) {

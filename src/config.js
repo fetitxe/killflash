@@ -1,4 +1,4 @@
-import { ParameterError } from './validation.js';
+import { dimensions as check, ParameterError } from './validation.js';
 import { migrateConfig as migrateLegacy, validateConfig as validateLegacy } from './legacy-config.js';
 import { DESIGNS, defaultsForDesign, designFor } from './designs.js';
 import { solveCartridge } from './cartridge-solver.js';
@@ -30,6 +30,7 @@ export function migrateConfig(raw) {
   // Earlier v4 files have an independent measured front face and the original solver.
   if (!Object.hasOwn(input, 'frontFace')) p.frontFace = 'measured';
   if (!Object.hasOwn(input, 'calculation')) p.calculation = 'resolved';
+  if (p.calculation !== 'extendedRing' && !Object.hasOwn(input, 'gridStandOff')) p.gridStandOff = 0;
   return { config: p, migrated: false, notice: { key: 'migration.v4' } };
 }
 export function toEditorConfig(raw) {
@@ -54,14 +55,14 @@ function choice(p, key, values) {
 export function validateConfig(input) {
   if (input?.schemaVersion !== 4) return validateLegacy(input);
   const p = migrateConfig(input).config;
-  choice(p, 'calculation', ['legacy', 'resolved', 'housing']); choice(p, 'openingMode', ['auto', 'custom']);
+  choice(p, 'calculation', p.design === 'captured' ? ['legacy', 'resolved', 'housing', 'extendedRing'] : ['legacy', 'resolved', 'housing']);
+  choice(p, 'openingMode', ['auto', 'custom']);
   choice(p, 'frontFace', ['flush', 'measured']);
   if (p.construction === 'visor' && p.frontFace === 'flush') p.visorRimOuter = p.diameter;
   choice(p, 'chamferMode', ['auto', 'custom']); choice(p, 'slotSizing', ['auto', 'custom']);
   choice(p, 'clampSizing', ['auto', 'custom']); choice(p, 'shoulderSizing', ['auto', 'custom']);
-  if (p.openingMode === 'custom' && (!Number.isFinite(p.opticalDiameter) || p.opticalDiameter <= 0)) throw new ParameterError('error.range', ['opticalDiameter'], { field: 'opticalDiameter', min: 0.2, max: 145 });
-  const minimumRecess = p.calculation === 'legacy' ? -60 : 0;
-  if (p.lensRecess !== null && (!Number.isFinite(p.lensRecess) || p.lensRecess < minimumRecess || p.lensRecess > 200)) throw new ParameterError('error.range', ['lensRecess'], { field: 'lensRecess', min: minimumRecess, max: 200 });
+  if (p.openingMode === 'custom') check(p, 'opticalDiameter');
+  if (p.lensRecess !== null) check(p, 'lensRecess', p.calculation === 'legacy' ? 'signed' : 'nonnegative');
   if (p.construction !== 'integral') return solveCartridge(p);
   if (p.calculation !== 'legacy' && p.lensRecess === 0) throw new ParameterError('error.lensContact', ['lensRecess']);
   const raw = { ...p, schemaVersion: 3, opticalDiameter: p.openingMode === 'auto' ? 0 : p.opticalDiameter };
@@ -70,14 +71,17 @@ export function validateConfig(input) {
   raw.lensKnown = p.calculation === 'legacy' && p.lensRecess !== null;
   const reference = p.stop !== 'none' ? -p.stopPosition : 0;
   raw.lensDistance = p.lensRecess !== null ? p.lensRecess - reference : 15;
-  if (p.chamferMode === 'auto') raw.chamfer = p.mountLength ? Math.max(0, Math.min(0.4, p.skirt - 0.25, p.mountLength / 4, ...(p.mode === 'sleeve' ? [p.sleeveThickness - 0.25, (p.mountLength - p.sleeveFrontGap) / 4] : []))) : 0;
+  if (!p.mountLength && p.mode === 'insert') raw.chamfer = 0;
+  else if (p.chamferMode === 'auto') raw.chamfer = p.mountLength ? Math.max(0, Math.min(0.4, p.skirt - 0.25, p.mountLength / 4, ...(p.mode === 'sleeve' ? [p.sleeveThickness - 0.25, (p.mountLength - p.sleeveFrontGap) / 4] : []))) : 0;
   if (p.mode === 'slotted') {
-    if (p.slotSizing === 'auto') raw.slotLength = Math.min(55, p.mountLength - p.bridge);
+    if (p.slotSizing === 'auto') raw.slotLength = p.mountLength - p.bridge;
     if (p.clampSizing === 'auto') raw.clampPosition = (raw.chamfer + raw.slotLength - p.slotWidth / 2 - p.clampWidth) / 2;
   }
   if (p.stop === 'shoulder' && p.shoulderSizing === 'auto') {
+    check(p, 'stopPosition stopThickness');
     const base = validateLegacy({ ...raw, stop: 'none', lensKnown: false, opticalDiameter: 0 });
-    raw.stopOpening = 2 * base.cos * Math.min(base.innerAt(-p.stopPosition), base.innerAt(-p.stopPosition + p.stopThickness)) - 0.6;
+    const available = 2 * base.cos * Math.min(base.innerAt(-p.stopPosition), base.innerAt(-p.stopPosition + p.stopThickness));
+    raw.stopOpening = Math.max(available - 0.6, available / 2, raw.opticalDiameter / base.cos);
   }
   try {
     const d = validateLegacy(raw);

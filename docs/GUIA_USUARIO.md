@@ -86,10 +86,10 @@ Consulta los rangos y relaciones en [Parámetros](PARAMETROS.md).
 ### Rejilla desmontable
 
 Los modelos de cartucho se seleccionan directamente; solo admiten acople
-exterior cilíndrico. La holgura diametral y el juego axial son independientes y
-positivos. El cuerpo y sus apoyos definen el alojamiento; de él se calcula el cartucho
-con su holgura, antes de dibujar el panal. Cambiar el paso óptico conserva su encaje y aumenta o reduce
-el aro. «Diámetro fijo» permite reutilizar una medida existente.
+exterior cilíndrico. La holgura diametral y el juego axial son independientes.
+Un valor cero permite contacto nominal y deja el ajuste expuesto a las desviaciones de impresión. El cuerpo y sus apoyos definen el alojamiento; de él se calcula el cartucho
+con su holgura, antes de dibujar el panal. «Diámetro fijo» permite reutilizar
+una medida existente.
 
 - **Retenida por el visor, dos piezas:** mide los diámetros interior y exterior de la cara
   frontal rígida, además del diámetro exterior de montaje. Excluye biseles y
@@ -106,11 +106,28 @@ el aro. «Diámetro fijo» permite reutilizar una medida existente.
   montaje y la retención dependen de material y proceso; una resina frágil puede
   agrietarse. Monta y extrae el tapón actuando sobre su aro, nunca sobre el panal.
 
-El adelanto del panal prolonga su aro por detrás. Añade separación física
-respecto al apoyo sin aumentar la profundidad de las celdas. La sección
-longitudinal permite comprobar la posición resultante.
+En **dos piezas**, abre «Cartucho» y elige una de las dos medidas que definen
+el panal. Con «Espesor radial del aro» la aplicación mantiene el grosor elegido
+y calcula el diámetro del panal. Con «Diámetro del panal» calcula el espesor
+del aro. Si el labio frontal o el reborde del visor quedan sin apoyo suficiente,
+revisa los juegos y los diámetros que indica el aviso.
 
-Los apoyos quedan fuera del panal incluso con el desplazamiento radial previsto.
+La **prolongación trasera** se suma a la altura del cartucho. Puedes introducir
+cero o una distancia positiva, por ejemplo 0,05 mm. Con cero, aro y tabiques
+quedan enrasados. Si el panal alcanza la cara frontal del visor, los tabiques
+podrían apoyarse en ella. Con el aro apoyado en una superficie plana, la
+prolongación indica la separación nominal entre esa cara y los tabiques.
+Prueba el ajuste impreso antes de montar la pieza en el visor.
+La sección longitudinal muestra el cartucho centrado en su juego axial.
+En el ejemplo inicial, los 8 mm de panal y los 0,6 mm de prolongación dan
+8,6 mm de cartucho dentro de un espacio de 8,8 mm.
+
+Con A de 40 mm, frente hasta A y aro de 1,2 mm, el panal mide 36,58 mm entre
+caras. Si C mide 33 mm, el paso común centrado se limita a esos 33 mm.
+Las celdas periféricas pueden quedar por delante del reborde. Comprueba
+que la superficie de apoyo sea plana y que no haya salientes en esa zona.
+
+En tres piezas, el adelanto del panal también prolonga el aro por detrás.
 La referencia de lente sigue siendo una medida aparte: el reborde del visor no
 representa la lente. Comprueba que ninguna pieza llegue a tocarla durante todo
 el juego del cartucho. El paso indicado no predice viñeteo.

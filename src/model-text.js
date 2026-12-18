@@ -1,4 +1,5 @@
 import { createTranslator, formatNumber } from './i18n.js';
+import { extendedRing } from './designs.js';
 
 /** Localize presentation metadata; all geometry buffers and parameters are shared. */
 export function localizeModel(model, language) {
@@ -22,7 +23,9 @@ export function summaryLines(model, language) {
     p.shape === 'cone' ? t('summary.fit', { kind: fitKind, entrance: fmt(d.fitEntrance), end: fmt(d.fitEnd) }) : t('summary.fitCylinder', { kind: fitKind, value: fmt(d.fitEntrance) }),
     t('summary.length', { mount: fmt(s.mountLength), height: fmt(s.height), total: fmt(s.totalLength) }),
     ...(p.mountLength ? [t('summary.skirt', { entrance: fmt(d.skirtOuterEntrance), end: fmt(d.skirtOuterEnd) })] : []),
-    t('summary.optical', { opening: fmt(d.opticalFree), closed: s.closedResiduals }),
+    extendedRing(p)
+      ? t('summary.ringOptics', { grid: fmt(d.gridDiameter), optic: fmt(p.visorRimOpening), opening: fmt(d.opticalFree), closed: s.closedResiduals })
+      : t('summary.optical', { opening: fmt(d.opticalFree), closed: s.closedResiduals }),
     t('summary.parts', { parts: model.components.map(c => c.label).join(' + ') })];
   const detached = p.construction !== 'integral';
   lines.push(t(!detached ? 'summary.originGrid' : p.schemaVersion !== 4 || p.calculation === 'legacy' ? 'summary.originLegacy' : p.construction === 'visor' ? 'summary.originCaptured' : 'summary.originPlug', { start: fmt(d.gridStart || 0), support: fmt(d.supportZ || 0) }));
@@ -40,7 +43,10 @@ export function summaryLines(model, language) {
     lines.push(t('summary.cartridge', { diameter: fmt(d.cartridgeDiameter), pocket: fmt(d.pocketDiameter), clearance: fmt(p.cartridgeClearance), axial: fmt(p.cartridgeAxialPlay) }));
     lines.push(t(p.construction === 'visor' ? 'summary.cartridgeSupport' : 'summary.plugSupport', { z: fmt(d.supportZ), opening: fmt(d.shiftedOpticalFree) }));
     if (p.lensKnown) lines.push(t('summary.lensGap', { gap: fmt((d.gridStart || 0) + p.lensDistance - (p.construction === 'visor' ? p.cartridgeAxialPlay / 2 : 0)) }));
-    if (p.schemaVersion === 4) lines.push(t('summary.resolvedFrame', { frame: fmt(d.frameActual), start: fmt(d.gridStart), offset: fmt(p.gridStandOff) }));
+    if (extendedRing(p)) lines.push(t('summary.extendedRing', { frame: fmt(d.frameActual, 3), offset: fmt(p.gridStandOff, 6),
+      height: fmt(p.height + p.gridStandOff), pocket: fmt(p.height + p.gridStandOff + p.cartridgeAxialPlay) }));
+    else if (p.schemaVersion === 4) lines.push(t('summary.resolvedFrame', { frame: fmt(d.frameActual), start: fmt(d.gridStart), offset: fmt(p.gridStandOff, 6) }));
+    if (d.flushContact) lines.push(t('note.flushGrid'));
     if (p.construction === 'retainer') lines.push(t('summary.retainer', { diameter: fmt(d.plugDiameter), interference: fmt(p.retainerInterference), length: fmt(p.retainerLength), thickness: fmt(p.retainerThickness) }));
   }
   if (p.schemaVersion !== 4) lines.push(t('summary.mark', { height: fmt(p.markHeight, 3), depth: fmt(p.markDepth, 3) }));

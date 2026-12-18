@@ -54,8 +54,9 @@ for(const design of ['captured','plug']){
   const fixed=validateConfig(cfg(design,{cartSizing:'fixed',cartDiameter:2*a.cartridgeRadius}));near(fixed.cartridgeRadius,a.cartridgeRadius);
  });
  test(`v4 ${design}: stand-off is physical, grid depth independent and all clearances collision-free`,()=>{
-  const p=cfg(design,{height:3,gridStandOff:2,lensRecess:5}),d=validateConfig(p),m=generateAssembly(wasm,p),base=generateAssembly(wasm,{...p,gridStandOff:0});
-  near(m.stats.totalLength-base.stats.totalLength,2);near(d.gridStart-d.ringStart,2);
+  const first = 0;
+  const p=cfg(design,{height:3,gridStandOff:2,lensRecess:5}),d=validateConfig(p),m=generateAssembly(wasm,p),base=generateAssembly(wasm,{...p,gridStandOff:first});
+  near(m.stats.totalLength-base.stats.totalLength,2-first);near(d.gridStart-d.ringStart,2);
   const cart=m.components[1];near(cart.bounds.min[2],d.ringStart);near(cart.bounds.max[2],d.gridStart+3);
   near(m.parameters.lensDistance,5);near(m.dimensions.supportZ,0);
   for(const axial of design==='captured'?[-p.cartridgeAxialPlay/2,0,p.cartridgeAxialPlay/2]:[0,p.cartridgeAxialPlay])for(const angle of [0,19,77]){
@@ -90,9 +91,9 @@ test('v4 integral auto sizing preserves minimum wall, root, collar and measured 
 });
 test('v4 malformed choices, impossible aperture, slot root and explicit interference are rejected',()=>{
  for(const design of Object.keys(DESIGNS))assert.throws(()=>validateConfig(cfg(design,{openingMode:'custom',opticalDiameter:0})),e=>e.fields.includes('opticalDiameter'));
- assert.throws(()=>validateConfig(cfg('captured',{openingMode:'custom',opticalDiameter:35})),e=>e.code==='error.resolvedOpening');
+ assert.throws(()=>validateConfig(cfg('captured',{calculation:'housing',openingMode:'custom',opticalDiameter:35})),e=>e.code==='error.resolvedOpening');
  assert.throws(()=>validateConfig(cfg('captured',{shape:'cone'})),e=>e.code==='error.cartridgeMode');
- assert.throws(()=>validateConfig(cfg('plug',{gridStandOff:.2})),e=>e.fields.includes('gridStandOff'));
+ assert.equal(validateConfig(cfg('plug',{gridStandOff:.2})).p.gridStandOff,.2);
  assert.throws(()=>validateConfig(cfg('slotted',{mountLength:3,bridge:2,slotWidth:2}))); // no usable rounded slot
  assert.throws(()=>validateConfig(cfg('sleeve',{innerFit:-.2})),e=>e.code==='error.interferenceRequired');
  assert.throws(()=>validateConfig(cfg('outer',{chamferMode:'unknown'})),e=>e.code==='error.choice');
@@ -147,7 +148,7 @@ test('captured starts with a valid example; clearing C still requires a measurem
  assert.throws(()=>validateConfig({...p,frontFace:'measured',visorRimOpening:33.1}),e=>e.code==='error.requiredMeasurement'&&e.params.field==='visorRimOuter');
 });
 test('captured housing solver sizes the cartridge from its pocket and permits an inward frame',()=>{
- const a=cfg('captured',{visorRimOpening:33.1}),b={...a,visorRimOpening:37.5},c={...a,cartridgeRim:3.5};
+ const a=cfg('captured',{calculation:'housing',gridStandOff:0,visorRimOpening:33.1}),b={...a,visorRimOpening:37.5},c={...a,cartridgeRim:3.5};
  const da=validateConfig(a),db=validateConfig(b),dc=validateConfig(c);
  near(da.cartridgeRadius,db.cartridgeRadius);near(da.cartridgeRadius,dc.cartridgeRadius);
  assert.ok(dc.openingRadius<da.openingRadius);
@@ -169,6 +170,78 @@ test('earlier v4 automatic calculations retain their interpretation while new fi
  const m=generateAssembly(wasm,raw),json=serializeConfig(m.parameters);
  assert.equal(m.parameters.frontFace,'measured');assert.equal(json.calculation,'resolved');
  const current=generateAssembly(wasm,cfg('captured'));
- assert.equal(current.parameters.calculation,'housing');assert.equal(serializeConfig(current.parameters).optic.frontFace,'flush');
+ assert.equal(current.parameters.calculation,'extendedRing');assert.equal(serializeConfig(current.parameters).optic.frontFace,'flush');
  assert.ok(current.dimensions.cartridgeDiameter>m.dimensions.cartridgeDiameter);
+});
+
+test('extended ring: actual radial wall and axial recess in both final meshes',()=>{
+ for(const [segments,wall,extension] of [[96,.8,.4],[192,1.2,.6],[384,2.4,3]]){
+  const p=cfg('captured',{segments,cartridgeRim:wall,gridStandOff:extension});
+  const m=generateAssembly(wasm,p), d=validateConfig(p);
+  const rear=p.cartridgeAxialPlay/2, front=rear+extension+p.height;
+  for(const piece of [m.components[1],m.coupons[1]]){
+   const radii=[], gridZ=[];
+   for(let i=0;i<piece.positions.length;i+=3){
+    const [x,y,z]=piece.positions.subarray(i,i+3),r=Math.hypot(x,y);
+    if(Math.abs(z-rear)<1e-5)radii.push(r);
+    if(r<d.openingRadius-.1)gridZ.push(z);
+   }
+   assert.ok(radii.length>=segments*2);
+   near((Math.max(...radii)-Math.min(...radii))*Math.cos(Math.PI/segments),wall);
+   near(piece.bounds.min[2],rear);near(piece.bounds.max[2],front);
+   if(piece===m.components[1]){
+    near(Math.min(...gridZ)-rear,extension);near(Math.max(...gridZ),front);
+   }else assert.equal(gridZ.length,0);
+  }
+  near(d.lipZ-front,rear);near(m.stats.totalLength,p.mountLength+extension+p.height+p.cartridgeAxialPlay+p.frameDepth);
+  assert.ok(d.supportRadius*d.cos>=d.openingRadius+d.drift-1e-8);
+  assert.ok(d.cartridgeRadius*d.cos-d.drift-d.supportRadius>=p.cartridgeOverlap);
+ }
+});
+
+test('C affects support and the optical path, never the printed ring or the honeycomb',()=>{
+ const a=generateAssembly(wasm,cfg('captured')),b=generateAssembly(wasm,cfg('captured',{visorRimOpening:37.5}));
+ near(a.dimensions.frameActual,1.2);near(a.dimensions.opticalFree,33);
+ assert.ok(a.dimensions.gridDiameter>36.5);near(b.dimensions.opticalFree,a.dimensions.gridDiameter);
+ for(const key of ['components','coupons'])for(const [i,piece] of a[key].entries()){
+  assert.deepEqual(encodeSTL(piece.positions,piece.indices),encodeSTL(b[key][i].positions,b[key][i].indices));
+ }
+ const specified=cfg('captured',{openingMode:'custom',opticalDiameter:35,cartridgeRim:NaN});
+ const m=generateAssembly(wasm,specified),saved=serializeConfig(m.parameters);
+ near(m.dimensions.gridDiameter,35);near(m.dimensions.opticalFree,33);
+ assert.ok(saved.grid.cartridgeRim>1.9);near(saved.grid.cartridgeRim,m.dimensions.frameActual);
+ assert.deepEqual(generateAssembly(wasm,saved).stats,m.stats);
+});
+
+test('switching between wall and grid sizing preserves the resolved cartridge',()=>{
+ for(const diameter of [40,150]){
+  const initial=validateConfig(cfg('captured',{diameter,hexSize:5}));
+  const byGrid=validateConfig({...initial.p,openingMode:'custom'});
+  const back=validateConfig({...byGrid.p,openingMode:'auto'});
+  for(const d of [byGrid,back]){
+   near(d.openingRadius,initial.openingRadius,1e-10);
+   near(d.p.cartridgeRim,initial.p.cartridgeRim,1e-10);
+  }
+ }
+});
+
+test('extended ring rejects lost contact, negative extension and missing walls',()=>{
+ for(const [extra,code,field] of [
+  [{gridStandOff:-.01},'error.nonnegative','gridStandOff'],
+  [{cartridgeRim:.6,cartridgeClearance:.4},'error.frontLipBearing','cartridgeRim'],
+  [{clearance:1},'error.bodyStopPlay','clearance'],
+  [{openingMode:'custom',opticalDiameter:38},'error.frontLipBearing','opticalDiameter'],
+  [{openingMode:'custom',opticalDiameter:39},'error.ringSize','opticalDiameter'],
+  [{cartSizing:'fixed',cartDiameter:40},'error.bearingSpace','cartDiameter'],
+ ])assert.throws(()=>validateConfig(cfg('captured',extra)),e=>e.code===code&&e.fields.includes(field));
+});
+
+test('housing JSON keeps its earlier optical cutoff and optional zero extension',()=>{
+ const saved=JSON.parse(fs.readFileSync('tests/fixtures/v4/captured_housing.json'));
+ const m=generateAssembly(wasm,toEditorConfig(saved).config);
+ assert.equal(m.parameters.calculation,'housing');assert.equal(m.stats.cells,73);near(m.stats.totalLength,20.2);
+ delete saved.grid.gridStandOff;
+ const old=generateAssembly(wasm,saved);
+ near(old.dimensions.gridStart,.1);near(old.stats.totalLength,18.2);
+ assert.ok(old.dimensions.frameActual>2.5);
 });

@@ -17,15 +17,15 @@ function rejects(run, expected, code) {
 }
 
 test('invalid dimensions identify the editable field, including invalid resolution before derived geometry', () => {
-  rejects(() => validateConfig(config('insert', { hexSize: NaN })), ['hexSize'], 'error.range');
-  rejects(() => validateConfig(config('insert', { diameter: NaN })), ['diameter'], 'error.range');
+  rejects(() => validateConfig(config('insert', { hexSize: NaN })), ['hexSize'], 'error.numeric');
+  rejects(() => validateConfig(config('insert', { diameter: NaN })), ['diameter'], 'error.numeric');
   rejects(() => validateConfig(config('outer', { segments: NaN })), ['segments'], 'error.segments');
 });
 
 test('coupled dimensions identify all relevant controls without changing the constraint', () => {
   rejects(() => validateConfig(config('outer', { mountLength: 0 })), ['mountLength'], 'error.exteriorLength');
-  rejects(() => validateConfig(config('outer', { chamfer: 3, mountLength: 5 })), ['chamfer', 'mountLength'], 'error.chamferLength');
-  rejects(() => validateConfig(config('outer', { chamfer: 1.5 })), ['chamfer', 'skirt'], 'error.chamferWall');
+  rejects(() => validateConfig(config('outer', { chamfer: 3, mountLength: 3 })), ['chamfer', 'mountLength'], 'error.chamferLength');
+  rejects(() => validateConfig(config('outer', { chamfer: 1.6 })), ['chamfer', 'skirt'], 'error.chamferWall');
 });
 
 test('optical constraints point to the optical opening and the dimensions it conflicts with', () => {

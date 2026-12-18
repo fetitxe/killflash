@@ -1,4 +1,5 @@
 import { createTranslator, getLanguage, errorMessage } from './i18n.js';
+import { extendedRing } from './designs.js';
 
 export const MEASUREMENT_SYMBOLS = Object.freeze({ diameter: 'A', diameterEnd: 'A2', visorRimOuter: 'B', visorRimOpening: 'C', mountLength: 'L', stopPosition: 'P' });
 export const measurementSymbols = p => ({ ...MEASUREMENT_SYMBOLS, diameter: p.shape === 'cone' ? 'A1' : 'A' });
@@ -50,6 +51,17 @@ export function fieldPresentation(field, p, language = getLanguage()) {
     case 'cartSizing': hintKey = p.construction === 'visor' ? (p.calculation === 'housing' ? 'hint.cartSizingVisor' : 'hint.cartSizingVisorPrevious') : 'hint.cartSizingPlug'; break;
     case 'frontFace': hintKey = p.frontFace === 'flush' && Number.isFinite(p.diameter) ? 'hint.frontFaceFlush' : 'hint.frontFace'; break;
   }
+  if (extendedRing(p)) {
+    switch (field.key) {
+      case 'openingMode': labelKey = 'field.ringSizing'; hintKey = 'hint.ringSizing'; break;
+      case 'cartridgeRim': labelKey = 'field.cartridgeRim'; hintKey = 'hint.effectiveRing'; break;
+      case 'opticalDiameter': labelKey = 'field.gridDiameter'; hintKey = 'hint.gridDiameter'; break;
+      case 'gridStandOff': labelKey = 'field.ringExtension'; hintKey = 'hint.ringExtension'; break;
+      case 'cartridgeOverlap': labelKey = 'field.ringSupport'; hintKey = 'hint.ringSupport'; break;
+      case 'cartSizing': hintKey = 'hint.extendedSizing'; break;
+      case 'visorRimOpening': hintKey = 'hint.ringOpening'; break;
+    }
+  }
   const symbol = measurementSymbols(p)[field.key], unit = fieldUnit(field.key);
   const name = t(labelKey) + (unit ? ` (${t('unit.' + unit)})` : '');
   let hint = hintKey ? t(hintKey, { diameter: p.diameter }) : '';
@@ -59,6 +71,7 @@ export function fieldPresentation(field, p, language = getLanguage()) {
 
 export function groupLabel(key, p, language = getLanguage()) {
   const t = createTranslator(language);
+  if (extendedRing(p) && key === 'group.reference') return t('group.lens');
   if (key === 'group.reference') return t(p.construction === 'integral' ? 'group.optics' : 'group.reference');
   if (key === 'group.mountLength') return t(p.construction === 'visor' ? 'group.bodyEntry' : p.construction === 'retainer' ? 'group.plugMount' : p.mode === 'slotted' ? 'group.slots' : p.mode === 'sleeve' ? 'group.linerEntry' : key);
   return t(key);
@@ -77,7 +90,7 @@ export function fieldErrorMessage(error, p, fields, language = getLanguage()) {
   const labels = Object.fromEntries(fields.map(field => [field.key, fieldPresentation(field, p, language).label]));
   const calculated = { slotLength: p.slotSizing === 'auto', clampPosition: p.clampSizing === 'auto', chamfer: p.chamferMode === 'auto', stopOpening: p.shoulderSizing === 'auto' };
   const describe = issue => ({ ...issue,
-    ...(issue?.code === 'error.range' && calculated[issue?.params?.field] ? { code: 'error.computedRange' } : {}),
+    ...(['error.numeric', 'error.positive', 'error.nonnegative'].includes(issue?.code) && calculated[issue?.params?.field] ? { code: 'error.computedDimension' } : {}),
     ...(issue?.code === 'error.bearingSpace' && p.construction === 'visor' ? { code: p.frontFace === 'flush' ? 'error.flushBearingSpace' : 'error.frontBearingSpace' } : {}),
     ...(issue?.code === 'error.frontSurface' && p.frontFace === 'flush' ? { code: 'error.frontSurfaceFlush' } : {}),
     params: { ...issue?.params, ...(issue?.params?.field ? { field: labels[issue.params.field] || issue.params.field } : {}) },

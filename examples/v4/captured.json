@@ -1,7 +1,7 @@
 {
   "schemaVersion": 4,
   "design": "captured",
-  "calculation": "housing",
+  "calculation": "extendedRing",
   "optic": {
     "shape": "cylinder",
     "diameter": 40,
@@ -18,7 +18,7 @@
     "rim": 1.2,
     "cartridgeRim": 1.2,
     "openingMode": "auto",
-    "opticalDiameter": 32,
+    "opticalDiameter": 35.58503626813776,
     "gridStandOff": 2
   },
   "body": {

@@ -15,3 +15,16 @@ export class ParameterError extends ModelError {
     this.fields = [...new Set(fields)];
   }
 }
+
+// A size is not a printing recommendation. Bounds involving other dimensions
+// belong in the solver, where both sides of the comparison are available.
+export function dimensions(p, keys, kind = 'positive') {
+  for (const field of keys.split(' ')) {
+    const n = p[field];
+    if (!Number.isFinite(n)) throw new ParameterError('error.numeric', [field], { field });
+    if ((kind === 'positive' && n <= 0) || (kind === 'nonnegative' && n < 0))
+      throw new ParameterError('error.' + kind, [field], { field });
+    if (kind !== 'angle' && (!Number.isFinite(Math.fround(n)) || (n !== 0 && Math.fround(n) === 0)))
+      throw new ParameterError('error.coordinatePrecision', [field], { field });
+  }
+}

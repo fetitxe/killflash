@@ -70,11 +70,11 @@ test('formatted values and serialized validation errors use the selected languag
   assert.equal(formatNumber(39.8, 2, 'es'), '39,8');
   assert.equal(formatNumber(39.8, 2, 'en'), '39.8');
   let issue;
-  try { validateConfig({ ...defaultsForMode('insert'), hexSize: 0.1 }); }
+  try { validateConfig({ ...defaultsForMode('insert'), hexSize: 0 }); }
   catch (error) { issue = structuredClone({ code: error.code, fields: error.fields, params: error.params }); }
-  assert.equal(issue.code, 'error.range'); assert.deepEqual(issue.fields, ['hexSize']);
-  assert.match(errorMessage(issue, 'es'), /entre 0,5 y 25/);
-  assert.match(errorMessage(issue, 'en'), /between 0.5 and 25/);
+  assert.equal(issue.code, 'error.positive'); assert.deepEqual(issue.fields, ['hexSize']);
+  assert.match(errorMessage(issue, 'es'), /mayor que cero/);
+  assert.match(errorMessage(issue, 'en'), /greater than zero/);
   assert.deepEqual(issue.fields, ['hexSize']);
   assert.match(errorMessage({ code: 'error.import', cause: issue }, 'en'), /^Import failed: Clear hexagon/);
   assert.match(errorMessage({ code: 'error.import', cause: issue }, 'es'), /^No se pudo importar: Abertura/);

@@ -48,7 +48,7 @@ test('A is always the optic mounting measure; B/C describe its front face, not t
   assert.deepEqual(guide.measurements.map(m=>[m.symbol,m.field]),[['A','diameter'],['C','visorRimOpening']]);
   assert.deepEqual(measurementGuideData({...p,frontFace:'measured'},lang).measurements.map(m=>[m.symbol,m.field]),[['A','diameter'],['B','visorRimOuter'],['C','visorRimOpening']]);
   const text=fieldPresentation(field('diameter'),p,lang);assert.equal(text.labelKey,'controls.diameterOuter');
-  const error=fieldErrorMessage({code:'error.range',params:{field:'diameter',min:5,max:150}},p,FIELDS,lang);
+  const error=fieldErrorMessage({code:'error.positive',params:{field:'diameter'}},p,FIELDS,lang);
   assert.ok(error.includes(text.label));assert.ok(!error.includes('D ·'));
  }
 });
@@ -87,7 +87,7 @@ test('an insert without a mounting skirt describes its actual ring fit test and 
  assert.ok(summaryLines(es,'es').every(line=>!line.includes('Ø exterior de falda')));
 });
 test('calculated error values are identified as calculated, without relabelling them as measured dimensions',()=>{
- const p=defaultsForDesign('slotted'),issue={code:'error.range',params:{field:'slotLength',min:1.2,max:55}};
+ const p=defaultsForDesign('slotted'),issue={code:'error.positive',params:{field:'slotLength'}};
  assert.match(fieldErrorMessage(issue,p,FIELDS,'es'),/calculado/);
  assert.match(fieldErrorMessage(issue,{...p,slotSizing:'custom'},FIELDS,'en'),/^Total slot length/);
  const captured=defaultsForDesign('captured');

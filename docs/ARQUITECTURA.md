@@ -89,14 +89,12 @@ g la holgura diametral cartucho–cuerpo, b el apoyo radial solicitado, r el aro
 mínimo y q=C/2, donde C es la abertura frontal medida del visor.
 B es el exterior frontal medido o A cuando `frontFace: flush`.
 
-En dos piezas, el cálculo nuevo `calculation: housing` utiliza:
+En dos piezas, `extendedRing` y el cálculo anterior `housing` usan
 
 `Rp = min(I, O·K−cartridgeBodyWall, B/2−b)`.
 
-El alojamiento se calcula antes del cartucho. El aro puede crecer hacia dentro
-de C; el paso óptico se limita después. El apoyo trasero se comprueba mediante
-`Rc·K−q−δ ≥ b`. Si no cabe, se informa la anchura calculada y la solicitada.
-No se impone una diferencia fija entre diámetros.
+El alojamiento se calcula antes del cartucho. En `housing` el aro podía crecer
+hacia dentro de C y se limitaba el paso óptico para cumplir `Rc·K−q−δ ≥ b`.
 
 Los archivos anteriores `calculation: resolved` conservan k=2K²−1 y su método:
 `Rp = max(q+r, (q+b+g·K)/k, (q/K+b+g·K)/k)`.
@@ -108,13 +106,29 @@ menos diámetro máximo del cartucho igual a g, para cualquier fase poligonal.
 Una cota conservadora de excentricidad es `δ=Rp−Rc·K`; no representa un
 recorrido disponible en todas las direcciones.
 
-El radio de recorte R se limita por el aro, el paso del acople, el apoyo mínimo
-bajo toda excentricidad y, en dos piezas, la abertura medida del visor. La
-abertura del apoyo es `Rs=(R+δ)/K`. Se comprueba que Rp deje la reserva nominal
-de pared del cuerpo y, en dos piezas, apoyo propio sobre la cara rígida medida.
-El usuario puede elegir un paso menor: aumenta el aro y conserva Rc y Rp.
-El paso centrado es `2R·K`; desplazado se informa `2(R·K−δ)`, sin descontar
-las celdas ni predecir viñeteo.
+En `extendedRing`, el espesor efectivo e se mide entre caras paralelas de la
+prolongación trasera. El radio de recorte del panal es `R=Rc·K−e`. Si se fija
+su diámetro entre caras D, se usa `R=D/(2K)` y se deriva `e=Rc·K−R`.
+La abertura C del visor interviene en las comprobaciones y en el paso común.
+Cambiar solo C dentro del rango compatible conserva ambas mallas.
+
+El labio delantero tiene radio interior `Rs=(R+δ)/K`. Así deja pasar el
+recorte del panal incluso con desplazamiento lateral. Se exige
+`Rc·K−δ−Rs ≥ b`. Para una superficie cilíndrica y ejes paralelos, la holgura
+diametral cuerpo–visor c añade un desplazamiento de hasta `u=c/(2K)`.
+El tope reserva b con el visor centrado y debe mantener contacto a lo largo
+de todo el contorno, `B/2−u > Rp`. Para el apoyo trasero se exige
+`Rc·K−max(R/K, q+δ+u) ≥ b`. El paso nominal centrado es `min(C, 2R·K)`.
+La estimación conservadora sobre el eje del visor bajo ambos juegos es
+`max(0, min(C, 2(R·K−δ−u)))`, antes de los tabiques.
+
+En tres piezas y cálculos anteriores, el aro se trata como mínimo y el
+recorte se limita por los apoyos y, cuando procede, por C.
+
+Con E=0 el cartucho se extruye de una sola vez. En dos piezas se avisa de
+posible contacto si `R+δ+u ≥ C/2`. Se evalúa la envolvente del panal, sin
+suponer que en un punto concreto haya un tabique. La probeta de este modelo
+mantiene el mismo taladro y grosor de aro con o sin prolongación.
 
 Para un adelanto E>0, el cartucho une mediante booleana un aro trasero al panal.
 El taladro del aro circunscribe el recorte (R/K); el límite de paso conserva el
@@ -140,8 +154,10 @@ apoyos por revolución; el cartucho une aro y panal geométricamente. Se rechaza
 intersecciones de volumen del cartucho con el cuerpo o el tapón. La interferencia
 tapón–cuerpo es intencionada y no simula deformación. Su radio de ajuste es
 `Rt=Rp+retainerInterference/(2K)`. La cabeza conserva el exterior del cuerpo.
-La pared recta del tapón es ≥0,5 mm; el chaflán deja ≥0,25 mm y permite iniciar
-la entrada. Son límites geométricos, no una prueba de tenacidad o retención.
+El chaflán a debe dejar pared en la punta y tramo recto de ajuste. Para que la
+punta entre con los polígonos alineados se exige `a·K ≥ retainerInterference/2`.
+Su radio interior debe ser menor que `(Rt−a)·K`. El radio exterior Rt debe
+quedar dentro de la envolvente del cuerpo.
 
 Las probetas desmontables mantienen los cuerpos funcionales, sin rebaje lateral,
 y sustituyen el panal por un aro de idéntico exterior y longitud. Cada pieza pasa
@@ -154,7 +170,18 @@ corta. Sin acople se genera un aro de altura min(H, couponLength).
 Cada malla requiere coordenadas finitas, caras no degeneradas, dos incidencias
 opuestas por arista, un componente conectado y volumen positivo. Su volumen se
 contrasta con el del kernel usando tolerancia max(0,01 mm³, volumen·10⁻⁴).
-Los límites son 12.000 candidatos y 2.000 aberturas.
+El radio del recorte efectivo determina la búsqueda de celdas. Se mantienen los
+límites de 12.000 candidatos y 2.000 aberturas. En las ranuras se aplica por
+separado un presupuesto de 12.000 vértices de perfil (19 por corte) para limitar
+el trabajo de las diferencias booleanas. La anchura debe ser menor que
+`2r·sen(π/max(2,n))`, con n ranuras y r el menor radio inscrito del tramo
+ranurado sin chaflán. Esta comprobación conservadora evita solapes entre cortes.
+
+Las dimensiones deben ser finitas y representables en las coordenadas Float32
+del STL. Una cota válida por separado puede perder precisión al combinarse con
+otra mucho mayor. La validación de la malla final sigue siendo obligatoria.
+El recorte de la probeta usa la envolvente de los sólidos y los planos de
+profundidad del visor 3D se adaptan al tamaño del conjunto.
 
 Cada edición cancela el trabajo anterior y bloquea las exportaciones. El cálculo
 se inicia tras 550 ms; los identificadores de trabajo descartan respuestas

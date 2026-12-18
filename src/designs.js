@@ -5,11 +5,12 @@ export const DESIGNS = Object.freeze({
   captured: { mode: 'outer', construction: 'visor' }, plug: { mode: 'outer', construction: 'retainer' },
 });
 export const designFor = p => p.construction === 'visor' ? 'captured' : p.construction === 'retainer' ? 'plug' : p.mode;
+export const extendedRing = p => p.design === 'captured' && p.calculation === 'extendedRing';
 export function defaultsForDesign(design) {
   const type = DESIGNS[design];
   if (!type) throw new Error('Unknown design');
-  return { ...defaultsForMode(type.mode), ...type, schemaVersion: 4, design, calculation: design === 'captured' ? 'housing' : 'resolved',
+  return { ...defaultsForMode(type.mode), ...type, schemaVersion: 4, design, calculation: design === 'captured' ? 'extendedRing' : 'resolved',
     openingMode: 'auto', opticalDiameter: 32, chamferMode: 'auto', slotSizing: 'auto', clampSizing: 'auto', shoulderSizing: 'auto',
     cartSizing: 'auto', cartDiameter: 35, frontFace: design === 'captured' ? 'flush' : 'measured', visorRimOuter: design === 'captured' ? null : 40,
-    gridStandOff: 0, lensRecess: null };
+    gridStandOff: design === 'captured' ? 0.6 : 0, lensRecess: null };
 }

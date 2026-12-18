@@ -1,4 +1,4 @@
-import { ParameterError } from './validation.js';
+import { dimensions as check, ParameterError } from './validation.js';
 import { validateParameters } from './geometry.js';
 import { automaticMark } from './branding.js';
 
@@ -14,27 +14,15 @@ export const CARTRIDGE_DEFAULTS = Object.freeze({
 export function validateCartridge(p, base) {
   const { cos: c } = base, retainedByVisor = p.construction === 'visor';
   const fail = (code, fields) => { throw new ParameterError(code, fields); };
-  const range = (key, min, max) => {
-    if (!Number.isFinite(p[key]) || typeof p[key] !== 'number' || p[key] < min || p[key] > max) {
-      throw new ParameterError('error.range', [key], { field: key, min, max });
-    }
-  };
   if (p.mode !== 'outer' || p.shape !== 'cylinder' || p.stop !== 'none') fail('error.cartridgeMode', ['construction', 'mode', 'shape', 'stop']);
-  range('cartridgeRim', 0.6, 8);
-  range('cartridgeClearance', 0.05, 2);
-  range('cartridgeAxialPlay', 0.05, 2);
-  range('cartridgeOverlap', 0.2, 3);
-  range('cartridgeBodyWall', 0.6, 5);
+  check(p, 'cartridgeRim cartridgeOverlap cartridgeBodyWall');
+  check(p, 'cartridgeClearance cartridgeAxialPlay', 'nonnegative');
   if (retainedByVisor) {
-    range('visorRimOpening', 1, p.diameter - 0.4);
-    range('frameDepth', 0.4, 10);
+    check(p, 'visorRimOpening frameDepth');
+    if (p.visorRimOpening >= p.diameter) fail('error.frontSurfaceFlush', ['visorRimOpening', 'diameter']);
   } else {
-    range('cartridgeSeat', 0.4, 5);
-    range('retainerThickness', 0.4, 4);
-    range('retainerLength', 1, 10);
-    range('retainerInterference', 0.02, 0.5);
-    range('retainerChamfer', 0.05, 2);
-    if (p.retainerChamfer >= p.retainerLength / 2) fail('error.retainerChamfer', ['retainerChamfer', 'retainerLength']);
+    check(p, 'cartridgeSeat retainerThickness retainerLength retainerInterference retainerChamfer');
+    if (p.retainerChamfer >= p.retainerLength) fail('error.retainerChamfer', ['retainerChamfer', 'retainerLength']);
   }
   const mountOuter = base.outerAt(0), mountInner = base.innerAt(0);
   function dimensions(openingRadius) {
@@ -53,7 +41,7 @@ export function validateCartridge(p, base) {
       || r + q.drift > p.visorRimOpening / 2)) return false;
     return true;
   }
-  let low = 0, high = 100;
+  let low = 0, high = mountInner * c;
   for (let i = 0; i < 60; i++) {
     const mid = (low + high) / 2;
     if (fitsUpper(mid)) low = mid; else high = mid;
@@ -67,12 +55,11 @@ export function validateCartridge(p, base) {
   }
   if (!retainedByVisor) {
     const plugWall = q.plugRadius * c - q.supportRadius;
-    if (plugWall < 0.5 || p.retainerChamfer > plugWall - 0.25
-      || p.retainerChamfer * c < p.retainerInterference / 2 + 0.02) fail('error.retainerWall', ['retainerChamfer', 'retainerInterference', 'cartridgeRim', 'cartridgeClearance']);
-    if (q.plugRadius + 0.4 > mountOuter * c) fail('error.retainerBody', ['retainerInterference', 'cartridgeBodyWall', 'opticalDiameter']);
+    if (p.retainerChamfer * c >= plugWall || p.retainerChamfer * c < p.retainerInterference / 2) fail('error.retainerWall', ['retainerChamfer', 'retainerInterference', 'cartridgeRim', 'cartridgeClearance']);
+    if (q.plugRadius >= mountOuter * c) fail('error.retainerBody', ['retainerInterference', 'cartridgeBodyWall', 'opticalDiameter']);
   }
   const gridInput = { ...p, diameter: 2 * q.cartridgeRadius + p.clearance, rim: p.cartridgeRim, openingRadius: q.openingRadius };
-  validateParameters(gridInput, { maxDiameter: 200 });
+  validateParameters(gridInput);
   if (p.hexSize / Math.sqrt(3) > q.openingRadius * c) fail('error.centralCell', ['hexSize', 'opticalDiameter']);
   const supportZ = retainedByVisor ? -p.cartridgeAxialPlay / 2 : -p.cartridgeSeat;
   if (p.lensKnown && p.lensDistance <= -supportZ) fail('error.cartridgeLens', ['lensDistance', 'cartridgeAxialPlay', 'cartridgeSeat']);

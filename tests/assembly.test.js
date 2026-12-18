@@ -252,7 +252,7 @@ test('slots are open at the mouth, round-ended and joined by an intact root; rec
   assert.equal(rayX(m.coupons[0], -10.3).length, 0); assert.equal(rayX(m.coupons[0], -3.3).length, 2);
   assert.throws(() => validateConfig({ ...p, slotLength: p.mountLength }), { code: 'error.slotBridge' });
   assert.throws(() => validateConfig({ ...p, stopPosition: 6 }), { code: 'error.stopSlots' });
-  assert.throws(() => validateConfig({ ...p, clampRecess: p.skirt }), error => error.code === 'error.range' && error.params.field === 'clampRecess');
+  assert.throws(() => validateConfig({ ...p, clampRecess: p.skirt }), error => error.code === 'error.clampWall' && error.fields.includes('clampRecess'));
 });
 
 test('automatic optical opening respects skirt, cone, sleeve and additional frontal frame', () => {
@@ -277,13 +277,13 @@ test('perimeter suppression uses minimum width, fills partial holes and preserve
 
 test('incompatible dimensions, zero walls, misplaced supports, huge counts and malformed parameters are rejected', () => {
   const cases = [
-    ['outer', { mountLength: 0 }], ['outer', { opticalDiameter: 44 }], ['outer', { chamfer: 1.5 }],
+    ['outer', { mountLength: 0 }], ['outer', { opticalDiameter: 44 }], ['outer', { chamfer: 1.6 }],
     ['outer', { stop: 'shoulder', stopPosition: 0.4, stopThickness: 1 }], ['outer', { stop: 'shoulder', stopOpening: 10 }],
     ['insert', { shape: 'cone' }], ['insert', { stop: 'shoulder' }], ['outer', { stop: 'flange' }],
     ['outer', { skirt: 0 }], ['sleeve', { innerFit: -0.2 }], ['sleeve', { outerFit: -3, interference: true }],
     ['slotted', { slotCount: 2.5 }], ['slotted', { slotLength: 14 }], ['slotted', { clampPosition: 9 }],
     ['outer', { height: NaN }], ['outer', { wall: Infinity }], ['outer', { segments: 97 }],
-    ['outer', { diameter: 150, hexSize: 0.5, wall: 0.2 }], ['outer', { lensKnown: true, lensDistance: 0 }],
+    ['outer', { diameter: 150, opticalDiameter: 140, hexSize: 0.5, wall: 0.2 }], ['outer', { lensKnown: true, lensDistance: 0 }],
     ['outer', { lensKnown: true, lensDistance: 1.5, stop: 'shoulder', stopOpening: 32 }],
   ];
   for (const [mode, changes] of cases) assert.throws(() => generateAssembly(wasm, config(mode, changes)), `${mode}: ${JSON.stringify(changes)}`);

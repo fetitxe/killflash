@@ -1,3 +1,4 @@
+import { extendedRing } from './designs.js';
 import { createSection } from './geometry.js';
 import { manadaSection } from './branding.js';
 import { PALETTE } from './palette.js';
@@ -6,13 +7,13 @@ import { ModelError } from './validation.js';
 /** Separate printable solids, all in their nominal assembled coordinates. */
 export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, exportPiece }) {
   const { p } = d, visor = p.construction === 'visor';
-  const section = createSection(d.gridInput, { maxDiameter: 200, derivedFrame: p.schemaVersion === 4 });
+  const section = createSection(d.gridInput);
   const gridStart = d.gridStart || 0, ringStart = d.ringStart || 0, standOff = p.gridStandOff || 0;
   const at = (solid, z) => z ? own(solid.translate([0, 0, z])) : solid;
   let cartridge = at(own(subtract(cross([section.outer]), cross(section.holes)).extrude(p.height)), gridStart);
   const annulus = subtract(cross([section.outer]), cross([Array.from({ length: p.segments }, (_, i) => {
     const a = i * 2 * Math.PI / p.segments;
-    const radius = standOff ? d.openingRadius / d.cos : d.openingRadius;
+    const radius = standOff || extendedRing(p) ? d.openingRadius / d.cos : d.openingRadius;
     return [radius * Math.cos(a), radius * Math.sin(a)];
   })]));
   const couponCartridge = at(own(annulus.extrude(p.height + standOff)), ringStart);
@@ -51,6 +52,9 @@ export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, e
   }
   const notes = [{ key: visor ? 'note.cartridgeVisor' : 'note.cartridgeRetainer' }, { key: 'note.outer' }, { key: 'note.cartridgeProcess' }, { key: 'note.nominal' }];
   if (!p.lensKnown) notes.push({ key: 'note.lensUnknown' });
+  const flushContact = visor && standOff === 0 && d.openingRadius + (d.shift ?? d.drift) >= p.visorRimOpening / 2;
+  if (flushContact) notes.push({ key: 'note.flushGrid' });
+  if (p.cartridgeClearance === 0 || p.cartridgeAxialPlay === 0) notes.push({ key: 'note.zeroPlay' });
   const reference = visor ? { z: zb, innerRadius: p.visorRimOpening / 2, outerRadius: (p.visorRimOuter || p.diameter) / 2 } : null;
   return { parameters: p, components, coupons, reference,
     stats: { diameter: 2 * d.bodyRadius, height: p.height, mountLength: p.mountLength,
@@ -60,7 +64,7 @@ export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, e
     dimensions: { mode: 'mode.outer', fitEntrance: d.fitEntrance, fitEnd: d.fitEnd,
       opticalFree: d.opticalFree, skirtOuterEntrance: 2 * rout, skirtOuterEnd: 2 * rout,
       cartridgeDiameter: 2 * d.cartridgeRadius, pocketDiameter: 2 * d.pocketRadius * d.cos,
-      frameActual: d.frameActual, gridStart, ringStart,
+      flushContact, frameActual: d.frameActual, gridDiameter: d.gridDiameter, gridStart, ringStart,
       supportZ: zb, shiftedOpticalFree: d.shiftedOpticalFree,
       plugDiameter: visor ? undefined : 2 * d.plugRadius * d.cos,
       bodyFront: visor ? undefined : d.bodyFront, taperDegrees: 0 },

@@ -140,9 +140,11 @@ marco radial 1,2 y holgura 0,2; acople y marco axial valen cero. El resultado mi
 Ø39,8 × 8 mm. Los otros montajes comienzan con acople 14 y falda 1,6; el paso libre y el
 chaflán se calculan automáticamente. Dos piezas añade un labio axial de 1;
 tres piezas usa asiento 1, tapón de inserción 3 y cabeza de 0,8. Los
-ejemplos de dos piezas incluyen su cara frontal medida. En el formulario nuevo,
-C y un B separado se dejan vacíos hasta introducir medidas reales. El frente
-plano puede tomar su exterior de A sin repetir otro campo.
+ejemplos de dos piezas incluyen su cara frontal medida. El formulario de dos
+piezas comienza con A=40 y C=33 mm; el exterior de la cara frontal se toma de A
+sin repetir B. Estos valores permiten generar una referencia visual válida y
+deben sustituirse por las medidas del visor. Si se elige definir B por separado,
+se requiere introducir esa medida.
 Los [ejemplos](EJEMPLOS.md) contienen configuraciones reproducibles.
 
 Los archivos sin versión o v1 se interpretan como inserto interior. V2 conserva

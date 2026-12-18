@@ -22,8 +22,10 @@ exterior del visor para acople exterior. **B** y **C** son, respectivamente, los
 límites exterior e interior de su cara frontal rígida; se utilizan en dos piezas.
 Si el frente llega hasta A, elige esa opción: no se repite el campo B. Si un bisel
 o escalón reduce la cara plana, define B por separado. C requiere una medida
-real y no tiene un valor inicial supuesto.
+real; su valor inicial de 33 mm es un ejemplo para mostrar un conjunto válido.
 Son medidas del visor antes de aplicar ajustes, no diámetros de las piezas impresas.
+La primera selección de cada modelo carga valores de ejemplo y genera una vista
+válida. Sustituye las medidas del visor por las tuyas antes de preparar la impresión.
 
 Para un cono, **A1** y **A2** son los diámetros de entrada y fondo del tramo
 nominal **L**. El esquema identifica ambos extremos y refleja el sentido de la
@@ -38,7 +40,9 @@ La misma holgura diametral se aplica en ambos extremos.
 
 ## 2. Configura la pieza
 
-Todas las medidas lineales están en milímetros. La abertura hexagonal se mide
+Cada campo indica su unidad: milímetros (mm) para las medidas lineales y grados
+(°) para el giro. Los recuentos se expresan en ranuras o segmentos.
+La abertura hexagonal se mide
 entre caras opuestas y la pared entre celdas, perpendicularmente a sus caras.
 La profundidad de la rejilla y la longitud de acople se definen por separado.
 Un inserto con acople de longitud cero utiliza la propia rejilla como superficie

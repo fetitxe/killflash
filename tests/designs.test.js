@@ -32,7 +32,7 @@ function radialTravel(d, angle) {
  return Math.max(0,limit-2e-5);
 }
 for(const design of Object.keys(DESIGNS))test(`v4 ${design}: all final printable pieces, canonical JSON and ES/EN STL equivalence`,()=>{
- setLanguage('es');const a=generateAssembly(wasm,cfg(design));
+ setLanguage('es');const a=generateAssembly(wasm,defaultsForDesign(design));
  const json=JSON.parse(JSON.stringify(serializeConfig(a.parameters)));
  assert.equal(json.schemaVersion,4);assert.equal(json.design,design);assert.ok(json.optic&&json.grid&&json.fit&&json.body&&json.printing);
  assert.equal(json.mode,undefined);assert.equal(json.construction,undefined);assert.equal(json.derived.mark,true);
@@ -137,10 +137,11 @@ test('lens distances use the selected physical datum, without imposing a limit o
  assert.ok(old.lensRecess<0);near(validateConfig(old).p.lensDistance,.2);
 });
 
-test('captured: front face can follow A without a duplicate measurement; missing C is never invented',()=>{
+test('captured starts with a valid example; clearing C still requires a measurement',()=>{
  const p=defaultsForDesign('captured');
- assert.equal(p.visorRimOpening,null);assert.equal(p.visorRimOuter,null);assert.equal(p.frontFace,'flush');
- assert.throws(()=>validateConfig(p),e=>e.code==='error.requiredMeasurement'&&e.params.field==='visorRimOpening');
+ assert.equal(p.visorRimOpening,33);assert.equal(p.visorRimOuter,null);assert.equal(p.frontFace,'flush');
+ const initial=validateConfig(p);near(initial.p.visorRimOuter,p.diameter);
+ for(const missing of [null,NaN])assert.throws(()=>validateConfig({...p,visorRimOpening:missing}),e=>e.code==='error.requiredMeasurement'&&e.params.field==='visorRimOpening');
  const d=validateConfig({...p,diameter:45,visorRimOpening:33.1});
  near(d.fitEntrance,45.2);near(d.p.visorRimOuter,45);
  assert.throws(()=>validateConfig({...p,frontFace:'measured',visorRimOpening:33.1}),e=>e.code==='error.requiredMeasurement'&&e.params.field==='visorRimOuter');

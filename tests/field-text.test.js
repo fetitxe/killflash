@@ -4,12 +4,25 @@ import fs from 'node:fs';
 import Module from 'manifold-3d';
 import { FIELDS } from '../src/controls.js';
 import { defaultsForDesign, DESIGNS, validateConfig, toEditorConfig } from '../src/config.js';
-import { fieldPresentation, measurementGuideData, fieldErrorMessage } from '../src/field-text.js';
+import { fieldPresentation, fieldUnit, measurementGuideData, fieldErrorMessage } from '../src/field-text.js';
 import { dictionaries } from '../src/i18n.js';
 import { generateAssembly } from '../src/assembly.js';
 import { localizeModel, summaryLines } from '../src/model-text.js';
 const wasm=await Module(); wasm.setup();
 const field=key=>FIELDS.find(f=>f.key===key);
+
+test('every numeric field identifies its unit, including angles and counts, in ES and EN',()=>{
+ const p=defaultsForDesign('captured');
+ for(const f of FIELDS)for(const lang of ['es','en']){
+  const numeric=!f.checkbox&&!f.options, unit=fieldUnit(f.key),text=fieldPresentation(f,p,lang);
+  if(numeric||f.key==='segments'){
+   const expected=f.key==='rotation'?'degrees':f.key==='slotCount'?'slots':f.key==='segments'?'segments':'mm';
+   assert.equal(unit,expected,f.key);
+   assert.ok(text.label.endsWith(`(${dictionaries[lang]['unit.'+expected]})`),text.label);
+  }else assert.equal(unit,null,f.key);
+ }
+ assert.equal((fieldPresentation(field('rotation'),p,'es').label.match(/°/g)||[]).length,1);
+});
 
 test('all applicable field names and descriptions resolve in both languages for every model and option',()=>{
  const covered=new Set();

@@ -11,5 +11,5 @@ export function defaultsForDesign(design) {
   return { ...defaultsForMode(type.mode), ...type, schemaVersion: 4, design, calculation: design === 'captured' ? 'housing' : 'resolved',
     openingMode: 'auto', opticalDiameter: 32, chamferMode: 'auto', slotSizing: 'auto', clampSizing: 'auto', shoulderSizing: 'auto',
     cartSizing: 'auto', cartDiameter: 35, frontFace: design === 'captured' ? 'flush' : 'measured', visorRimOuter: design === 'captured' ? null : 40,
-    ...(design === 'captured' ? { visorRimOpening: null } : {}), gridStandOff: 0, lensRecess: null };
+    gridStandOff: 0, lensRecess: null };
 }

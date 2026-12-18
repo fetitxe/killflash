@@ -3,6 +3,20 @@ import { createTranslator, getLanguage, errorMessage } from './i18n.js';
 export const MEASUREMENT_SYMBOLS = Object.freeze({ diameter: 'A', diameterEnd: 'A2', visorRimOuter: 'B', visorRimOpening: 'C', mountLength: 'L', stopPosition: 'P' });
 export const measurementSymbols = p => ({ ...MEASUREMENT_SYMBOLS, diameter: p.shape === 'cone' ? 'A1' : 'A' });
 
+const LINEAR_FIELDS = new Set([
+  'diameter', 'diameterEnd', 'visorRimOuter', 'visorRimOpening', 'mountLength',
+  'sleeveThickness', 'clampWidth', 'hexSize', 'wall', 'height', 'clearance',
+  'innerFit', 'outerFit', 'cartridgeClearance', 'cartridgeAxialPlay', 'retainerInterference',
+  'rim', 'cartridgeRim', 'skirt', 'frameDepth', 'cartridgeOverlap', 'cartridgeBodyWall',
+  'opticalDiameter', 'lensRecess', 'cartDiameter', 'gridStandOff', 'chamfer',
+  'stopPosition', 'stopThickness', 'stopOpening', 'flangeWidth', 'sleeveFrontGap',
+  'lipWidth', 'lipThickness', 'slotWidth', 'bridge', 'slotLength', 'clampPosition',
+  'clampRecess', 'cartridgeSeat', 'retainerThickness', 'retainerLength', 'retainerChamfer',
+  'residualWidth', 'couponLength',
+]);
+export const fieldUnit = key => LINEAR_FIELDS.has(key) ? 'mm'
+  : ({ rotation: 'degrees', slotCount: 'slots', segments: 'segments' })[key] || null;
+
 /** One definition for form labels, measurement drawings and error field names. */
 export function fieldPresentation(field, p, language = getLanguage()) {
   const t = createTranslator(language), integral = p.construction === 'integral';
@@ -36,10 +50,11 @@ export function fieldPresentation(field, p, language = getLanguage()) {
     case 'cartSizing': hintKey = p.construction === 'visor' ? (p.calculation === 'housing' ? 'hint.cartSizingVisor' : 'hint.cartSizingVisorPrevious') : 'hint.cartSizingPlug'; break;
     case 'frontFace': hintKey = p.frontFace === 'flush' && Number.isFinite(p.diameter) ? 'hint.frontFaceFlush' : 'hint.frontFace'; break;
   }
-  const symbol = measurementSymbols(p)[field.key], name = t(labelKey);
+  const symbol = measurementSymbols(p)[field.key], unit = fieldUnit(field.key);
+  const name = t(labelKey) + (unit ? ` (${t('unit.' + unit)})` : '');
   let hint = hintKey ? t(hintKey, { diameter: p.diameter }) : '';
   if (field.key === 'lensRecess' && p.calculation === 'legacy') hint += ' ' + t('hint.legacyLensDirection');
-  return { field: field.key, symbol, labelKey, hintKey, label: symbol ? `${symbol} · ${name}` : name, hint };
+  return { field: field.key, symbol, unit, labelKey, hintKey, label: symbol ? `${symbol} · ${name}` : name, hint };
 }
 
 export function groupLabel(key, p, language = getLanguage()) {

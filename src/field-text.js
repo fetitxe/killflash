@@ -13,10 +13,10 @@ const LINEAR_FIELDS = new Set([
   'stopPosition', 'stopThickness', 'stopOpening', 'flangeWidth', 'sleeveFrontGap',
   'lipWidth', 'lipThickness', 'slotWidth', 'bridge', 'slotLength', 'clampPosition',
   'clampRecess', 'cartridgeSeat', 'retainerThickness', 'retainerLength', 'retainerChamfer',
-  'residualWidth', 'couponLength',
+  'residualWidth', 'couponLength', 'oRingID', 'oRingSection', 'oRingPosition', 'oRingSecondPosition',
 ]);
 export const fieldUnit = key => LINEAR_FIELDS.has(key) ? 'mm'
-  : ({ rotation: 'degrees', slotCount: 'slots', segments: 'segments' })[key] || null;
+  : ({ rotation: 'degrees', slotCount: 'slots', segments: 'segments', oRingSqueeze: 'percent' })[key] || null;
 
 /** One definition for form labels, measurement drawings and error field names. */
 export function fieldPresentation(field, p, language = getLanguage()) {

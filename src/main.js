@@ -41,6 +41,7 @@ function showError(error, focus = false) {
   feedback.show({ ...error, fields: (error.fields || []).flatMap(key => aliases[key] || [key]), message: fieldErrorMessage(error, p, FIELDS) }, { focus, preferredField: lastEditedField });
 }
 function enableFallback(reason = 'view.fallback') {
+  $('oring-controls').hidden = true;
   viewer?.dispose(); $('webgl-error').hidden = false;
   $('webgl-error').dataset.i18n = reason; $('webgl-error').textContent = t(reason);
   document.querySelectorAll('[data-view]').forEach(b => { b.disabled = true; b.setAttribute('aria-pressed', String(b.dataset.view === 'top')); });
@@ -53,7 +54,7 @@ try {
   if (new URL(window.location.href).searchParams.get('view') === 'svg') enableFallback('view.requested');
   else viewer = createViewer($('viewport'), () => setTimeout(enableFallback, 0));
 } catch (error) { console.warn(error); enableFallback(); }
-function viewOptions() { return { body: $('show-body').checked, sleeve: $('show-sleeve').checked, cartridge: $('show-cartridge').checked, retainer: $('show-retainer').checked, separated: $('separated').checked, clamp: $('show-clamp').checked }; }
+function viewOptions() { return { body: $('show-body').checked, sleeve: $('show-sleeve').checked, cartridge: $('show-cartridge').checked, retainer: $('show-retainer').checked, separated: $('separated').checked, clamp: $('show-clamp').checked, oRings: $('show-orings').checked }; }
 function showModel() {
   if (!lastModel) return;
   const data = localizeModel(lastModel, getLanguage());
@@ -68,6 +69,7 @@ function invalidate() {
   lastModel = null; currentError = null;
   exportButtons.forEach(b => { b.disabled = true; }); loading.hidden = true;
   feedback.clear(); $('coupon-description').hidden = true; $('coupon-description').textContent = '';
+  for (const key of ['oRingID', 'oRingPosition', 'oRingSecondPosition']) $(key).placeholder = '';
   setState('state.pending');
   $('dimensions').classList.add('stale'); $('longitudinal').classList.add('stale');
 }
@@ -91,6 +93,14 @@ function updateSummary(data, { fresh = true, resetOptions = false } = {}) {
     $(`${id}-controls`).hidden = !present; $(`download-${id}`).hidden = !present;
   }
   $('separated-controls').hidden = data.components.length < 2;
+  $('oring-controls').hidden = !data.dimensions.oRings || $('wireframe').disabled;
+  const rings = data.dimensions.oRings;
+  document.querySelector('[data-i18n="ui.sectionHelp"]').textContent = t(rings ? 'ui.sectionRings' : 'ui.sectionHelp');
+  if (fresh && rings) {
+    $('oRingID').placeholder = fmt(rings.id, 3);
+    $('oRingPosition').placeholder = fmt(rings.positions[0], 3);
+    if (rings.count === 2) $('oRingSecondPosition').placeholder = fmt(rings.positions[1], 3);
+  }
   if (resetOptions) for (const id of ['body', 'sleeve', 'cartridge', 'retainer']) $(`show-${id}`).checked = true;
 }
 function regenerate({ focusErrors = false, initial = false } = {}) {
@@ -161,7 +171,7 @@ $('wireframe').addEventListener('change', event => {
   viewer.setWireframe(event.target.checked);
   $('edges').disabled = event.target.checked;
 });
-for (const id of ['show-body', 'show-sleeve', 'show-cartridge', 'show-retainer', 'separated', 'show-clamp']) $(id).addEventListener('change', () => viewer.setOptions(viewOptions()));
+for (const id of ['show-body', 'show-sleeve', 'show-cartridge', 'show-retainer', 'separated', 'show-clamp', 'show-orings']) $(id).addEventListener('change', () => viewer.setOptions(viewOptions()));
 $('preview-kind').addEventListener('change', showModel);
 function save(data, name, type, kind) {
   const url = URL.createObjectURL(new Blob([data], { type })), anchor = document.createElement('a');

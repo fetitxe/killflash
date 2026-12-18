@@ -1,4 +1,5 @@
 import { defaultsForMode } from './legacy-config.js';
+import { O_RING_DEFAULTS } from './o-ring.js';
 export const DESIGNS = Object.freeze({
   insert: { mode: 'insert', construction: 'integral' }, outer: { mode: 'outer', construction: 'integral' },
   sleeve: { mode: 'sleeve', construction: 'integral' }, slotted: { mode: 'slotted', construction: 'integral' },
@@ -13,5 +14,5 @@ export function defaultsForDesign(design) {
   return { ...defaultsForMode(type.mode), ...type, schemaVersion: 4, design, calculation: detachable ? 'extendedRing' : 'resolved',
     openingMode: 'auto', opticalDiameter: 32, chamferMode: 'auto', slotSizing: 'auto', clampSizing: 'auto', shoulderSizing: 'auto',
     cartSizing: 'auto', cartDiameter: 35, frontFace: design === 'captured' ? 'flush' : 'measured', visorRimOuter: design === 'captured' ? null : 40,
-    gridStandOff: detachable ? 0.6 : 0, lensRecess: null };
+    gridStandOff: detachable ? 0.6 : 0, lensRecess: null, ...O_RING_DEFAULTS };
 }

@@ -28,9 +28,9 @@ test('ES and EN cover the same keys, placeholders, controls and static page cont
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   keys.push(...[...html.matchAll(/data-i18n="([^"]+)"/g)].map(m => m[1]));
   for (const [, attrs] of html.matchAll(/data-i18n-attrs="([^"]+)"/g)) keys.push(...attrs.split(' ').map(a => a.split(':')[1]));
-  for (const name of ['main.js', 'geometry.js', 'config.js', 'legacy-config.js', 'cartridge-solver.js', 'assembly.js', 'cartridge-config.js', 'cartridge.js', 'viewer.js', 'fallback.js', 'model-text.js', 'controls.js', 'validation-ui.js', 'measurement-guide.js', 'field-text.js']) {
+  for (const name of ['main.js', 'geometry.js', 'config.js', 'legacy-config.js', 'cartridge-solver.js', 'assembly.js', 'cartridge-config.js', 'cartridge.js', 'o-ring.js', 'viewer.js', 'fallback.js', 'model-text.js', 'controls.js', 'validation-ui.js', 'measurement-guide.js', 'field-text.js']) {
     const source = fs.readFileSync(new URL('../src/' + name, import.meta.url), 'utf8');
-    keys.push(...[...source.matchAll(/['"]((?:error|state|status|note|coupon|view|migration|piece|summary|export|controls|formula)\.[\w]+)['"]/g)].map(m => m[1]));
+    keys.push(...[...source.matchAll(/['"]((?:error|state|status|note|coupon|view|migration|piece|summary|export|controls|formula|ui)\.[\w]+)['"]/g)].map(m => m[1]));
   }
   for (const key of keys) for (const language of ['es', 'en']) assert.ok(Object.hasOwn(dictionaries[language], key), language + ': ' + key);
 });

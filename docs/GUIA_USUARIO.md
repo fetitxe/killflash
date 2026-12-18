@@ -144,6 +144,37 @@ su sustitución y evita comprimirlo radialmente, pero no garantiza evitar
 roturas durante el lavado, secado o curado. Comprueba el proceso y la tenacidad
 del material por separado del encaje mecánico.
 
+### Sujeción al visor con juntas tóricas
+
+En los modelos de dos y tres piezas, abre **Sujeción al visor**. La falda
+es lisa por defecto. Puedes elegir una junta o dos juntas iguales. Cada una
+encaja en una garganta interior de la falda y roza el exterior del visor.
+
+1. Mide A sobre el tramo cilíndrico donde apoyará la goma. Comprueba que toda
+   la longitud de acople esté libre de mandos, cambios de diámetro y salientes.
+2. Introduce el Ø interior y el Ø del cordón de la junta comercial en reposo.
+   Si dejas vacío el primero, se usa A. La junta se compra aparte.
+3. Ajusta la compresión radial prevista. Revisa en el resumen la pared de
+   falda que queda bajo cada garganta. Si es demasiado fina para tu proceso,
+   aumenta el espesor de falda o elige un cordón menor.
+4. Para fijar la posición, mide desde la boca trasera de la falda hasta el
+   centro de cada garganta. Deja los campos vacíos para repartirlas en el
+   tramo recto entre el chaflán y el asiento.
+
+La sección longitudinal muestra la goma en rojo con el visor centrado. En 3D,
+desmarca **Juntas de referencia** para inspeccionar las gargantas. Los STL del
+cuerpo y de la probeta incluyen los rebajes. La goma se representa de forma
+aproximada y queda fuera de las exportaciones STL.
+
+En dos piezas, comprueba el paso del cartucho antes de montar el cuerpo.
+Si el aro tropieza con la goma, introduce el cartucho primero y después coloca
+las juntas en sus gargantas, empezando por la más profunda. En tres piezas,
+el cartucho y el tapón entran por delante.
+
+Prueba el montaje y la extracción varias veces con la probeta y las juntas
+reales. Comprueba que la falda conserve su forma y que el aro mantenga su
+juego. La fuerza de retención depende del material, el acabado y las tolerancias.
+
 ## 3. Comprueba el ajuste
 
 Descarga e imprime la probeta antes de fabricar la pieza completa. En acoples

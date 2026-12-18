@@ -54,13 +54,24 @@ export function summaryLines(model, language) {
     if (d.flushContact) lines.push(t('note.flushGrid'));
     if (p.construction === 'retainer') lines.push(t('summary.retainer', { diameter: fmt(d.plugDiameter), interference: fmt(p.retainerInterference), length: fmt(p.retainerLength), thickness: fmt(p.retainerThickness) }));
   }
+  if (d.oRings) lines.push(...ringSummary(model, language));
   if (p.schemaVersion !== 4) lines.push(t('summary.mark', { height: fmt(p.markHeight, 3), depth: fmt(p.markDepth, 3) }));
   else lines.push(t('summary.resolvedChamfer', { value: fmt(p.chamfer) }));
   return lines;
+}
+function ringSummary(model, language) {
+  const r = model.dimensions.oRings, t = createTranslator(language);
+  if (!r) return [];
+  const mm = n => formatNumber(n, 3, language);
+  return [
+    t('summary.oRings', { count: r.count, id: mm(r.id), section: mm(model.parameters.oRingSection),
+      squeeze: model.parameters.oRingSqueeze, positions: r.positions.map(mm).join(' / ') }),
+    t('summary.groove', { depth: mm(r.depth), width: mm(r.width), wall: mm(r.wall) }),
+  ];
 }
 export function packageNotes(model, kind, language) {
   const t = createTranslator(language), localized = localizeModel(model, language);
   const description = kind === 'probeta' ? localized.couponDescription : t('export.assembly');
   return [`Killflash · ALPHA TACTICAL · v${model.parameters.schemaVersion} · ${t(`export.${kind}`)}`, t('export.units'),
-    description, ...localized.notes, t('export.references'), ''].join('\n');
+    description, ...ringSummary(model, language), ...localized.notes, t('export.references'), ''].join('\n');
 }

@@ -6,6 +6,7 @@ import { fieldPresentation, groupLabel } from './field-text.js';
 const sleeve = p => p.mode === 'sleeve', slots = p => p.mode === 'slotted';
 const detachable = p => p.construction !== 'integral', visor = p => p.construction === 'visor', plug = p => p.construction === 'retainer';
 const mounted = p => p.mountLength > 0;
+const withORings = p => detachable(p) && ['one', 'two'].includes(p.oRingCount);
 const number = (key, label, step, hint = '', show = () => true, nullable = false) => ({ key, label, step, hint: hint || 'hint.' + key, show, nullable });
 const choice = (key, label, options, hint = '', show = () => true) => ({ key, label, options, hint: key === 'design' ? '' : hint || 'hint.' + key, show });
 const check = (key, label, hint, show) => ({ key, label, checkbox: true, hint, show });
@@ -27,6 +28,14 @@ export const GROUPS = [
     number('hexSize', 'field.hexSize', 0.1), number('wall', 'field.wall', 0.05),
     number('height', 'field.height', 0.1, 'hint.height'),
   ]],
+  ['group.retention', [
+    choice('oRingCount', 'field.oRingCount', [['none', 'option.noRing'], ['one', 'option.oneRing'], ['two', 'option.twoRings']], '', detachable),
+    number('oRingID', 'field.oRingID', 0.1, '', withORings, true),
+    number('oRingSection', 'field.oRingSection', 0.1, '', withORings),
+    number('oRingSqueeze', 'field.oRingSqueeze', 1, '', withORings),
+    number('oRingPosition', 'field.oRingPosition', 0.1, '', withORings, true),
+    number('oRingSecondPosition', 'field.oRingSecondPosition', 0.1, '', p => withORings(p) && p.oRingCount === 'two', true),
+  ], true],
   ['group.fits', [
     number('clearance', 'field.clearance', 0.05, 'hint.clearance', p => !sleeve(p)),
     number('innerFit', 'field.innerFit', 0.05, 'hint.innerFit', sleeve),
@@ -118,7 +127,7 @@ export function renderControls(form, p) {
   for (const [title, fields, advanced] of groupsFor(p)) {
     const group = document.createElement(advanced ? 'details' : 'fieldset'); group.dataset.controlGroup = title;
     if (advanced) group.className = 'advanced-options';
-    if (title === 'group.cartridge') group.open = true;
+    if (title === 'group.cartridge' || (title === 'group.retention' && withORings(p))) group.open = true;
     const heading = document.createElement(advanced ? 'summary' : 'legend'); heading.dataset.groupLabel = title; heading.textContent = groupLabel(title, p); group.append(heading);
     const contents = advanced ? document.createElement('fieldset') : group;
     if (advanced) { contents.setAttribute('aria-label', groupLabel(title, p)); group.append(contents); }
@@ -185,7 +194,7 @@ export function updateControls(form, p) {
   for (const option of form.elements.stop.options) option.disabled = detachable(p) ? option.value !== 'none' : option.value === (insert ? 'shoulder' : 'flange');
   form.elements.shape.querySelector('[value="cone"]').disabled = detachable(p);
   if (p.calculation !== 'legacy') form.elements.lensRecess.min = 0;
-  form.querySelector('#design-description').textContent = t('description.' + p.design);
+  form.querySelector('#design-description').textContent = t(visor(p) && withORings(p) ? 'description.capturedRings' : 'description.' + p.design);
   updateMeasurementGuide(form.querySelector('#measurement-guide'), p);
 }
 export function translateControls(form) {

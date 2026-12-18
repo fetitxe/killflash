@@ -1,4 +1,5 @@
 import { extendedRing } from './designs.js';
+import { grooveProfile } from './o-ring.js';
 import { createSection } from './geometry.js';
 import { manadaSection } from './branding.js';
 import { PALETTE } from './palette.js';
@@ -20,13 +21,14 @@ export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, e
   if (standOff) cartridge = own(cartridge.add(at(own(annulus.extrude(standOff)), ringStart)));
   const rin = d.innerAt(0), rout = d.outerAt(0), z0 = d.minZ, zb = d.supportZ;
   const entry = p.chamfer ? [[rin, z0 + p.chamfer], [rin + p.chamfer, z0]] : [[rin, z0]];
+  const skirt = [[rin, zb], ...grooveProfile(d.oRings, rin), ...entry];
   const profile = visor ? [
     [rout, z0], [rout, d.maxZ], [d.supportRadius, d.maxZ], [d.supportRadius, d.lipZ],
-    [d.pocketRadius, d.lipZ], [d.pocketRadius, zb], [rin, zb], ...entry,
+    [d.pocketRadius, d.lipZ], [d.pocketRadius, zb], ...skirt,
   ] : [
     [rout, z0], [rout, d.bodyFront],
     [d.pocketRadius, d.bodyFront], [d.pocketRadius, d.seatTop || 0], [d.supportRadius, d.seatTop || 0],
-    [d.supportRadius, zb], [rin, zb], ...entry,
+    [d.supportRadius, zb], ...skirt,
   ];
   let body = revolve(profile);
   const retainer = visor ? null : revolve([
@@ -50,7 +52,13 @@ export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, e
     components.push(exportPiece(retainer, 'retainer', 'piece.retainer', PALETTE.oxide));
     coupons.push(exportPiece(retainer, 'retainer', 'piece.couponRetainer', PALETTE.oxide));
   }
-  const notes = [{ key: visor ? 'note.cartridgeVisor' : 'note.cartridgeRetainer' }, { key: 'note.outer' }, { key: 'note.cartridgeProcess' }, { key: 'note.nominal' }];
+  const notes = [{ key: visor ? (d.oRings ? 'note.visorRings' : 'note.cartridgeVisor') : 'note.cartridgeRetainer' }];
+  if (d.oRings) {
+    const r = d.oRings;
+    notes.push({ key: 'note.oRings' });
+    if (visor) notes.push({ key: r.cartridgeFirst ? 'note.ringBlocked' : 'note.ringPassage', params: { passage: r.passage } });
+  } else notes.push({ key: 'note.outer' });
+  notes.push({ key: 'note.cartridgeProcess' }, { key: 'note.nominal' });
   if (!p.lensKnown) notes.push({ key: 'note.lensUnknown' });
   const flushContact = visor && standOff === 0 && d.openingRadius + (d.shift ?? d.drift) >= p.visorRimOpening / 2;
   if (flushContact) notes.push({ key: 'note.flushGrid' });
@@ -61,7 +69,7 @@ export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, e
       totalLength: d.maxZ - d.minZ, minZ: d.minZ, maxZ: d.maxZ, cells: section.holes.length,
       closedResiduals: section.closedResiduals, volume: components.reduce((sum, c) => sum + c.volume, 0),
       triangles: components.reduce((sum, c) => sum + c.triangles, 0) },
-    dimensions: { mode: 'mode.outer', fitEntrance: d.fitEntrance, fitEnd: d.fitEnd,
+    dimensions: { mode: 'mode.outer', fitEntrance: d.fitEntrance, fitEnd: d.fitEnd, oRings: d.oRings,
       opticalFree: d.opticalFree, skirtOuterEntrance: 2 * rout, skirtOuterEnd: 2 * rout,
       cartridgeDiameter: 2 * d.cartridgeRadius, pocketDiameter: 2 * d.pocketRadius * d.cos,
       flushContact, frameActual: d.frameActual, gridDiameter: d.gridDiameter, gridStart, ringStart,

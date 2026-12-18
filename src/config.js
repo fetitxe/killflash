@@ -2,6 +2,7 @@ import { dimensions as check, ParameterError } from './validation.js';
 import { migrateConfig as migrateLegacy, validateConfig as validateLegacy } from './legacy-config.js';
 import { DESIGNS, defaultsForDesign, designFor } from './designs.js';
 import { solveCartridge } from './cartridge-solver.js';
+import { O_RING_DEFAULTS } from './o-ring.js';
 export { MODES, CONFIG_DEFAULTS, defaultsForMode } from './legacy-config.js';
 export { DESIGNS, defaultsForDesign, designFor } from './designs.js';
 export const SCHEMA_VERSION = 4;
@@ -16,6 +17,11 @@ export function serializeConfig(p) {
   if (p.schemaVersion !== 4) return p;
   const output = { schemaVersion: 4, design: p.design, calculation: p.calculation };
   for (const [group, keys] of Object.entries(GROUPS)) output[group] = Object.fromEntries(keys.map(key => [key, p[key]]));
+  if (p.construction !== 'integral' && p.oRingCount && p.oRingCount !== 'none') {
+    for (const key of Object.keys(O_RING_DEFAULTS)) {
+      if (key !== 'oRingSecondPosition' || p.oRingCount === 'two') output.fit[key] = p[key];
+    }
+  }
   output.derived = { mark: true, markHeight: p.markHeight, markDepth: p.markDepth };
   return output;
 }
@@ -55,6 +61,7 @@ function choice(p, key, values) {
 export function validateConfig(input) {
   if (input?.schemaVersion !== 4) return validateLegacy(input);
   const p = migrateConfig(input).config;
+  choice(p, 'oRingCount', p.construction === 'integral' ? ['none'] : ['none', 'one', 'two']);
   choice(p, 'calculation', p.construction !== 'integral' ? ['legacy', 'resolved', 'housing', 'extendedRing'] : ['legacy', 'resolved', 'housing']);
   choice(p, 'openingMode', ['auto', 'custom']);
   choice(p, 'frontFace', ['flush', 'measured']);

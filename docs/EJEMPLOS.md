@@ -33,6 +33,13 @@ Comparten Ø de montaje 40, abertura hexagonal 3,5, pared 0,6 y profundidad 3.
 | Dos piezas | [JSON](../examples/v4/captured.json) | B de 39 y C de 33, aro de 1,2 con prolongación de 2 y lente a 4 del apoyo. | 20,2 | 85 |
 | Tres piezas | [JSON](../examples/v4/plug.json) | Aro de 1,2 con prolongación de 2, lente a 4 de la cara trasera del asiento e interferencia del tapón de 0,1. | 24 | 91 |
 
+Para probar la sujeción con los ejemplos de dos o tres piezas, selecciona una
+junta de Ø interior 40 y cordón 1, con compresión prevista del 15 %. Deja la
+posición en automático. Con acople 14 y chaflán 0,4, el centro queda a 7,2 mm
+de la entrada, la profundidad es 0,75 mm, el ancho 1,181 mm y la pared residual
+0,853 mm. Con dos juntas, los centros pasan a 4,933 y 9,467 mm. Estos valores
+sirven para probar la geometría y deben contrastarse con la probeta.
+
 Los ejemplos v2 de la tabla anterior y v3 de la siguiente permiten comprobar la
 compatibilidad de importación con sus referencias originales.
 

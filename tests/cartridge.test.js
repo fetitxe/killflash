@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import Module from 'manifold-3d';
-import { defaultsForMode, migrateConfig, validateConfig } from '../src/config.js';
+import { defaultsForMode, defaultsForDesign, migrateConfig, serializeConfig, validateConfig, toEditorConfig } from '../src/config.js';
 import { generateAssembly } from '../src/assembly.js';
 import { validateMesh } from '../src/geometry.js';
 import { encodeSTL } from '../src/stl.js';
@@ -32,6 +32,85 @@ function pointInside(piece, [x, y, z]) {
   const unique = hits.sort((a, b) => a - b).filter((h, i, a) => !i || h - a[i - 1] > 1e-4);
   return unique.length % 2 === 1;
 }
+
+for (const design of ['captured', 'plug']) {
+  test(`${design}: one or two internal grooves remove only skirt material in both body STLs`, () => {
+    const base = defaultsForDesign(design);
+    const plain = generateAssembly(wasm, base);
+    const old = serializeConfig(plain.parameters);
+    assert.ok(!Object.hasOwn(old.fit, 'oRingCount'));
+    assert.equal(validateConfig(old).oRings, null);
+    for (const count of [1, 2]) {
+      const p = { ...base, oRingCount: count === 1 ? 'one' : 'two' };
+      const m = generateAssembly(wasm, p), g = m.dimensions.oRings;
+      const c = Math.cos(Math.PI / p.segments);
+      assert.equal(g.count, count);
+      near(g.id, 40); near(g.depth, .75); near(g.h, .85);
+      near(g.wall, m.stats.diameter / 2 * c - 20.85);
+      near(g.width * g.h * (40 + g.h), 41);
+      near(g.passage, 39.7); assert.equal(g.cartridgeFirst, false);
+      assert.deepEqual(g.positions, count === 1 ? [7.2] : [p.chamfer + (14 - p.chamfer) / 3, p.chamfer + (14 - p.chamfer) * 2 / 3]);
+      const saved = serializeConfig(m.parameters);
+      assert.equal(saved.fit.oRingCount, p.oRingCount);
+      const reload = generateAssembly(wasm, toEditorConfig(JSON.parse(JSON.stringify(saved))).config);
+      assert.deepEqual(reload.dimensions, m.dimensions);
+      for (const kind of ['components', 'coupons']) {
+        const [body] = m[kind];
+        assert.deepEqual(m[kind].map(x => x.id), plain[kind].map(x => x.id));
+        assert.ok(validateMesh(body.positions, body.indices) > 0);
+        const area = p.segments * Math.tan(Math.PI / p.segments) * (20.85 ** 2 - 20.1 ** 2);
+        near(plain[kind][0].volume - body.volume, count * area * g.width, .002);
+        for (const z of g.centers) {
+          assert.ok(!pointInside(body, [20.4, .037, z]));
+          assert.ok(pointInside(body, [21, .037, z]));
+          for (const sign of [-1, 1]) {
+            assert.ok(!pointInside(body, [20.4, .037, z + sign * (g.width / 2 - .01)]));
+            assert.ok(pointInside(body, [20.4, .037, z + sign * (g.width / 2 + .01)]));
+          }
+        }
+        for (const [i, piece] of m[kind].entries()) {
+          const other = i === 0 ? reload[kind][i] : plain[kind][i];
+          assert.deepEqual(encodeSTL(piece.positions, piece.indices), encodeSTL(other.positions, other.indices));
+        }
+      }
+      for (const lang of ['es', 'en']) {
+        const text = summaryLines(localizeModel(m, lang), lang).join(' ');
+        assert.match(text, /0[,.]75 mm/);
+        assert.match(packageNotes(m, 'probeta', lang), /0[,.]75 mm/);
+      }
+    }
+  });
+}
+
+test('O-ring positions follow the rear entry, including the legacy origin and manual dimensions', () => {
+  const p = { ...defaultsForDesign('captured'), calculation: 'legacy', oRingCount: 'two',
+    oRingID: 39.8, oRingPosition: 3, oRingSecondPosition: 10, oRingSqueeze: 20 };
+  const m = generateAssembly(wasm, p), r = m.dimensions.oRings;
+  near(r.depth, .7); near(r.id, 39.8);
+  near(r.centers[0], m.stats.minZ + 3); near(r.centers[1], m.stats.minZ + 10);
+  assert.deepEqual(validateConfig(serializeConfig(m.parameters)).oRings, r);
+  const tight = generateAssembly(wasm, { ...defaultsForDesign('captured'), oRingCount: 'one',
+    oRingSection: 1.5, oRingSqueeze: 35 });
+  assert.ok(tight.dimensions.oRings.cartridgeFirst);
+  assert.ok(tight.notes.some(n => n.key === 'note.ringBlocked'));
+});
+
+test('O-ring fit rejects missing contact, lost walls, overlapping grooves and invalid entries', () => {
+  const p = { ...defaultsForDesign('plug'), oRingCount: 'one' };
+  for (const [params, code, field] of [
+    [{ oRingID: 39 }, 'ringDiameter', 'oRingID'], [{ oRingID: 40.1 }, 'ringDiameter', 'oRingID'],
+    [{ oRingSqueeze: 100 }, 'ringSqueeze', 'oRingSqueeze'], [{ oRingSqueeze: 0 }, 'positive', 'oRingSqueeze'],
+    [{ oRingSection: 0 }, 'positive', 'oRingSection'], [{ oRingSection: NaN }, 'numeric', 'oRingSection'],
+    [{ oRingSection: .1 }, 'ringDepth', 'oRingSection'], [{ skirt: .6 }, 'ringWall', 'skirt'],
+    [{ oRingSection: 22, oRingSqueeze: 96 }, 'ringPassage', 'oRingSection'],
+    [{ oRingPosition: .8 }, 'ringPosition', 'oRingPosition'], [{ oRingPosition: 13.9 }, 'ringPosition', 'oRingPosition'],
+    [{ oRingCount: 'two', oRingPosition: 6, oRingSecondPosition: 6.5 }, 'ringSpacing', 'oRingSecondPosition'],
+    [{ oRingCount: 'two', oRingPosition: 9, oRingSecondPosition: 4 }, 'ringSpacing', 'oRingSecondPosition'],
+    [{ oRingCount: 'three' }, 'choice', 'oRingCount'], [{ design: 'outer' }, 'choice', 'oRingCount'],
+  ]) assert.throws(() => validateConfig({ ...p, ...params }), e => e.code === 'error.' + code && e.fields.includes(field));
+  assert.equal(validateConfig({ ...p, oRingCount: 'none', oRingSqueeze: NaN }).oRings, null);
+  assert.equal(validateConfig({ ...p, oRingSecondPosition: -2 }).oRings.count, 1);
+});
 
 for (const construction of ['visor', 'retainer']) {
   test(`${construction}: separate connected watertight solids, exact STL coordinates and ZIP entries`, () => {

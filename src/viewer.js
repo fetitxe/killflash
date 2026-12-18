@@ -113,6 +113,18 @@ export function createViewer(container, onUnavailable = () => {}) {
       if (mesh.visible) bounds.expandByObject(mesh);
     }
     const p = model.parameters;
+    const rings = model.dimensions.oRings;
+    if (rings && options.oRings) for (const z of rings.centers) {
+      const shape = new THREE.TorusGeometry((p.diameter + rings.h) / 2, rings.h / 2, 24, p.segments);
+      const reference = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ color: PALETTE.oxide }));
+      shape.scale(1, 1, rings.width / rings.h);
+      reference.position.z = z;
+      addReference(reference);
+      bounds.expandByObject(reference);
+      // Smooth tori have no sharp edges. Reuse the view-dependent contour
+      // in wireframe without including this reference in the printable set.
+      reference.userData.piece = { positions: shape.attributes.position.array, indices: shape.index.array };
+    }
     if (model.reference && options.body) {
       const r = model.reference;
       const reference = new THREE.Mesh(new THREE.RingGeometry(r.innerRadius, r.outerRadius, p.segments), new THREE.MeshBasicMaterial({ color: PALETTE.oxide, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }));

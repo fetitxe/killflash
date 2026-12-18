@@ -115,6 +115,24 @@ La interferencia pertenece exclusivamente al tapón y no garantiza una fuerza de
 retención. La probeta conserva el montaje completo y sustituye el panal por un
 aro; `couponLength` no interviene en las construcciones desmontables.
 
+### Juntas tóricas interiores
+
+Opcionales en `captured` y `plug`. Se guardan en `fit` cuando están activadas.
+Los JSON v4 que omiten estas claves conservan la falda lisa.
+
+| Clave | Valor | Significado |
+| --- | --- | --- |
+| `oRingCount` | `none`, `one`, `two` | Falda lisa, una junta o dos iguales. |
+| `oRingID` | mm > 0 o `null` | Ø interior libre de la junta. Con `null` sigue al diámetro A. |
+| `oRingSection` | mm > 0 | Diámetro del cordón circular en reposo. |
+| `oRingSqueeze` | 0 < % < 100 | Reducción radial prevista del diámetro del cordón con el visor centrado. |
+| `oRingPosition` | mm > 0 o `null` | Centro desde la entrada trasera. Automático a mitad del tramo recto o a un tercio con dos juntas. |
+| `oRingSecondPosition` | mm > 0 o `null` | Segundo centro desde la misma entrada. Automático a dos tercios del tramo recto. |
+
+El cálculo exige material a ambos lados de cada garganta y entre ellas.
+El cordón libre debe abarcar las dos superficies nominales de contacto.
+La holgura diametral de la falda y la del cartucho siguen siendo independientes.
+
 ### Cálculos automáticos
 
 | Opción | Automático | Personalizado |

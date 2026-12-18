@@ -174,6 +174,34 @@ la validación final. En los montajes integrales, conos, ranuras y apoyos conser
 toda la longitud funcional; solo el acople cilíndrico sencillo admite una banda
 corta. Sin acople se genera un aro de altura min(H, couponLength).
 
+### Gargantas para juntas tóricas
+
+`o-ring.js` resuelve el perfil de la falda antes de la revolución del cuerpo.
+La probeta usa la misma geometría. El cartucho, sus apoyos y el tapón siguen
+sus cálculos independientes. La junta comercial es una referencia del visor 3D
+y de la sección longitudinal.
+
+Sean A el Ø exterior del visor, c la holgura diametral de la falda, D el Ø
+interior libre de la junta, d el diámetro de su cordón y s la compresión
+introducida dividida por 100. Con el visor centrado, la altura radial disponible
+es `h = d·(1−s)`. La profundidad de la garganta entre caras es `h−c/2`.
+El radio a vértices del fondo es `Rg=(A/2+h)/K`, con `K=cos(π/N)`.
+La pared residual mínima es `(O−Rg)·K`, donde O es el radio exterior a vértices.
+Ambas dimensiones deben ser positivas.
+
+Este modelo admite juntas cuyo cordón en reposo abarca ambas superficies,
+`D ≤ A` y `D+2d ≥ A+2h`. La anchura axial `w = d²·(D+d)/(h·(A+h))`
+se obtiene igualando el volumen del toro libre con el de un toro de sección
+elíptica de ejes h y w. Es una aproximación geométrica con diámetros nominales.
+La deformación real, la fuerza de extracción y las tolerancias de fabricación
+requieren ensayo. El paso estimado antes de introducir el visor es `A+2h−2d`,
+suponiendo que el cordón conserve su sección circular contra el fondo.
+En dos piezas se compara con el Ø máximo del cartucho para indicar el orden de montaje.
+
+Cada centro queda en `minZ + posición`. Los intervalos ocupados por las
+gargantas deben quedar estrictamente dentro del tramo recto de la falda,
+ordenados y separados después de convertir las coordenadas a Float32.
+
 ## Validación, estado y recursos
 
 Cada malla requiere coordenadas finitas, caras no degeneradas, dos incidencias

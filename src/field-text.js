@@ -1,5 +1,5 @@
 import { createTranslator, getLanguage, errorMessage } from './i18n.js';
-import { needsRingStop } from './o-ring.js';
+import { needsRingStop, ringStopError } from './o-ring.js';
 import { extendedRing } from './designs.js';
 
 export const MEASUREMENT_SYMBOLS = Object.freeze({ diameter: 'A', diameterEnd: 'A2', visorRimOuter: 'B', visorRimOpening: 'C', mountLength: 'L', stopPosition: 'P' });
@@ -27,7 +27,8 @@ export function fieldPresentation(field, p, language = getLanguage()) {
   switch (field.key) {
     case 'oRingCount':
       if (insert) labelKey = 'field.insertRingCount';
-      if (needsRingStop(p)) hintKey = insert ? 'error.ringFlange' : 'error.ringShoulder';
+      if (needsRingStop(p)) hintKey = ringStopError(p);
+      else if (p.mode === 'slotted') hintKey = 'hint.slottedRings';
       else if (insert) hintKey = p.mountLength ? 'hint.insertRings' : 'hint.rimRings';
       else if (integral) hintKey = 'hint.integratedRings';
       break;
@@ -43,14 +44,23 @@ export function fieldPresentation(field, p, language = getLanguage()) {
       break;
     case 'oRingSqueeze':
       if (insert) hintKey = 'hint.insertSqueeze';
+      if (p.mode === 'slotted') hintKey = 'hint.slottedSqueeze';
       break;
     case 'oRingPosition':
       if (insert) hintKey = p.mountLength ? 'hint.insertPosition' : 'hint.rimPosition';
       if (p.stop === 'shoulder') hintKey = 'hint.ringPositionShoulder';
+      if (p.mode === 'slotted') hintKey = 'hint.slottedRingPosition';
       break;
     case 'oRingSecondPosition':
       if (insert) hintKey = 'hint.insertSecondPosition';
       if (p.stop === 'shoulder') hintKey = 'hint.secondPositionShoulder';
+      if (p.mode === 'slotted') hintKey = 'hint.slottedSecondPosition';
+      break;
+    case 'bridge':
+      if (p.slotSizing === 'auto') {
+        labelKey = 'field.autoBridge';
+        hintKey = 'hint.autoBridge';
+      }
       break;
     case 'diameter':
       labelKey = p.shape === 'cone' ? (p.mode === 'insert' ? 'controls.diameterInsertEntrance' : 'controls.diameterOuterEntrance') : p.mode === 'insert' ? 'controls.diameterInsert' : 'controls.diameterOuter';

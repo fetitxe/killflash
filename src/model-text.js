@@ -69,6 +69,10 @@ function ringSummary(model, language) {
   const r = model.dimensions.oRings, t = createTranslator(language);
   if (!r) return [];
   const mm = n => formatNumber(n, 3, language);
+  const band = model.parameters.mode === 'slotted' ? [
+    t('summary.slotRingBand', { start: mm(r.lower), end: mm(r.span), length: mm(r.span - r.lower),
+      distance: mm(r.lands[0]), minimum: mm(Math.min(...r.lands)) }),
+  ] : [];
   if (r.external) {
     return [
       t('summary.insertRings', { section: mm(model.parameters.oRingSection), squeeze: mm(model.parameters.oRingSqueeze) }),
@@ -78,6 +82,7 @@ function ringSummary(model, language) {
   }
   if (model.parameters.shape === 'cone') {
     return [
+      ...band,
       t('summary.coneRings', { section: mm(model.parameters.oRingSection), squeeze: model.parameters.oRingSqueeze, depth: mm(r.depth) }),
       ...r.grooves.map((g, i) => t('summary.coneGroove', { number: i + 1, position: mm(g.x), diameter: mm(g.diameter),
         id: formatRingID(g, language), width: mm(g.width), wall: mm(g.wall) })),
@@ -85,6 +90,7 @@ function ringSummary(model, language) {
   }
   const [first] = r.grooves;
   return [
+    ...band,
     t('summary.oRings', { count: r.count, id: formatRingID(first, language), section: mm(model.parameters.oRingSection),
       squeeze: model.parameters.oRingSqueeze, positions: r.grooves.map(g => mm(g.x)).join(' / ') }),
     t('summary.groove', { depth: mm(r.depth), width: mm(first.width), wall: mm(r.wall) }),

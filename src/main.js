@@ -95,7 +95,7 @@ function updateSummary(data, { fresh = true, resetOptions = false } = {}) {
   $('separated-controls').hidden = data.components.length < 2;
   $('oring-controls').hidden = !data.dimensions.oRings || $('wireframe').disabled;
   const rings = data.dimensions.oRings;
-  const sectionHelp = rings?.external ? 'ui.sectionInsertRings' : p.construction === 'integral' ? 'ui.sectionIntegratedRings' : 'ui.sectionRings';
+  const sectionHelp = p.mode === 'slotted' ? 'ui.sectionSlottedRings' : rings?.external ? 'ui.sectionInsertRings' : p.construction === 'integral' ? 'ui.sectionIntegratedRings' : 'ui.sectionRings';
   document.querySelector('[data-i18n="ui.sectionHelp"]').textContent = t(rings ? sectionHelp : 'ui.sectionHelp');
   if (fresh && rings) {
     const [first, second] = rings.grooves;

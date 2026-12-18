@@ -316,7 +316,7 @@ test('O-ring fit rejects missing contact, lost walls, overlapping grooves and in
     [{ oRingCount: 'two', oRingPosition: 6, oRingSecondPosition: 6.5 }, 'ringSpacing', 'oRingSecondPosition'],
     [{ oRingCount: 'two', oRingPosition: 9, oRingSecondPosition: 4 }, 'ringSpacing', 'oRingSecondPosition'],
     [{ oRingCount: 'three' }, 'choice', 'oRingCount'],
-    [{ design: 'sleeve' }, 'choice', 'oRingCount'], [{ design: 'slotted' }, 'choice', 'oRingCount'],
+    [{ design: 'sleeve' }, 'choice', 'oRingCount'],
   ]) assert.throws(() => validateConfig({ ...p, ...params }), e => e.code === 'error.' + code && e.fields.includes(field));
   assert.equal(validateConfig({ ...p, oRingCount: 'none', oRingSqueeze: NaN }).oRings, null);
   assert.equal(validateConfig({ ...p, oRingSecondPosition: -2 }).oRings.count, 1);

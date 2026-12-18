@@ -4,10 +4,12 @@ export const O_RING_DEFAULTS = Object.freeze({
   oRingCount: 'none', oRingID: null, oRingSecondID: null, oRingSection: 1, oRingSqueeze: 15,
   oRingPosition: null, oRingSecondPosition: null,
 });
-export const supportsORings = p => p.mode === 'outer' || p.mode === 'insert';
+export const supportsORings = p => ['outer', 'insert', 'slotted'].includes(p.mode);
 export const withORings = p => supportsORings(p) && ['one', 'two'].includes(p.oRingCount);
 export const needsRingStop = p => supportsORings(p) && p.shape === 'cone'
   && p.stop !== (p.mode === 'insert' ? 'flange' : 'shoulder');
+export const ringStopError = p => p.mode === 'insert' ? 'error.ringFlange'
+  : p.mode === 'slotted' ? 'error.slotRingShoulder' : 'error.ringShoulder';
 
 // An automatic ID is also the largest allowed catalogue ID. Keep the
 // displayed limit on the usable side without rounding the geometry itself.
@@ -52,10 +54,22 @@ function internalFit(A, d, q, requested, fields) {
 export function solveORings({ p, cos: c, innerAt, outerAt, openingRadius, minZ = -p.mountLength, cartridgeRadius }) {
   if (!withORings(p)) return null;
   const external = p.mode === 'insert', onRim = external && !p.mountLength;
-  if (needsRingStop(p)) throw new ParameterError(external ? 'error.ringFlange' : 'error.ringShoulder', ['stop', 'oRingCount', 'shape']);
+  if (needsRingStop(p)) throw new ParameterError(ringStopError(p), ['stop', 'oRingCount', 'shape']);
   const count = p.oRingCount === 'two' ? 2 : 1;
   const cone = p.shape === 'cone', stopped = p.stop !== 'none';
   const span = onRim ? p.height : p.mountLength - (stopped ? p.stopPosition : 0);
+  // The clamp band ends in the straight part of the slots. The full slot
+  // length includes the round tip. Only the uninterrupted wall beyond it
+  // can carry a groove, even if the configured minimum bridge is smaller.
+  const slotted = p.mode === 'slotted';
+  const lower = slotted ? p.slotLength : p.chamfer;
+  const length = span - lower;
+  const supportFields = stopped ? ['stopPosition'] : [];
+  const zoneFields = slotted
+    ? [...(p.slotSizing === 'auto' ? ['bridge'] : ['slotLength', 'mountLength']), ...supportFields]
+    : [onRim ? 'height' : 'mountLength', ...supportFields, 'chamfer'];
+  if (slotted && Math.fround(minZ + lower) >= Math.fround(minZ + span))
+    throw new ParameterError('error.slotRingBlocked', zoneFields);
   const initial = cone && external ? p.diameterEnd : p.diameter;
   const slope = cone ? (external ? -1 : 1) * (p.diameterEnd - p.diameter) / (2 * p.mountLength) : 0;
   const diameterAt = x => initial + 2 * slope * x;
@@ -87,12 +101,12 @@ export function solveORings({ p, cos: c, innerAt, outerAt, openingRadius, minZ =
     const idKey = cone && i ? 'oRingSecondID' : 'oRingID';
     if (p[key] !== null) check(p, key);
     if (p[idKey] !== null) check(p, idKey);
-    // Quarter points allow two identical grooves even on short inserts.
-    const x = p[key] ?? p.chamfer + (span - p.chamfer) * (external ? (2 * i + 1) / (2 * count) : (i + 1) / (count + 1));
+    // Quarter points allow two identical grooves even on short continuous bands.
+    const offset = external || slotted ? length * (2 * i + 1) / (2 * count) : length * (i + 1) / (count + 1);
+    const x = p[key] ?? lower + offset;
     const z = minZ + x;
-    const rangeFields = [key, onRim ? 'height' : 'mountLength', ...(stopped ? ['stopPosition'] : []), 'chamfer', 'oRingSection', 'oRingSqueeze'];
-    if (x <= p.chamfer || x >= span)
-      throw new ParameterError(external ? 'error.insertRingCentre' : 'error.ringCentre', rangeFields, { start: p.chamfer, end: span });
+    if (x <= lower || x >= span)
+      throw new ParameterError(external ? 'error.insertRingCentre' : 'error.ringCentre', [key, ...zoneFields], { start: lower, end: span });
     const diameter = diameterAt(x);
     const idFields = [idKey, 'oRingSection', 'oRingSqueeze', 'diameter', ...(cone ? [key, 'diameterEnd'] : [])];
     const fit = fitRing(diameter, d, q, p[idKey], idFields);
@@ -104,9 +118,25 @@ export function solveORings({ p, cos: c, innerAt, outerAt, openingRadius, minZ =
     const meanDiameter = diameter + (external ? -h : h);
     const width = d * d * (id + d) / (h * meanDiameter);
     const start = z - width / 2, end = z + width / 2;
-    if (Math.fround(start) <= Math.fround(minZ + p.chamfer) || Math.fround(end) >= Math.fround(minZ + span)
-      || Math.fround(start) >= Math.fround(end))
+    grooves.push({ x, z, diameter, ...fit, meanDiameter, depth, width, start, end });
+  }
+
+  // On a taper the two widths may differ. Diagnose insufficient room
+  // separately from a misplaced centre, without changing slot length.
+  const required = grooves.reduce((sum, g) => sum + g.width, 0);
+  if (slotted && length <= required) {
+    const code = p.slotSizing === 'auto' ? 'error.slotRingBridge' : 'error.slotRingLength';
+    throw new ParameterError(code, [...zoneFields, 'oRingSection'], { available: length, required });
+  }
+  for (const [i, groove] of grooves.entries()) {
+    const { start, end, depth, width } = groove;
+    const key = i ? 'oRingSecondPosition' : 'oRingPosition';
+    const rangeFields = [key, ...zoneFields, 'oRingSection', 'oRingSqueeze'];
+    if (Math.fround(start) <= Math.fround(minZ + lower) || Math.fround(end) >= Math.fround(minZ + span)
+      || Math.fround(start) >= Math.fround(end)) {
+      if (slotted) throw new ParameterError('error.slotRingPosition', rangeFields, { width, start: lower, end: span });
       throw new ParameterError(external ? 'error.insertRingPosition' : 'error.ringPosition', rangeFields, { width });
+    }
     if (i && Math.fround(start) <= Math.fround(grooves[0].end))
       throw new ParameterError('error.ringSpacing', [key, 'oRingPosition', ...rangeFields],
         { width: (grooves[0].width + width) / 2 });
@@ -116,7 +146,7 @@ export function solveORings({ p, cos: c, innerAt, outerAt, openingRadius, minZ =
       const surface = external ? outerAt(at) : innerAt(at);
       const root = surface + (external ? -depth : depth / c);
       if (Math.fround(root) === Math.fround(surface))
-        throw new ParameterError('error.ringDepth', ['clearance', 'oRingSection', 'oRingSqueeze', idKey]);
+        throw new ParameterError('error.ringDepth', ['clearance', 'oRingSection', 'oRingSqueeze', cone && i ? 'oRingSecondID' : 'oRingID']);
       // The grid cutout is bounded by its circumcircle. Extension walls
       // share polygon phase, so the distance between flats is sufficient.
       const inner = external ? (onRim ? openingRadius : innerAt(at) * c) : root * c;
@@ -128,11 +158,14 @@ export function solveORings({ p, cos: c, innerAt, outerAt, openingRadius, minZ =
       }
       return { surface, root, wall: outer - inner };
     });
-    const wall = Math.min(edges[0].wall, edges[1].wall);
-    grooves.push({ x, z, diameter, ...fit, meanDiameter, depth, width, start, end, edges, wall });
+    groove.edges = edges;
+    groove.wall = Math.min(edges[0].wall, edges[1].wall);
   }
+  // Axial lands outside the grooves and, for two rings, between them.
+  const lands = [grooves[0].start - (minZ + lower), minZ + span - grooves.at(-1).end];
+  if (count === 2) lands.splice(1, 0, grooves[1].start - grooves[0].end);
   const passage = external ? null : Math.min(...grooves.map(g => g.passage));
-  return { count, grooves, slope, span, external, onRim, h: grooves[0].h, depth: grooves[0].depth, passage,
+  return { count, grooves, slope, lower, span, lands, external, onRim, h: grooves[0].h, depth: grooves[0].depth, passage,
     wall: Math.min(...grooves.map(g => g.wall)),
     cartridgeFirst: p.construction === 'visor' && passage <= 2 * cartridgeRadius };
 }

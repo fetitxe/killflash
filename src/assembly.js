@@ -163,12 +163,13 @@ export function generateAssembly(wasm, input) {
     }
     const coupons = [exportPiece(couponBody, 'body', 'piece.couponBody', PALETTE.mineral)];
     if (couponSleeve) coupons.push(exportPiece(couponSleeve, 'sleeve', 'piece.couponSleeve', PALETTE.olive));
-    const ringNote = d.oRings?.external ? 'note.insertRings' : 'note.integratedRings';
-    const couponKey = d.oRings?.onRim ? 'coupon.rimRings' : d.oRings?.external ? 'coupon.insertRings' : 'coupon.rings';
+    const slottedRings = p.mode === 'slotted' && d.oRings;
+    const ringNote = slottedRings ? 'note.slottedRings' : d.oRings?.external ? 'note.insertRings' : 'note.integratedRings';
+    const couponKey = slottedRings ? 'coupon.slottedRings' : d.oRings?.onRim ? 'coupon.rimRings' : d.oRings?.external ? 'coupon.insertRings' : 'coupon.rings';
     const notes = [{ key: d.oRings ? ringNote : p.mode === 'insert' ? 'note.insert' : 'note.outer' }, { key: 'note.nominal' },
       { key: 'note.mark', params: { height: Number(p.markHeight.toFixed(3)), depth: Number(p.markDepth.toFixed(3)) } }];
     if (p.mode === 'sleeve') notes.push({ key: p.interference && (p.innerFit < 0 || p.outerFit < 0) ? 'note.interference' : 'note.sleeve' });
-    if (p.mode === 'slotted') notes.push({ key: 'note.slotted' });
+    if (p.mode === 'slotted' && !slottedRings) notes.push({ key: 'note.slotted' });
     const diameter = Math.max(...components.flatMap(c => [c.bounds.max[0] - c.bounds.min[0], c.bounds.max[1] - c.bounds.min[1]]));
     const minZ = Math.min(...components.map(c => c.bounds.min[2])), maxZ = Math.max(...components.map(c => c.bounds.max[2]));
     return { parameters: p, components, coupons, stats: { diameter, height: p.height, mountLength: p.mountLength,

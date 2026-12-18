@@ -39,7 +39,7 @@ test('all applicable field names and descriptions resolve in both languages for 
  const covered=new Set();
  for(const design of Object.keys(DESIGNS))for(const lang of ['es','en'])for(const shape of DESIGNS[design].construction==='integral'?['cylinder','cone']:['cylinder'])for(const custom of [false,true]){
   const p={...defaultsForDesign(design),shape,openingMode:custom?'custom':'auto',cartSizing:custom?'fixed':'auto',chamferMode:custom?'custom':'auto',shoulderSizing:custom?'custom':'auto',slotSizing:custom?'custom':'auto',clampSizing:custom?'custom':'auto',sleeveLip:custom,perimeterPolicy:custom?'close':'clip',...(custom&&design==='insert'?{mountLength:14,stop:'flange'}:{}),...(custom&&['outer','slotted','sleeve'].includes(design)?{stop:'shoulder'}:{}),...(custom&&design==='sleeve'?{innerFit:-.1,interference:true}:{}),...(custom&&design==='captured'?{frontFace:'measured'}:{})};
-  if(custom && ['outer','insert'].includes(p.mode))p.oRingCount='two';
+  if(custom && ['outer','insert','slotted'].includes(p.mode))p.oRingCount='two';
   for(const f of FIELDS.filter(f=>f.show(p))){
    const text=fieldPresentation(f,p,lang);assert.ok(text.label.trim());
    covered.add(f.key);
@@ -98,6 +98,21 @@ test('an insert without a mounting skirt describes its actual ring fit test and 
  assert.equal(m.coupons[0].bounds.max[2]-m.coupons[0].bounds.min[2],5);
  assert.ok(summaryLines(es,'es').every(line=>!line.includes('Ø exterior de falda')));
 });
+test('slotted O-ring hints identify the clamp panel, active bridge control and rear reference in both languages',()=>{
+ const p={...defaultsForDesign('slotted'),shape:'cone',oRingCount:'two'};
+ for(const lang of ['es','en']){
+  const text=(key,values)=>fieldPresentation(field(key),values,lang);
+  const hint=text('oRingCount',p);
+  assert.ok(hint.hint.includes(dictionaries[lang]['group.slots']));
+  assert.equal(hint.hint,fieldErrorMessage({code:'error.slotRingShoulder'},p,FIELDS,lang));
+  assert.equal(text('bridge',p).labelKey,'field.autoBridge');
+  assert.equal(text('bridge',{...p,slotSizing:'custom'}).labelKey,'field.bridge');
+  const withStop={...p,stop:'shoulder'};
+  assert.equal(text('oRingPosition',withStop).hintKey,'hint.slottedRingPosition');
+  assert.equal(text('oRingSecondPosition',withStop).hintKey,'hint.slottedSecondPosition');
+ }
+});
+
 test('calculated error values are identified as calculated, without relabelling them as measured dimensions',()=>{
  const p=defaultsForDesign('slotted'),issue={code:'error.positive',params:{field:'slotLength'}};
  assert.match(fieldErrorMessage(issue,p,FIELDS,'es'),/calculado/);

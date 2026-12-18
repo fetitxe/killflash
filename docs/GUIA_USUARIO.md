@@ -171,6 +171,29 @@ cada garganta. Prueba que la entrada del visor permita montar y extraer el
 inserto sin pellizcar la goma. Comprueba la distancia a la lente antes de
 introducirlo, especialmente si no hay reborde.
 
+**Exterior ranurado con abrazadera**
+
+En **Sujeción al visor**, deja **Solo abrazadera** o añade una o dos juntas
+interiores para ayudar a centrar el cuerpo. Mide el Ø exterior del visor en
+la zona de contacto. En un cono, define A1 y A2 y selecciona **Hombro
+interior** en **Ranuras y abrazadera**.
+
+Las gargantas solo caben entre el final redondeado de las ranuras y la cara
+del hombro o el panal. Mide sus centros desde la boca trasera de la falda.
+Con los centros en blanco, una junta queda a mitad del espacio disponible y
+dos juntas a un cuarto y tres cuartos. Para ganar espacio:
+
+- Con ranuras automáticas, aumenta **Longitud axial de la zona sin ranuras**.
+  Así se acortan las ranuras. Comprueba que aún quepa la abrazadera.
+- Con longitud personalizada, reduce **Longitud total de ranuras** o aumenta L.
+  El mínimo de unión por sí solo no cambia una longitud personalizada.
+- Con hombro, descuenta P de la longitud sin ranuras.
+
+La probeta conserva toda la falda. Monta las juntas comerciales y comprueba
+que no se pellizquen al insertar el visor. La compresión estimada corresponde
+al montaje antes del apriete. Ensaya la retención con la abrazadera real y
+revisa el material que queda junto a las puntas de las ranuras.
+
 **Acople exterior rígido y cartuchos desmontables**
 
 En **Acople exterior** con panal integrado y en los modelos de dos y tres

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import Module from 'manifold-3d';
 import fs from 'node:fs';
 import { DEFAULTS, generateMesh, createSection, minimumWidth, polygonArea, validateMesh } from '../src/geometry.js';
-import { defaultsForMode, validateConfig, migrateConfig } from '../src/config.js';
+import { defaultsForMode, defaultsForDesign, serializeConfig, validateConfig, migrateConfig } from '../src/config.js';
+import { localizeModel, packageNotes, summaryLines } from '../src/model-text.js';
 import { generateAssembly } from '../src/assembly.js';
 import { encodeSTL } from '../src/stl.js';
 import { encodeZIP } from '../src/zip.js';
@@ -236,6 +237,111 @@ test('sleeve dimensions, explicit interference, lip and shoulder remain coherent
   assert.ok(m.notes.some(note => note.key === 'note.interference'));
   assert.throws(() => validateConfig({ ...p, interference: false }), { code: 'error.interferenceRequired' });
   assert.throws(() => validateConfig({ ...p, sleeveFrontGap: 1 }), { code: 'error.shoulderSleeve' });
+});
+
+const slottedRings = changes => ({ ...defaultsForDesign('slotted'), oRingCount: 'one', ...changes });
+
+test('slotted skirt: one ring fits the original bridge without moving slots or clamp', () => {
+  const plain = generateAssembly(wasm, defaultsForDesign('slotted'));
+  const m = generateAssembly(wasm, slottedRings({ couponLength: 1 }));
+  allValid(m);
+  const r = m.dimensions.oRings;
+  assert.equal(r.count, 1);
+  near(r.lower, 12); near(r.span, 14); near(r.grooves[0].x, 13);
+  near(r.lands[0], .409605); near(r.lands[1], r.lands[0]);
+  near(r.wall, .85269);
+  for (const key of ['slotCount','slotWidth','slotLength','bridge','clampPosition','clampWidth','chamfer'])
+    assert.equal(m.parameters[key], plain.parameters[key]);
+  assert.equal(m.stats.cells, plain.stats.cells);
+  const area = 192 * Math.tan(Math.PI / 192) * (20.85 ** 2 - 20.1 ** 2);
+  for (const key of ['components', 'coupons']) {
+    assert.deepEqual(m[key].map(piece => piece.id), ['body']);
+    near(plain[key][0].volume - m[key][0].volume, area * r.grooves[0].width, .003);
+    const piece = m[key][0];
+    near(piece.bounds.min[2], -14);
+    assert.equal(rayX(piece, -2.02).length, 0);
+    const k = Math.cos(Math.PI / 192);
+    near(rayX(piece, -1.95)[0] * k, 20.1);
+    near(rayX(piece, -1)[0] * k, 20.85);
+    near(rayX(piece, -.1)[0] * k, 20.1);
+  }
+  near(m.coupons[0].bounds.max[2], 0);
+  const old = serializeConfig(plain.parameters);
+  assert.ok(!Object.hasOwn(old.fit, 'oRingCount'));
+  assert.equal(validateConfig(old).oRings, null);
+  const off = generateAssembly(wasm, { ...m.parameters, oRingCount: 'none' });
+  assert.deepEqual(off.stats, plain.stats);
+  assert.deepEqual(off.coupons[0].positions, plain.coupons[0].positions);
+  for (const lang of ['es','en']) {
+    assert.match(summaryLines(localizeModel(m, lang), lang).join(' '), /0[.,]41 mm/);
+    assert.match(packageNotes(m, 'probeta', lang), /14 mm/);
+  }
+});
+
+test('slotted skirt: two rings, clamp recess, rounded slots and shoulder share one body and one full coupon', () => {
+  const p = slottedRings({ slotSizing: 'custom', slotLength: 9, bridge: 2, stop: 'shoulder',
+    clampRecess: .5, clampSizing: 'custom', clampPosition: 2, oRingCount: 'two' });
+  const m = generateAssembly(wasm, p), r = m.dimensions.oRings;
+  allValid(m);
+  near(r.lower, 9); near(r.span, 12);
+  near(r.grooves[0].x, 9.75); near(r.grooves[1].x, 11.25);
+  assert.ok(r.lands.every(gap => gap > 0));
+  const d = validateConfig(p);
+  for (const piece of [m.components[0], m.coupons[0]]) {
+    assert.equal(rayX(piece, -5.05, .55).length, 2);
+    assert.equal(rayX(piece, -5.55, .55).length, 0);
+    const [inner, outer] = rayX(piece, -10, 0, Math.PI / p.slotCount);
+    near(outer, d.outerAt(-10) - .5); near(inner, d.innerAt(-10));
+    for (const g of r.grooves) {
+      for (const sign of [-1, 1]) {
+        near(rayX(piece, g.z + sign * (g.width / 2 - .01))[0] * d.cos, 20.85);
+        near(rayX(piece, g.z + sign * (g.width / 2 + .01))[0] * d.cos, 20.1);
+      }
+    }
+    near(rayX(piece, -1.5)[0] * 2 * d.cos, m.parameters.stopOpening);
+  }
+});
+
+test('slotted cone: both grooves follow local diameters, JSON preserves reference-free STLs', () => {
+  const p = slottedRings({ shape: 'cone', diameterEnd: 38, bridge: 5, stop: 'shoulder',
+    clampRecess: .4, oRingCount: 'two', oRingID: 38.5, oRingSecondID: 38.3,
+    oRingPosition: 9.8, oRingSecondPosition: 11.2 });
+  const m = generateAssembly(wasm,p), r = m.dimensions.oRings;
+  allValid(m);
+  near(r.grooves[0].diameter, 38.6); near(r.grooves[1].diameter, 38.4);
+  const saved = serializeConfig(m.parameters);
+  assert.equal(saved.fit.oRingSecondID, 38.3);
+  const again = generateAssembly(wasm, JSON.parse(JSON.stringify(saved)));
+  const k = Math.cos(Math.PI / p.segments);
+  for (const key of ['components','coupons']) {
+    assert.equal(m[key].length, 1);
+    const [piece] = m[key], [copy] = again[key];
+    assert.deepEqual(encodeSTL(piece.positions, piece.indices), encodeSTL(copy.positions, copy.indices));
+    for (const g of r.grooves) for (const z of [g.start + .01, g.end - .01])
+      near(rayX(piece, z)[0] * k, 20 - (z + 14) / 14 + .85);
+  }
+});
+
+test('slotted skirt: reject contact with slot tips, shoulder, honeycomb and neighbouring grooves', () => {
+  const width = validateConfig(slottedRings()).oRings.grooves[0].width;
+  const exact = { slotSizing: 'custom', slotLength: 9, stop: 'shoulder' };
+  for (const [changes, code, field] of [
+    [{ oRingCount: 'two' }, 'slotRingBridge', 'bridge'],
+    [{ slotSizing: 'custom', slotLength: 12, oRingCount: 'two' }, 'slotRingLength', 'slotLength'],
+    [{ oRingPosition: 11.9 }, 'ringCentre', 'oRingPosition'],
+    [{ oRingPosition: 12 + width / 2 }, 'slotRingPosition', 'oRingPosition'],
+    [{ oRingPosition: 13.8 }, 'slotRingPosition', 'oRingPosition'],
+    [{ stop: 'shoulder' }, 'slotRingBlocked', 'bridge'],
+    [{ ...exact, oRingPosition: 11.8 }, 'slotRingPosition', 'oRingPosition'],
+    [{ ...exact, oRingCount: 'two', oRingPosition: 10, oRingSecondPosition: 10.9 }, 'ringSpacing', 'oRingSecondPosition'],
+    [{ shape: 'cone', diameterEnd: 38 }, 'slotRingShoulder', 'stop'],
+    [{ ...exact, shape: 'cone', diameterEnd: 42 }, 'ringEntry', 'diameterEnd'],
+    [{ skirt: .6 }, 'ringWall', 'skirt'],
+    [{ clampSizing: 'custom', clampPosition: 9 }, 'clampZone', 'clampPosition'],
+  ]) assert.throws(() => validateConfig(slottedRings(changes)),
+    e => e.code === 'error.' + code && e.fields[0] === field, JSON.stringify(changes));
+  const tight = validateConfig(slottedRings({ bridge: 2.37, oRingCount: 'two' }));
+  assert.ok(tight.oRings.lands.every(distance => distance > 0 && distance < .01));
 });
 
 test('slots are open at the mouth, round-ended and joined by an intact root; recess respects wall', () => {

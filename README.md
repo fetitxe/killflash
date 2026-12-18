@@ -13,8 +13,10 @@ tapón a presión. Las medidas habituales están a la vista; los desplegables
 conservan ajustes exactos y opciones automáticas. Los JSON v1–v3 siguen siendo compatibles.
 
 El inserto admite una o dos juntas tóricas exteriores en la prolongación
-hueca o en el aro del panal. El acople exterior rígido y los dos modelos
-con cartucho admiten juntas interiores. La probeta reproduce las gargantas
+hueca o en el aro del panal. El acople exterior rígido, los dos modelos
+con cartucho y la falda ranurada admiten juntas interiores. En la falda
+ranurada se alojan solo en la zona continua, fuera del alcance de la
+abrazadera. La probeta reproduce las gargantas
 y toda la zona de ajuste. En superficies cónicas se necesita un tope axial.
 
 ## Documentación

@@ -59,6 +59,18 @@ a P=2 mm del panal. Con dos juntas, posiciones automáticas y chaflán de
 visor mide Ø39,390 y Ø38,838 mm en esos centros. Son referencias geométricas
 para elegir los diámetros comerciales.
 
+En **Exterior ranurado**, parte de los valores iniciales (A=40, L=14,
+seis ranuras de 1,2 y banda de abrazadera de 4 mm). Selecciona una junta
+interior de cordón 1 mm y compresión prevista del 15 %. Con las posiciones
+automáticas y 2 mm de zona continua, las ranuras terminan a 12 mm de la boca
+y la junta queda a 13 mm. Quedan unos 0,410 mm de material a cada lado de la
+garganta y unos 0,853 mm de pared radial.
+
+Para ensayar dos juntas, cambia la longitud sin ranuras a 3 mm. Los centros
+quedan a 11,75 y 13,25 mm. Si añades un hombro a P=2, aumenta la zona sin
+ranuras a 5 mm para conservar los mismos 3 mm útiles. En los tres casos la
+probeta mide 14 mm. Estas medidas describen el modelo antes del apriete.
+
 Los ejemplos v2 de la tabla anterior y v3 de la siguiente permiten comprobar la
 compatibilidad de importación con sus referencias originales.
 

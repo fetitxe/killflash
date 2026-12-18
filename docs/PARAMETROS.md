@@ -117,9 +117,9 @@ aro; `couponLength` no interviene en las construcciones desmontables.
 
 ### Juntas tóricas
 
-Opcionales en `insert` (exteriores) y en `outer`, `captured` y `plug` (interiores).
+Opcionales en `insert` (exteriores) y en `outer`, `captured`, `plug` y `slotted` (interiores).
 Se guardan en `fit` cuando están activadas. Los JSON v4 que omiten estas claves
-mantienen la superficie lisa. Los cilindros admiten juntas con o sin tope.
+conservan el montaje sin juntas. Los cilindros admiten juntas con o sin tope.
 En un cono se exige `stop: flange` para el inserto y `stop: shoulder` para el
 acople exterior. Con juntas se ignora `couponLength`.
 
@@ -133,13 +133,16 @@ acople exterior. Con juntas se ignora `couponLength`.
 | `oRingPosition` | mm > 0 o `null` | Primer centro desde la trasera de la pieza. |
 | `oRingSecondPosition` | mm > 0 o `null` | Segundo centro desde la misma referencia, más cerca del frente. |
 
-El tramo útil para las juntas comienza al terminar el chaflán y acaba en
-la cara del tope a `L−P`, o a `L` sin tope. En el inserto sin prolongación
+El tramo útil para las juntas comienza al terminar el chaflán, excepto en
+`slotted`, donde empieza al final de las ranuras (`slotLength`, incluida la
+punta redondeada). Acaba en la cara del tope a `L−P`, o a `L` sin tope.
+En el inserto sin prolongación
 abarca la profundidad H del panal, sin incluir el marco frontal. La probeta
 conserva toda L o, si L es cero, el aro de altura H.
 
 Con `null`, una junta se centra en el tramo útil. Dos se sitúan a 1/4 y 3/4
-en insertos, a 1/3 y 2/3 en acoples exteriores. El Ø automático en un inserto
+en insertos y faldas ranuradas, a 1/3 y 2/3 en los demás acoples exteriores.
+El Ø automático en un inserto
 es el del fondo de la garganta sin estiramiento. La compresión se refiere
 al cordón ya instalado sobre ese fondo. En los acoples exteriores el Ø
 automático coincide con el Ø local del visor. Cada garganta debe dejar

@@ -197,7 +197,7 @@ export function updateControls(form, p) {
   if (p.calculation !== 'legacy') form.elements.lensRecess.min = 0;
   for (const option of form.elements.oRingCount.options) {
     option.disabled = option.value !== 'none' && needsRingStop(p);
-    if (option.value === 'none') option.textContent = t(insert ? 'option.noInsertRing' : 'option.noRing');
+    if (option.value === 'none') option.textContent = t(slots(p) ? 'option.clampOnly' : insert ? 'option.noInsertRing' : 'option.noRing');
     if (option.value === 'two') option.textContent = t(p.shape === 'cone' ? 'option.twoConeRings' : 'option.twoRings');
   }
   const ringDescription = withORings(p) && !plug(p);

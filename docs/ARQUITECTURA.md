@@ -176,7 +176,7 @@ corta. Sin acople se genera un aro de altura min(H, couponLength).
 
 ### Gargantas para juntas tóricas
 
-`o-ring.js` resuelve los cuatro perfiles antes de la revolución del cuerpo.
+`o-ring.js` resuelve los cinco perfiles antes de la revolución del cuerpo.
 Cada probeta con juntas usa el mismo perfil de acople que el cuerpo.
 
 #### Inserto con juntas exteriores
@@ -225,9 +225,19 @@ suponiendo que el cordón conserve su sección circular contra el fondo.
 En dos piezas se compara con el Ø máximo del cartucho para indicar el orden de montaje.
 
 Cada centro queda en `minZ + x`, con x medido desde la entrada. El tramo
-disponible va del final del chaflán a `L−P` si hay hombro o a L si no lo hay.
+disponible va del final del chaflán o de las ranuras a `L−P` si hay hombro
+o a L si no lo hay.
 Las gargantas deben quedar dentro de ese tramo, ordenadas y separadas incluso
 después de convertir las coordenadas a Float32.
+
+En `slotted`, S es la longitud real de las ranuras con su extremo redondeado.
+El límite de la banda de abrazadera es `S−slotWidth/2`. Para cada garganta
+de ancho w se exige `S < x−w/2` y `x+w/2 < L−P` (P=0 sin hombro).
+Con ranuras automáticas la longitud útil es `bridge−P`. Con ranuras
+personalizadas es `L−S−P`, aunque el mínimo `bridge` sea menor.
+Se mide el material axial que separa los cortes, distinto de la pared radial
+bajo cada garganta. Cuerpo y probeta comparten el perfil de revolución y los
+cortadores de ranura. La geometría se calcula antes del apriete.
 
 En un cono con panal integrado se exige un hombro para fijar el montaje.
 El diámetro nominal del visor es `A(x)=A1+(A2−A1)·x/L`. El plano del

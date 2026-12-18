@@ -288,6 +288,8 @@ export default {
   "ui.supportAria": "Apoyar en Ko-fi (abre en otra pestaña)",
   "ui.projectLinks": "Enlaces del proyecto",
   "ui.repo": "Repositorio",
+  "ui.contact": "Contacto",
+  "ui.contactAria": "Contacto con ALPHA TACTICAL en Tally (abre en otra pestaña)",
   "ui.repoAria": "Repositorio en GitHub (abre en otra pestaña)",
   "ui.donate": "Donar",
   "ui.donateAria": "Donar en Ko-fi (abre en otra pestaña)",

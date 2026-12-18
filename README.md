@@ -39,6 +39,11 @@ npm run dev
 La geometría se calcula en el navegador mediante Manifold WASM y se visualiza con
 Three.js. Los módulos y el archivo WASM se sirven por HTTP o HTTPS.
 
+El enlace «Contacto» abre el formulario de ALPHA TACTICAL en Tally. La URL
+solo incluye el origen `project=killflash`. El destinatario se configura en Tally.
+Para usar otro formulario, define `VITE_TALLY_FORM_ID` al compilar con su
+identificador público. Un valor vacío oculta el enlace.
+
 ## Licencia
 
 Código propio y Three.js bajo MIT; Manifold bajo Apache-2.0.

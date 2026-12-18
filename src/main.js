@@ -13,8 +13,10 @@ import { t, getLanguage, setLanguage, readLanguage, translatePage, formatNumber 
 import { localizeModel, summaryLines, packageNotes } from './model-text.js';
 import { ModelError } from './validation.js';
 import { createAnalytics } from './analytics.js';
+import { configureContact, CONTACT_FORM_ID } from './contact.js';
 
 const $ = id => document.getElementById(id);
+configureContact($('contact'), import.meta.env.VITE_TALLY_FORM_ID ?? CONTACT_FORM_ID);
 let languageStorage;
 try { languageStorage = window.localStorage; } catch { /* The selector also works without storage. */ }
 setLanguage(readLanguage(languageStorage)); translatePage(); $('language').value = getLanguage();

@@ -38,9 +38,10 @@ export function drawSection(container, model) {
   svg.append(svgElement('line', { x1: -half - 2, x2: half + 2, y1: 0, y2: 0, stroke: PALETTE.oxide, 'stroke-width': 0.15, 'stroke-dasharray': '0.6 0.5' }));
   if (p.lensKnown) svg.append(svgElement('line', { x1: -model.dimensions.opticalFree / 2, x2: model.dimensions.opticalFree / 2, y1: -p.lensDistance, y2: -p.lensDistance, stroke: PALETTE.olive, 'stroke-width': 0.25, 'stroke-dasharray': '0.8 0.5' }));
   const rings = model.dimensions.oRings;
-  if (rings) for (const z of rings.centers) for (const sign of [-1, 1]) {
-    svg.append(svgElement('ellipse', { cx: sign * (p.diameter + rings.h) / 2, cy: z,
-      rx: rings.h / 2, ry: rings.width / 2, fill: PALETTE.oxide }));
+  if (rings) for (const { z, diameter, width } of rings.grooves) for (const sign of [-1, 1]) {
+    const cx = sign * (diameter + rings.h) / 2;
+    svg.append(svgElement('ellipse', { cx: 0, cy: 0, transform: `matrix(1 0 ${sign * rings.slope} 1 ${cx} ${z})`,
+      rx: rings.h / 2, ry: width / 2, fill: PALETTE.oxide }));
   }
   if (model.reference) for (const sign of [-1, 1]) {
     const r = model.reference;

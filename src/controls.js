@@ -3,10 +3,10 @@ import { DESIGNS, validateConfig } from './config.js';
 import { extendedRing } from './designs.js';
 import { updateMeasurementGuide } from './measurement-guide.js';
 import { fieldPresentation, groupLabel } from './field-text.js';
+import { supportsORings, withORings, needsShoulder } from './o-ring.js';
 const sleeve = p => p.mode === 'sleeve', slots = p => p.mode === 'slotted';
 const detachable = p => p.construction !== 'integral', visor = p => p.construction === 'visor', plug = p => p.construction === 'retainer';
 const mounted = p => p.mountLength > 0;
-const withORings = p => detachable(p) && ['one', 'two'].includes(p.oRingCount);
 const number = (key, label, step, hint = '', show = () => true, nullable = false) => ({ key, label, step, hint: hint || 'hint.' + key, show, nullable });
 const choice = (key, label, options, hint = '', show = () => true) => ({ key, label, options, hint: key === 'design' ? '' : hint || 'hint.' + key, show });
 const check = (key, label, hint, show) => ({ key, label, checkbox: true, hint, show });
@@ -29,8 +29,9 @@ export const GROUPS = [
     number('height', 'field.height', 0.1, 'hint.height'),
   ]],
   ['group.retention', [
-    choice('oRingCount', 'field.oRingCount', [['none', 'option.noRing'], ['one', 'option.oneRing'], ['two', 'option.twoRings']], '', detachable),
+    choice('oRingCount', 'field.oRingCount', [['none', 'option.noRing'], ['one', 'option.oneRing'], ['two', 'option.twoRings']], '', supportsORings),
     number('oRingID', 'field.oRingID', 0.1, '', withORings, true),
+    number('oRingSecondID', 'field.oRingSecondID', 0.1, '', p => withORings(p) && p.shape === 'cone' && p.oRingCount === 'two', true),
     number('oRingSection', 'field.oRingSection', 0.1, '', withORings),
     number('oRingSqueeze', 'field.oRingSqueeze', 1, '', withORings),
     number('oRingPosition', 'field.oRingPosition', 0.1, '', withORings, true),
@@ -92,7 +93,7 @@ export const GROUPS = [
     number('residualWidth', 'field.residualWidth', 0.1, 'hint.residualWidth', p => p.perimeterPolicy === 'close'),
     choice('segments', 'field.segments', [[96, 'option.segments.96'], [192, 'option.segments.192'], [384, 'option.segments.384']]),
     number('rotation', 'field.rotation', 1),
-    number('couponLength', 'field.couponLength', 0.1, 'hint.couponLength', p => !detachable(p)),
+    number('couponLength', 'field.couponLength', 0.1, 'hint.couponLength', p => !detachable(p) && !withORings(p)),
   ], true],
 ];
 export const FIELDS = GROUPS.flatMap(([, fields]) => fields);
@@ -194,7 +195,12 @@ export function updateControls(form, p) {
   for (const option of form.elements.stop.options) option.disabled = detachable(p) ? option.value !== 'none' : option.value === (insert ? 'shoulder' : 'flange');
   form.elements.shape.querySelector('[value="cone"]').disabled = detachable(p);
   if (p.calculation !== 'legacy') form.elements.lensRecess.min = 0;
-  form.querySelector('#design-description').textContent = t(visor(p) && withORings(p) ? 'description.capturedRings' : 'description.' + p.design);
+  for (const option of form.elements.oRingCount.options) {
+    option.disabled = option.value !== 'none' && needsShoulder(p);
+    if (option.value === 'two') option.textContent = t(p.shape === 'cone' ? 'option.twoConeRings' : 'option.twoRings');
+  }
+  const ringDescription = withORings(p) && !plug(p);
+  form.querySelector('#design-description').textContent = t('description.' + p.design + (ringDescription ? 'Rings' : ''));
   updateMeasurementGuide(form.querySelector('#measurement-guide'), p);
 }
 export function translateControls(form) {

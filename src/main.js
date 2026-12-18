@@ -69,7 +69,7 @@ function invalidate() {
   lastModel = null; currentError = null;
   exportButtons.forEach(b => { b.disabled = true; }); loading.hidden = true;
   feedback.clear(); $('coupon-description').hidden = true; $('coupon-description').textContent = '';
-  for (const key of ['oRingID', 'oRingPosition', 'oRingSecondPosition']) $(key).placeholder = '';
+  for (const key of ['oRingID', 'oRingSecondID', 'oRingPosition', 'oRingSecondPosition']) $(key).placeholder = '';
   setState('state.pending');
   $('dimensions').classList.add('stale'); $('longitudinal').classList.add('stale');
 }
@@ -95,11 +95,16 @@ function updateSummary(data, { fresh = true, resetOptions = false } = {}) {
   $('separated-controls').hidden = data.components.length < 2;
   $('oring-controls').hidden = !data.dimensions.oRings || $('wireframe').disabled;
   const rings = data.dimensions.oRings;
-  document.querySelector('[data-i18n="ui.sectionHelp"]').textContent = t(rings ? 'ui.sectionRings' : 'ui.sectionHelp');
+  const sectionHelp = p.construction === 'integral' ? 'ui.sectionIntegratedRings' : 'ui.sectionRings';
+  document.querySelector('[data-i18n="ui.sectionHelp"]').textContent = t(rings ? sectionHelp : 'ui.sectionHelp');
   if (fresh && rings) {
-    $('oRingID').placeholder = fmt(rings.id, 3);
-    $('oRingPosition').placeholder = fmt(rings.positions[0], 3);
-    if (rings.count === 2) $('oRingSecondPosition').placeholder = fmt(rings.positions[1], 3);
+    const [first, second] = rings.grooves;
+    $('oRingID').placeholder = fmt(first.id, 3);
+    $('oRingPosition').placeholder = fmt(first.x, 3);
+    if (second) {
+      $('oRingSecondPosition').placeholder = fmt(second.x, 3);
+      $('oRingSecondID').placeholder = fmt(second.id, 3);
+    }
   }
   if (resetOptions) for (const id of ['body', 'sleeve', 'cartridge', 'retainer']) $(`show-${id}`).checked = true;
 }

@@ -5,6 +5,7 @@ import { validateConfig, MODES } from './config.js';
 import { manadaSection } from './branding.js';
 import { PALETTE } from './palette.js';
 import { buildCartridge } from './cartridge.js';
+import { grooveProfile } from './o-ring.js';
 
 /** Every native handle, including transforms and slices, is owned until finally. */
 export function generateAssembly(wasm, input) {
@@ -76,6 +77,7 @@ export function generateAssembly(wasm, input) {
         else if (p.stop === 'flange' && z === supportB) outside.push([out + p.flangeWidth, z], [out, z]);
         else outside.push([out + (p.stop === 'flange' && z > supportA && z < supportB ? p.flangeWidth : 0), z]);
         const shoulderRadius = p.stopOpening / (2 * cos);
+        if (d.oRings && z === (p.stop === 'shoulder' ? supportA : 0)) inside.push(...grooveProfile(d.oRings));
         if (p.stop === 'shoulder' && z === supportA) inside.push([inn, z], [shoulderRadius, z]);
         else if (p.stop === 'shoulder' && z === supportB) inside.push([shoulderRadius, z], ...(z === 0 ? [] : [[inn, z]]));
         else inside.push([p.stop === 'shoulder' && z > supportA && z < supportB ? shoulderRadius : inn, z]);
@@ -132,9 +134,12 @@ export function generateAssembly(wasm, input) {
 
     // Cylinders can be sampled at the mouth. Cones, slots and stops need their
     // full functional length: shortening them would change contact or connectivity.
-    const fullContact = p.shape === 'cone' || p.mode === 'slotted' || p.stop !== 'none';
+    const fullContact = !!d.oRings || p.shape === 'cone' || p.mode === 'slotted' || p.stop !== 'none';
     let couponBody, couponSleeve, couponSpan;
-    if (mount) {
+    if (d.oRings) {
+      couponBody = mount;
+      couponSpan = p.mountLength;
+    } else if (mount) {
       // A sample shorter than the bevel would omit the nominal fit.
       const sample = p.couponLength > p.chamfer ? p.couponLength : (p.chamfer + p.mountLength) / 2;
       couponSpan = fullContact ? p.mountLength : Math.min(p.mountLength, sample);
@@ -152,7 +157,7 @@ export function generateAssembly(wasm, input) {
     }
     const coupons = [exportPiece(couponBody, 'body', 'piece.couponBody', PALETTE.mineral)];
     if (couponSleeve) coupons.push(exportPiece(couponSleeve, 'sleeve', 'piece.couponSleeve', PALETTE.olive));
-    const notes = [{ key: p.mode === 'insert' ? 'note.insert' : 'note.outer' }, { key: 'note.nominal' },
+    const notes = [{ key: d.oRings ? 'note.integratedRings' : p.mode === 'insert' ? 'note.insert' : 'note.outer' }, { key: 'note.nominal' },
       { key: 'note.mark', params: { height: Number(p.markHeight.toFixed(3)), depth: Number(p.markDepth.toFixed(3)) } }];
     if (p.mode === 'sleeve') notes.push({ key: p.interference && (p.innerFit < 0 || p.outerFit < 0) ? 'note.interference' : 'note.sleeve' });
     if (p.mode === 'slotted') notes.push({ key: 'note.slotted' });
@@ -161,14 +166,14 @@ export function generateAssembly(wasm, input) {
     return { parameters: p, components, coupons, stats: { diameter, height: p.height, mountLength: p.mountLength,
       totalLength: maxZ - minZ, minZ, maxZ, cells: section.holes.length, closedResiduals: section.closedResiduals,
       volume: components.reduce((s, c) => s + c.volume, 0), triangles: components.reduce((s, c) => s + c.triangles, 0) },
-      dimensions: { mode: MODES[p.mode], fitEntrance: d.fitEntrance, fitEnd: d.fitEnd,
+      dimensions: { mode: MODES[p.mode], fitEntrance: d.fitEntrance, fitEnd: d.fitEnd, oRings: d.oRings,
         opticalFree: d.opticalFree, skirtOuterEntrance: 2 * d.outerAt(-p.mountLength), skirtOuterEnd: 2 * d.outerAt(0),
         sleeveInnerEntrance: d.sleeveInnerEntrance,
         sleeveInnerEnd: p.mode === 'sleeve' ? d.sleeveInnerEntrance + (d.sleeveInnerEnd - d.sleeveInnerEntrance) * (1 - p.sleeveFrontGap / p.mountLength) : undefined,
         sleeveOuterEntrance: d.sleeveOuterEntrance,
         sleeveOuterEnd: p.mode === 'sleeve' ? d.sleeveOuterEntrance + (d.sleeveOuterEnd - d.sleeveOuterEntrance) * (1 - p.sleeveFrontGap / p.mountLength) : undefined,
         taperDegrees: p.shape === 'cone' ? Math.atan((p.diameterEnd - p.diameter) / (2 * p.mountLength)) * 180 / Math.PI : 0 },
-      notes, couponDescription: { key: fullContact ? 'coupon.full' : 'coupon.band', params: { length: fullContact ? p.mountLength : couponSpan } } };
+      notes, couponDescription: { key: d.oRings ? 'coupon.rings' : fullContact ? 'coupon.full' : 'coupon.band', params: { length: couponSpan } } };
   } finally {
     for (const object of allocated.reverse()) object.delete();
   }

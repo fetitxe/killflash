@@ -1,4 +1,5 @@
 import { createTranslator, getLanguage, errorMessage } from './i18n.js';
+import { needsShoulder } from './o-ring.js';
 import { extendedRing } from './designs.js';
 
 export const MEASUREMENT_SYMBOLS = Object.freeze({ diameter: 'A', diameterEnd: 'A2', visorRimOuter: 'B', visorRimOpening: 'C', mountLength: 'L', stopPosition: 'P' });
@@ -13,7 +14,7 @@ const LINEAR_FIELDS = new Set([
   'stopPosition', 'stopThickness', 'stopOpening', 'flangeWidth', 'sleeveFrontGap',
   'lipWidth', 'lipThickness', 'slotWidth', 'bridge', 'slotLength', 'clampPosition',
   'clampRecess', 'cartridgeSeat', 'retainerThickness', 'retainerLength', 'retainerChamfer',
-  'residualWidth', 'couponLength', 'oRingID', 'oRingSection', 'oRingPosition', 'oRingSecondPosition',
+  'residualWidth', 'couponLength', 'oRingID', 'oRingSecondID', 'oRingSection', 'oRingPosition', 'oRingSecondPosition',
 ]);
 export const fieldUnit = key => LINEAR_FIELDS.has(key) ? 'mm'
   : ({ rotation: 'degrees', slotCount: 'slots', segments: 'segments', oRingSqueeze: 'percent' })[key] || null;
@@ -23,6 +24,22 @@ export function fieldPresentation(field, p, language = getLanguage()) {
   const t = createTranslator(language), integral = p.construction === 'integral';
   let labelKey = field.label, hintKey = field.hint;
   switch (field.key) {
+    case 'oRingCount':
+      if (needsShoulder(p)) hintKey = 'error.ringShoulder';
+      else if (integral) hintKey = 'hint.integratedRings';
+      break;
+    case 'oRingID':
+      if (p.shape === 'cone') {
+        hintKey = 'hint.coneRingID';
+        if (p.oRingCount === 'two') labelKey = 'field.oRingFirstID';
+      }
+      break;
+    case 'oRingPosition':
+      if (p.stop === 'shoulder') hintKey = 'hint.ringPositionShoulder';
+      break;
+    case 'oRingSecondPosition':
+      if (p.stop === 'shoulder') hintKey = 'hint.secondPositionShoulder';
+      break;
     case 'diameter':
       labelKey = p.shape === 'cone' ? (p.mode === 'insert' ? 'controls.diameterInsertEntrance' : 'controls.diameterOuterEntrance') : p.mode === 'insert' ? 'controls.diameterInsert' : 'controls.diameterOuter';
       hintKey = p.shape === 'cone' ? (p.mode === 'insert' ? 'hint.coneInsertEntrance' : 'hint.coneOuterEntrance') : (p.mode === 'insert' ? 'hint.mountBore' : 'hint.mountOutside');

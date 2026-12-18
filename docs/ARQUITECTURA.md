@@ -176,8 +176,10 @@ corta. Sin acople se genera un aro de altura min(H, couponLength).
 
 ### Gargantas para juntas tóricas
 
-`o-ring.js` resuelve el perfil de la falda antes de la revolución del cuerpo.
-La probeta usa la misma geometría. El cartucho, sus apoyos y el tapón siguen
+`o-ring.js` resuelve el perfil de la falda para `outer`, `captured` y `plug`
+antes de la revolución del cuerpo. En el modelo integrado, la probeta con juntas
+usa la falda completa entre −L y 0 con el mismo perfil que el cuerpo y sin panal.
+El cartucho, sus apoyos y el tapón siguen
 sus cálculos independientes. La junta comercial es una referencia del visor 3D
 y de la sección longitudinal.
 
@@ -198,9 +200,22 @@ requieren ensayo. El paso estimado antes de introducir el visor es `A+2h−2d`,
 suponiendo que el cordón conserve su sección circular contra el fondo.
 En dos piezas se compara con el Ø máximo del cartucho para indicar el orden de montaje.
 
-Cada centro queda en `minZ + posición`. Los intervalos ocupados por las
-gargantas deben quedar estrictamente dentro del tramo recto de la falda,
-ordenados y separados después de convertir las coordenadas a Float32.
+Cada centro queda en `minZ + x`, con x medido desde la entrada. El tramo
+disponible va del final del chaflán a `L−P` si hay hombro o a L si no lo hay.
+Las gargantas deben quedar dentro de ese tramo, ordenadas y separadas incluso
+después de convertir las coordenadas a Float32.
+
+En un cono con panal integrado se exige un hombro para fijar el montaje.
+El diámetro nominal del visor es `A(x)=A1+(A2−A1)·x/L`. El plano del
+hombro corresponde a `x=L−P`. Se comprueba que la abertura del hombro sea
+menor que el diámetro nominal en ese plano. Si el perfil crece hacia el panal,
+ese extremo debe poder atravesar el paso rígido más estrecho de la entrada.
+
+Cada ancho se calcula con A en el centro de su junta. El fondo de la garganta
+sigue la conicidad con profundidad radial constante. Se evalúan el radio de
+fondo y la pared en ambos bordes, suficientes al ser perfiles lineales.
+Para la referencia gráfica, el radio de cada punto de la elipse varía en
+`ΔZ·(A2−A1)/(2L)` respecto del centro. Esta transformación conserva su área.
 
 ## Validación, estado y recursos
 

@@ -146,20 +146,29 @@ del material por separado del encaje mecánico.
 
 ### Sujeción al visor con juntas tóricas
 
-En los modelos de dos y tres piezas, abre **Sujeción al visor**. La falda
-es lisa por defecto. Puedes elegir una junta o dos juntas iguales. Cada una
-encaja en una garganta interior de la falda y roza el exterior del visor.
+En **Acople exterior** con panal integrado y en los modelos de dos y tres
+piezas, abre **Sujeción al visor**. La falda es lisa por defecto. Puedes
+elegir una o dos juntas comerciales. Cada una encaja en una garganta interior
+de la falda y roza el exterior del visor.
 
-1. Mide A sobre el tramo cilíndrico donde apoyará la goma. Comprueba que toda
-   la longitud de acople esté libre de mandos, cambios de diámetro y salientes.
+1. En un cilindro mide A sobre el tramo donde apoyará la goma. En un cono
+   define A1 y A2 según el esquema y selecciona **Hombro interior** en
+   **Entrada y tope axial**. El hombro fija la profundidad de inserción.
 2. Introduce el Ø interior y el Ø del cordón de la junta comercial en reposo.
-   Si dejas vacío el primero, se usa A. La junta se compra aparte.
+   En blanco, el Ø interior sigue el diámetro local del visor. En un cilindro
+   las dos juntas son iguales. En un cono pueden tener diámetros distintos
+   con el mismo grosor de cordón. Contrasta los valores con el catálogo.
 3. Ajusta la compresión radial prevista. Revisa en el resumen la pared de
    falda que queda bajo cada garganta. Si es demasiado fina para tu proceso,
    aumenta el espesor de falda o elige un cordón menor.
 4. Para fijar la posición, mide desde la boca trasera de la falda hasta el
    centro de cada garganta. Deja los campos vacíos para repartirlas en el
-   tramo recto entre el chaflán y el asiento.
+   tramo entre el final del chaflán y el hombro o el final de la falda.
+
+Con panal integrado, el hombro debe apoyar en una cara rígida del visor.
+Si el extremo del visor es más ancho que el paso de entrada, la aplicación
+avisa de que el montaje cónico no es viable. En el cilindro sin hombro,
+comprueba la profundidad al montar para que el visor no alcance el panal.
 
 La sección longitudinal muestra la goma en rojo con el visor centrado. En 3D,
 desmarca **Juntas de referencia** para inspeccionar las gargantas. Los STL del
@@ -172,15 +181,17 @@ las juntas en sus gargantas, empezando por la más profunda. En tres piezas,
 el cartucho y el tapón entran por delante.
 
 Prueba el montaje y la extracción varias veces con la probeta y las juntas
-reales. Comprueba que la falda conserve su forma y que el aro mantenga su
-juego. La fuerza de retención depende del material, el acabado y las tolerancias.
+reales. Comprueba que la falda conserve su forma. Al montar la pieza completa,
+revisa que el panal integrado no se deforme o que el cartucho desmontable
+mantenga su juego. La fuerza de retención depende del material, el acabado y las tolerancias.
 
 ## 3. Comprueba el ajuste
 
 Descarga e imprime la probeta antes de fabricar la pieza completa. En acoples
 cilíndricos sencillos reproduce una banda de la entrada, incluido el chaflán.
-En conos, faldas ranuradas o montajes con apoyo conserva toda la longitud de
-acople: acortarla modificaría el contacto o la unión de los sectores. La
+En conos, faldas ranuradas o montajes con apoyo o juntas tóricas, conserva
+toda la longitud de acople. La probeta del modelo integrado incluye todas las
+gargantas y prescinde del panal. La
 descripción junto al estado del modelo indica la longitud efectiva.
 
 En las construcciones desmontables, la probeta conserva el cuerpo y los apoyos

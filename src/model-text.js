@@ -63,10 +63,18 @@ function ringSummary(model, language) {
   const r = model.dimensions.oRings, t = createTranslator(language);
   if (!r) return [];
   const mm = n => formatNumber(n, 3, language);
+  if (model.parameters.shape === 'cone') {
+    return [
+      t('summary.coneRings', { section: mm(model.parameters.oRingSection), squeeze: model.parameters.oRingSqueeze, depth: mm(r.depth) }),
+      ...r.grooves.map((g, i) => t('summary.coneGroove', { number: i + 1, position: mm(g.x), diameter: mm(g.diameter),
+        id: mm(g.id), width: mm(g.width), wall: mm(g.wall) })),
+    ];
+  }
+  const [first] = r.grooves;
   return [
-    t('summary.oRings', { count: r.count, id: mm(r.id), section: mm(model.parameters.oRingSection),
-      squeeze: model.parameters.oRingSqueeze, positions: r.positions.map(mm).join(' / ') }),
-    t('summary.groove', { depth: mm(r.depth), width: mm(r.width), wall: mm(r.wall) }),
+    t('summary.oRings', { count: r.count, id: mm(first.id), section: mm(model.parameters.oRingSection),
+      squeeze: model.parameters.oRingSqueeze, positions: r.grooves.map(g => mm(g.x)).join(' / ') }),
+    t('summary.groove', { depth: mm(r.depth), width: mm(first.width), wall: mm(r.wall) }),
   ];
 }
 export function packageNotes(model, kind, language) {

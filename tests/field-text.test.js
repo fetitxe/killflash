@@ -39,7 +39,7 @@ test('all applicable field names and descriptions resolve in both languages for 
  const covered=new Set();
  for(const design of Object.keys(DESIGNS))for(const lang of ['es','en'])for(const shape of DESIGNS[design].construction==='integral'?['cylinder','cone']:['cylinder'])for(const custom of [false,true]){
   const p={...defaultsForDesign(design),shape,openingMode:custom?'custom':'auto',cartSizing:custom?'fixed':'auto',chamferMode:custom?'custom':'auto',shoulderSizing:custom?'custom':'auto',slotSizing:custom?'custom':'auto',clampSizing:custom?'custom':'auto',sleeveLip:custom,perimeterPolicy:custom?'close':'clip',...(custom&&design==='insert'?{mountLength:14,stop:'flange'}:{}),...(custom&&['outer','slotted','sleeve'].includes(design)?{stop:'shoulder'}:{}),...(custom&&design==='sleeve'?{innerFit:-.1,interference:true}:{}),...(custom&&design==='captured'?{frontFace:'measured'}:{})};
-  if(custom && p.construction!=='integral')p.oRingCount='two';
+  if(custom && p.mode==='outer')p.oRingCount='two';
   for(const f of FIELDS.filter(f=>f.show(p))){
    const text=fieldPresentation(f,p,lang);assert.ok(text.label.trim());
    covered.add(f.key);

@@ -117,19 +117,24 @@ aro; `couponLength` no interviene en las construcciones desmontables.
 
 ### Juntas tóricas interiores
 
-Opcionales en `captured` y `plug`. Se guardan en `fit` cuando están activadas.
+Opcionales en `outer`, `captured` y `plug`. Se guardan en `fit` cuando están activadas.
 Los JSON v4 que omiten estas claves conservan la falda lisa.
+En `outer` se admiten cilindros con o sin hombro y conos con `stop: shoulder`.
+Con juntas, la probeta abarca toda la falda y se ignora `couponLength`.
 
 | Clave | Valor | Significado |
 | --- | --- | --- |
-| `oRingCount` | `none`, `one`, `two` | Falda lisa, una junta o dos iguales. |
-| `oRingID` | mm > 0 o `null` | Ø interior libre de la junta. Con `null` sigue al diámetro A. |
+| `oRingCount` | `none`, `one`, `two` | Falda lisa, una junta o dos con el mismo grosor de cordón. |
+| `oRingID` | mm > 0 o `null` | Ø interior libre de la primera junta y de ambas en un cilindro. Con `null` se usa el Ø local del visor. |
+| `oRingSecondID` | mm > 0 o `null` | Solo en conos con dos juntas. Ø interior libre de la segunda. Con `null` se usa el Ø local en su centro. |
 | `oRingSection` | mm > 0 | Diámetro del cordón circular en reposo. |
 | `oRingSqueeze` | 0 < % < 100 | Reducción radial prevista del diámetro del cordón con el visor centrado. |
-| `oRingPosition` | mm > 0 o `null` | Centro desde la entrada trasera. Automático a mitad del tramo recto o a un tercio con dos juntas. |
-| `oRingSecondPosition` | mm > 0 o `null` | Segundo centro desde la misma entrada. Automático a dos tercios del tramo recto. |
+| `oRingPosition` | mm > 0 o `null` | Centro desde la entrada trasera. Automático a mitad del tramo útil o a un tercio con dos juntas. |
+| `oRingSecondPosition` | mm > 0 o `null` | Segundo centro desde la misma entrada. Automático a dos tercios del tramo útil. |
 
-El cálculo exige material a ambos lados de cada garganta y entre ellas.
+El tramo útil para las juntas comienza al terminar el chaflán y acaba en
+la cara del hombro a `L−P`, o a `L` sin hombro. El cálculo exige material
+a ambos lados de cada garganta y entre ellas.
 El cordón libre debe abarcar las dos superficies nominales de contacto.
 La holgura diametral de la falda y la del cartucho siguen siendo independientes.
 

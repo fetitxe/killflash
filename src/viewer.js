@@ -114,10 +114,19 @@ export function createViewer(container, onUnavailable = () => {}) {
     }
     const p = model.parameters;
     const rings = model.dimensions.oRings;
-    if (rings && options.oRings) for (const z of rings.centers) {
-      const shape = new THREE.TorusGeometry((p.diameter + rings.h) / 2, rings.h / 2, 24, p.segments);
+    if (rings && options.oRings) for (const { z, diameter, width } of rings.grooves) {
+      const shape = new THREE.TorusGeometry((diameter + rings.h) / 2, rings.h / 2, 24, p.segments);
       const reference = new THREE.Mesh(shape, new THREE.MeshStandardMaterial({ color: PALETTE.oxide }));
-      shape.scale(1, 1, rings.width / rings.h);
+      shape.scale(1, 1, width / rings.h);
+      if (rings.slope) {
+        const points = shape.attributes.position;
+        for (let i = 0; i < points.count; i++) {
+          const x = points.getX(i), y = points.getY(i);
+          const k = 1 + rings.slope * points.getZ(i) / Math.hypot(x, y);
+          points.setXY(i, x * k, y * k);
+        }
+        shape.computeVertexNormals();
+      }
       reference.position.z = z;
       addReference(reference);
       bounds.expandByObject(reference);

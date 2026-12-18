@@ -16,7 +16,7 @@ marco radial 1,2. Los conos tienen diámetro de fondo 38. El paso óptico es 30 
 inserto y 32 en los demás, con 85 aberturas en cada caso.
 
 Las probetas de estos ejemplos conservan toda la longitud de acople. Para una
-probeta corta, utiliza un acople exterior cilíndrico sin apoyo y ajusta su
+probeta corta, utiliza un acople exterior cilíndrico sin apoyo ni juntas y ajusta su
 longitud solicitada.
 
 ## Ejemplos v4
@@ -39,6 +39,14 @@ posición en automático. Con acople 14 y chaflán 0,4, el centro queda a 7,2 mm
 de la entrada, la profundidad es 0,75 mm, el ancho 1,181 mm y la pared residual
 0,853 mm. Con dos juntas, los centros pasan a 4,933 y 9,467 mm. Estos valores
 sirven para probar la geometría y deben contrastarse con la probeta.
+
+En **Acople exterior** con panal integrado, los mismos ajustes sobre un
+cilindro de Ø40 sin hombro dan las mismas gargantas y una probeta de 14 mm.
+Para probar el cono, fija A1=40, A2=38, L=14 y un hombro de 1 mm de espesor
+a P=2 mm del panal. Con dos juntas, posiciones automáticas y chaflán de
+0,4 mm, los centros quedan a 4,267 y 8,133 mm de la entrada. El perfil del
+visor mide Ø39,390 y Ø38,838 mm en esos centros. Son referencias geométricas
+para elegir los diámetros comerciales.
 
 Los ejemplos v2 de la tabla anterior y v3 de la siguiente permiten comprobar la
 compatibilidad de importación con sus referencias originales.

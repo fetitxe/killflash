@@ -21,7 +21,7 @@ export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, e
   if (standOff) cartridge = own(cartridge.add(at(own(annulus.extrude(standOff)), ringStart)));
   const rin = d.innerAt(0), rout = d.outerAt(0), z0 = d.minZ, zb = d.supportZ;
   const entry = p.chamfer ? [[rin, z0 + p.chamfer], [rin + p.chamfer, z0]] : [[rin, z0]];
-  const skirt = [[rin, zb], ...grooveProfile(d.oRings, rin), ...entry];
+  const skirt = [[rin, zb], ...grooveProfile(d.oRings).reverse(), ...entry];
   const profile = visor ? [
     [rout, z0], [rout, d.maxZ], [d.supportRadius, d.maxZ], [d.supportRadius, d.lipZ],
     [d.pocketRadius, d.lipZ], [d.pocketRadius, zb], ...skirt,

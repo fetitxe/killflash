@@ -3,7 +3,6 @@ import { validateParameters } from './geometry.js';
 import { automaticMark } from './branding.js';
 import { extendedRing } from './designs.js';
 import { plugBearings } from './cartridge-config.js';
-import { solveORings } from './o-ring.js';
 
 // The rear bore circumscribes the grid clipping polygon. Its apothem is R.
 // Measure the actual ring wall between parallel flats of the two polygons.
@@ -98,7 +97,6 @@ export function solveCartridge(p) {
     fail('error.seatOpening', [p.openingMode === 'custom' ? 'opticalDiameter' : 'cartridgeRim', 'cartDiameter', 'diameter']);
   const bearings = visor ? {} : plugBearings(p, c, { cartridgeRadius, drift, supportRadius, plugRadius, bodyRadius: outer });
   const supportZ = p.calculation === 'legacy' ? (visor ? -p.cartridgeAxialPlay / 2 : -p.cartridgeSeat) : 0;
-  const oRings = solveORings(p, c, outer, supportZ - p.mountLength, cartridgeRadius);
   const seatTop = visor ? supportZ : supportZ + p.cartridgeSeat;
   const ringStart = visor ? supportZ + p.cartridgeAxialPlay / 2 : seatTop, gridStart = ringStart + p.gridStandOff;
   if (p.gridStandOff > 0 && Math.fround(gridStart) === Math.fround(ringStart))
@@ -114,5 +112,5 @@ export function solveCartridge(p) {
   return { p, cos: c, fitEntrance: p.diameter + p.clearance, fitEnd: p.diameter + p.clearance,
     innerAt: () => inner, outerAt: () => outer, gridInput, openingRadius, gridDiameter, opticalFree,
     shiftedOpticalFree: Math.max(0, Math.min(opticalFree, gridDiameter - 2 * shift)), cartridgeRadius, pocketRadius, drift, shift, supportRadius, plugRadius,
-    ...bearings, oRings, bodyRadius: outer, supportZ, minZ: supportZ - p.mountLength, maxZ, seatTop, ringStart, gridStart, lipZ, retainerZ, bodyFront, frameActual: frame };
+    ...bearings, bodyRadius: outer, supportZ, minZ: supportZ - p.mountLength, maxZ, seatTop, ringStart, gridStart, lipZ, retainerZ, bodyFront, frameActual: frame };
 }

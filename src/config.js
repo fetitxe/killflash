@@ -2,7 +2,7 @@ import { dimensions as check, ParameterError } from './validation.js';
 import { migrateConfig as migrateLegacy, validateConfig as validateLegacy } from './legacy-config.js';
 import { DESIGNS, defaultsForDesign, designFor } from './designs.js';
 import { solveCartridge } from './cartridge-solver.js';
-import { O_RING_DEFAULTS } from './o-ring.js';
+import { O_RING_DEFAULTS, solveORings, supportsORings, withORings } from './o-ring.js';
 export { MODES, CONFIG_DEFAULTS, defaultsForMode } from './legacy-config.js';
 export { DESIGNS, defaultsForDesign, designFor } from './designs.js';
 export const SCHEMA_VERSION = 4;
@@ -17,9 +17,11 @@ export function serializeConfig(p) {
   if (p.schemaVersion !== 4) return p;
   const output = { schemaVersion: 4, design: p.design, calculation: p.calculation };
   for (const [group, keys] of Object.entries(GROUPS)) output[group] = Object.fromEntries(keys.map(key => [key, p[key]]));
-  if (p.construction !== 'integral' && p.oRingCount && p.oRingCount !== 'none') {
+  if (withORings(p)) {
     for (const key of Object.keys(O_RING_DEFAULTS)) {
-      if (key !== 'oRingSecondPosition' || p.oRingCount === 'two') output.fit[key] = p[key];
+      if (key === 'oRingSecondPosition' && p.oRingCount !== 'two') continue;
+      if (key === 'oRingSecondID' && (p.shape !== 'cone' || p.oRingCount !== 'two')) continue;
+      output.fit[key] = p[key];
     }
   }
   output.derived = { mark: true, markHeight: p.markHeight, markDepth: p.markDepth };
@@ -61,7 +63,7 @@ function choice(p, key, values) {
 export function validateConfig(input) {
   if (input?.schemaVersion !== 4) return validateLegacy(input);
   const p = migrateConfig(input).config;
-  choice(p, 'oRingCount', p.construction === 'integral' ? ['none'] : ['none', 'one', 'two']);
+  choice(p, 'oRingCount', supportsORings(p) ? ['none', 'one', 'two'] : ['none']);
   choice(p, 'calculation', p.construction !== 'integral' ? ['legacy', 'resolved', 'housing', 'extendedRing'] : ['legacy', 'resolved', 'housing']);
   choice(p, 'openingMode', ['auto', 'custom']);
   choice(p, 'frontFace', ['flush', 'measured']);
@@ -70,9 +72,14 @@ export function validateConfig(input) {
   choice(p, 'clampSizing', ['auto', 'custom']); choice(p, 'shoulderSizing', ['auto', 'custom']);
   if (p.openingMode === 'custom') check(p, 'opticalDiameter');
   if (p.lensRecess !== null) check(p, 'lensRecess', p.calculation === 'legacy' ? 'signed' : 'nonnegative');
-  if (p.construction !== 'integral') return solveCartridge(p);
+  const d = p.construction !== 'integral' ? solveCartridge(p) : solveIntegrated(p);
+  d.oRings = solveORings(d);
+  return d;
+}
+function solveIntegrated(p) {
   if (p.calculation !== 'legacy' && p.lensRecess === 0) throw new ParameterError('error.lensContact', ['lensRecess']);
   const raw = { ...p, schemaVersion: 3, opticalDiameter: p.openingMode === 'auto' ? 0 : p.opticalDiameter };
+  if (withORings(p) && !(Number.isFinite(raw.couponLength) && raw.couponLength > 0)) raw.couponLength = p.mountLength;
   if (p.shape === 'cylinder') raw.diameterEnd = p.diameter;
   if (p.perimeterPolicy === 'clip') raw.residualWidth = 0.8;
   raw.lensKnown = p.calculation === 'legacy' && p.lensRecess !== null;

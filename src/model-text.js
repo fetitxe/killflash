@@ -1,10 +1,16 @@
 import { createTranslator, formatNumber } from './i18n.js';
 import { extendedRing } from './designs.js';
+import { ringIDLimit } from './o-ring.js';
+
+export function formatRingID(groove, language) {
+  const max = groove.seat ?? groove.diameter;
+  return formatNumber(groove.id === max ? ringIDLimit(max) : groove.id, 6, language);
+}
 
 /** Localize presentation metadata; all geometry buffers and parameters are shared. */
 export function localizeModel(model, language) {
   const t = createTranslator(language);
-  const ringTest = model.parameters.construction === 'integral' && !model.parameters.mountLength;
+  const ringTest = model.parameters.construction === 'integral' && !model.parameters.mountLength && !model.dimensions.oRings;
   const coupon = ringTest ? { key: 'coupon.ring', params: { length: model.coupons[0].bounds.max[2] - model.coupons[0].bounds.min[2] } } : model.couponDescription;
   return {
     ...model,
@@ -63,16 +69,23 @@ function ringSummary(model, language) {
   const r = model.dimensions.oRings, t = createTranslator(language);
   if (!r) return [];
   const mm = n => formatNumber(n, 3, language);
+  if (r.external) {
+    return [
+      t('summary.insertRings', { section: mm(model.parameters.oRingSection), squeeze: mm(model.parameters.oRingSqueeze) }),
+      ...r.grooves.map((g, i) => t('summary.insertGroove', { number: i + 1, position: mm(g.x), diameter: mm(g.diameter),
+        id: formatRingID(g, language), stretch: mm(g.stretch), seat: mm(g.seat), depth: mm(g.depth), width: mm(g.width), wall: mm(g.wall) })),
+    ];
+  }
   if (model.parameters.shape === 'cone') {
     return [
       t('summary.coneRings', { section: mm(model.parameters.oRingSection), squeeze: model.parameters.oRingSqueeze, depth: mm(r.depth) }),
       ...r.grooves.map((g, i) => t('summary.coneGroove', { number: i + 1, position: mm(g.x), diameter: mm(g.diameter),
-        id: mm(g.id), width: mm(g.width), wall: mm(g.wall) })),
+        id: formatRingID(g, language), width: mm(g.width), wall: mm(g.wall) })),
     ];
   }
   const [first] = r.grooves;
   return [
-    t('summary.oRings', { count: r.count, id: mm(first.id), section: mm(model.parameters.oRingSection),
+    t('summary.oRings', { count: r.count, id: formatRingID(first, language), section: mm(model.parameters.oRingSection),
       squeeze: model.parameters.oRingSqueeze, positions: r.grooves.map(g => mm(g.x)).join(' / ') }),
     t('summary.groove', { depth: mm(r.depth), width: mm(first.width), wall: mm(r.wall) }),
   ];

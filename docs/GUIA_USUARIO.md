@@ -146,6 +146,33 @@ del material por separado del encaje mecánico.
 
 ### Sujeción al visor con juntas tóricas
 
+**Inserto interior rígido**
+
+Mide el diámetro **interior** del alojamiento. En **Sujeción al visor**,
+elige una o dos juntas exteriores. La holgura diametral se resta al diámetro
+del alojamiento para dimensionar el cuerpo rígido.
+
+- Con L = 0, mide la posición desde la trasera del panal hacia el frente.
+  Las gargantas se tallan en su aro. La probeta conserva el aro durante toda
+  la profundidad del panal. Al faltar los tabiques, su rigidez puede cambiar.
+- Con L > 0, mide desde la punta que entra primero. Las juntas se alojan en la
+  prolongación hueca, después del chaflán y antes del reborde o del panal.
+  La probeta incluye toda la prolongación y el reborde si lo hay.
+- En un cono, selecciona **Reborde exterior**. A2 corresponde a la punta
+  y A1 al plano trasero del panal. El resumen calcula el diámetro de la boca
+  en el plano del reborde, a P del panal.
+
+Introduce el diámetro interior libre y el grosor del cordón de la junta
+comercial. Dejar el diámetro vacío calcula una referencia sin estiramiento.
+Una junta más pequeña se estira al colocarla. La aplicación estima cuánto se
+afina el cordón y aplica la compresión elegida sobre ese grosor. Comprueba
+el estiramiento admisible con el fabricante y revisa la pared que queda bajo
+cada garganta. Prueba que la entrada del visor permita montar y extraer el
+inserto sin pellizcar la goma. Comprueba la distancia a la lente antes de
+introducirlo, especialmente si no hay reborde.
+
+**Acople exterior rígido y cartuchos desmontables**
+
 En **Acople exterior** con panal integrado y en los modelos de dos y tres
 piezas, abre **Sujeción al visor**. La falda es lisa por defecto. Puedes
 elegir una o dos juntas comerciales. Cada una encaja en una garganta interior
@@ -190,7 +217,7 @@ mantenga su juego. La fuerza de retención depende del material, el acabado y la
 Descarga e imprime la probeta antes de fabricar la pieza completa. En acoples
 cilíndricos sencillos reproduce una banda de la entrada, incluido el chaflán.
 En conos, faldas ranuradas o montajes con apoyo o juntas tóricas, conserva
-toda la longitud de acople. La probeta del modelo integrado incluye todas las
+todo el tramo de ajuste. La probeta del modelo integrado incluye todas las
 gargantas y prescinde del panal. La
 descripción junto al estado del modelo indica la longitud efectiva.
 

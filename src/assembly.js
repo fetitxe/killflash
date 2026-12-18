@@ -48,12 +48,15 @@ export function generateAssembly(wasm, input) {
       ...(p.frameDepth ? [[d.openingRadius / cos, p.height + p.frameDepth], [d.openingRadius / cos, p.height]] : []),
       [0, p.height], [0, 0],
     ];
-    if (!p.mountLength && p.frameDepth) {
-      const blank = revolve([[d.outerAt(0), 0], ...frontProfile]);
+    let mount;
+    if (!p.mountLength && (p.frameDepth || d.oRings)) {
+      const outside = [[d.outerAt(0), 0], ...grooveProfile(d.oRings)];
+      const blank = revolve([...outside, ...frontProfile]);
       body = subtract(blank, own(cross(section.holes).extrude(p.height)));
+      if (d.oRings) mount = revolve([...outside, [d.outerAt(0), p.height],
+        [d.openingRadius, p.height], [d.openingRadius, 0]]);
     }
 
-    let mount;
     if (p.mountLength > 0) {
       const z0 = -p.mountLength;
       const nodes = new Set([z0, 0]);
@@ -73,11 +76,14 @@ export function generateAssembly(wasm, input) {
         const recess = grooveStart === undefined ? 0 : p.clampRecess * Math.max(0, Math.min(1, (z - grooveStart) / ramp, (grooveEnd - z) / ramp));
         const out = d.outerAt(z) - (p.mode === 'insert' ? bevel : 0) - recess;
         const inn = d.innerAt(z) + (p.mode !== 'insert' ? bevel : 0);
+        if (d.oRings && z === (p.stop === 'none' ? 0 : supportA)) {
+          const surface = d.oRings.external ? outside : inside;
+          surface.push(...grooveProfile(d.oRings));
+        }
         if (p.stop === 'flange' && z === supportA) outside.push([out, z], [out + p.flangeWidth, z]);
         else if (p.stop === 'flange' && z === supportB) outside.push([out + p.flangeWidth, z], [out, z]);
         else outside.push([out + (p.stop === 'flange' && z > supportA && z < supportB ? p.flangeWidth : 0), z]);
         const shoulderRadius = p.stopOpening / (2 * cos);
-        if (d.oRings && z === (p.stop === 'shoulder' ? supportA : 0)) inside.push(...grooveProfile(d.oRings));
         if (p.stop === 'shoulder' && z === supportA) inside.push([inn, z], [shoulderRadius, z]);
         else if (p.stop === 'shoulder' && z === supportB) inside.push([shoulderRadius, z], ...(z === 0 ? [] : [[inn, z]]));
         else inside.push([p.stop === 'shoulder' && z > supportA && z < supportB ? shoulderRadius : inn, z]);
@@ -123,7 +129,7 @@ export function generateAssembly(wasm, input) {
       // leaving all optical apertures and the coupling/sleeve untouched.
       const radius = d.outerAt(0);
       const profile = cross([manadaSection(p.markHeight)]);
-      const prism = own(own(own(profile.extrude(radius + 1)).rotate([90, 0, 0])).translate([0, 0, p.height / 2]));
+      const prism = own(own(own(profile.extrude(radius + 1)).rotate([90, 0, 0])).translate([0, 0, d.markZ ?? p.height / 2]));
       const shell = ring(0, p.height, radius - p.markDepth, radius - p.markDepth, radius + 1, radius + 1);
       const engraving = own(prism.intersect(shell));
       if (engraving.isEmpty()) throw new ModelError('error.markIntersection');
@@ -138,7 +144,7 @@ export function generateAssembly(wasm, input) {
     let couponBody, couponSleeve, couponSpan;
     if (d.oRings) {
       couponBody = mount;
-      couponSpan = p.mountLength;
+      couponSpan = p.mountLength || p.height;
     } else if (mount) {
       // A sample shorter than the bevel would omit the nominal fit.
       const sample = p.couponLength > p.chamfer ? p.couponLength : (p.chamfer + p.mountLength) / 2;
@@ -157,7 +163,9 @@ export function generateAssembly(wasm, input) {
     }
     const coupons = [exportPiece(couponBody, 'body', 'piece.couponBody', PALETTE.mineral)];
     if (couponSleeve) coupons.push(exportPiece(couponSleeve, 'sleeve', 'piece.couponSleeve', PALETTE.olive));
-    const notes = [{ key: d.oRings ? 'note.integratedRings' : p.mode === 'insert' ? 'note.insert' : 'note.outer' }, { key: 'note.nominal' },
+    const ringNote = d.oRings?.external ? 'note.insertRings' : 'note.integratedRings';
+    const couponKey = d.oRings?.onRim ? 'coupon.rimRings' : d.oRings?.external ? 'coupon.insertRings' : 'coupon.rings';
+    const notes = [{ key: d.oRings ? ringNote : p.mode === 'insert' ? 'note.insert' : 'note.outer' }, { key: 'note.nominal' },
       { key: 'note.mark', params: { height: Number(p.markHeight.toFixed(3)), depth: Number(p.markDepth.toFixed(3)) } }];
     if (p.mode === 'sleeve') notes.push({ key: p.interference && (p.innerFit < 0 || p.outerFit < 0) ? 'note.interference' : 'note.sleeve' });
     if (p.mode === 'slotted') notes.push({ key: 'note.slotted' });
@@ -173,7 +181,7 @@ export function generateAssembly(wasm, input) {
         sleeveOuterEntrance: d.sleeveOuterEntrance,
         sleeveOuterEnd: p.mode === 'sleeve' ? d.sleeveOuterEntrance + (d.sleeveOuterEnd - d.sleeveOuterEntrance) * (1 - p.sleeveFrontGap / p.mountLength) : undefined,
         taperDegrees: p.shape === 'cone' ? Math.atan((p.diameterEnd - p.diameter) / (2 * p.mountLength)) * 180 / Math.PI : 0 },
-      notes, couponDescription: { key: d.oRings ? 'coupon.rings' : fullContact ? 'coupon.full' : 'coupon.band', params: { length: couponSpan } } };
+      notes, couponDescription: { key: d.oRings ? couponKey : fullContact ? 'coupon.full' : 'coupon.band', params: { length: couponSpan } } };
   } finally {
     for (const object of allocated.reverse()) object.delete();
   }

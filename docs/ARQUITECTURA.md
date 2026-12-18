@@ -176,9 +176,33 @@ corta. Sin acople se genera un aro de altura min(H, couponLength).
 
 ### Gargantas para juntas tóricas
 
-`o-ring.js` resuelve el perfil de la falda para `outer`, `captured` y `plug`
-antes de la revolución del cuerpo. En el modelo integrado, la probeta con juntas
-usa la falda completa entre −L y 0 con el mismo perfil que el cuerpo y sin panal.
+`o-ring.js` resuelve los cuatro perfiles antes de la revolución del cuerpo.
+Cada probeta con juntas usa el mismo perfil de acople que el cuerpo.
+
+#### Inserto con juntas exteriores
+
+Se mide x desde la punta hacia el panal. Con L positiva, Z = −L+x y el
+diámetro interior del alojamiento es `A(x)=A2+(A1−A2)·x/L` en el cono.
+El reborde apoya a x = L−P. Su diámetro entre caras debe superar la boca
+en ese plano. La punta y el final del chaflán deben poder atravesarla.
+En un cilindro sin prolongación se mide x desde Z=0 hasta H. La probeta
+reproduce el aro sin tabiques y el grabado del cuerpo se centra en la banda
+sin gargantas más ancha.
+
+Sean D el Ø interior libre, d el cordón libre y q la fracción de grosor que
+queda tras comprimir. Se aproxima el cordón estirado como un círculo de
+diámetro t. Se conserva el volumen del toro resolviendo por bisección
+`t²·(A+(1−2q)·t)=d²·(D+d)`. Para D automático se toma `D=A−2qd` y t=d.
+Se descarta un Ø libre mayor, que dejaría la junta suelta. La altura radial
+es h=qt, el Ø del fondo entre vértices es B=A−2h y el estiramiento nominal
+es B/D−1. La profundidad radial es h−c/2 y el ancho axial se obtiene con
+`w=d²·(D+d)/(h·(A−h))`. La sección elíptica se adapta a la pendiente local.
+En ambos bordes se comprueba la pared entre polígonos de la prolongación
+o entre el fondo inscrito y el radio de recorte del panal.
+
+#### Acoples con juntas interiores
+
+La probeta del acople integrado usa la falda completa entre −L y 0 sin panal.
 El cartucho, sus apoyos y el tapón siguen
 sus cálculos independientes. La junta comercial es una referencia del visor 3D
 y de la sección longitudinal.

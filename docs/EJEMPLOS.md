@@ -33,6 +33,17 @@ Comparten Ø de montaje 40, abertura hexagonal 3,5, pared 0,6 y profundidad 3.
 | Dos piezas | [JSON](../examples/v4/captured.json) | B de 39 y C de 33, aro de 1,2 con prolongación de 2 y lente a 4 del apoyo. | 20,2 | 85 |
 | Tres piezas | [JSON](../examples/v4/plug.json) | Aro de 1,2 con prolongación de 2, lente a 4 de la cara trasera del asiento e interferencia del tapón de 0,1. | 24 | 91 |
 
+Para probar el **inserto** desde los valores iniciales, deja L=0, A=40,
+H=8, marco radial 1,2 y holgura 0,2. Selecciona dos juntas exteriores de
+cordón 1 y compresión prevista del 15 %, con diámetros y posiciones en blanco.
+Los centros quedan a 2 y 6 mm de la trasera del panal. El Ø de fondo es
+38,3 mm y quedan unos 0,45 mm de pared. La probeta es un aro de 8 mm.
+
+Para el **inserto cónico**, cambia a L=12, A1=40 y A2=38. Selecciona reborde
+exterior con P=2, espesor axial 1 y anchura radial 2. Con chaflán de 0,4 mm,
+los centros automáticos quedan a 2,8 y 7,6 mm de la punta. La probeta de
+12 mm incluye el reborde. Ensaya estos valores antes de usarlos.
+
 Para probar la sujeción con los ejemplos de dos o tres piezas, selecciona una
 junta de Ø interior 40 y cordón 1, con compresión prevista del 15 %. Deja la
 posición en automático. Con acople 14 y chaflán 0,4, el centro queda a 7,2 mm

@@ -10,7 +10,7 @@ import { createViewer } from './viewer.js';
 import { createFallback, drawSection } from './fallback.js';
 import { createValidationFeedback } from './validation-ui.js';
 import { t, getLanguage, setLanguage, readLanguage, translatePage, formatNumber } from './i18n.js';
-import { localizeModel, summaryLines, packageNotes } from './model-text.js';
+import { localizeModel, summaryLines, packageNotes, formatRingID } from './model-text.js';
 import { ModelError } from './validation.js';
 import { createAnalytics } from './analytics.js';
 import { configureContact, CONTACT_FORM_ID } from './contact.js';
@@ -95,15 +95,15 @@ function updateSummary(data, { fresh = true, resetOptions = false } = {}) {
   $('separated-controls').hidden = data.components.length < 2;
   $('oring-controls').hidden = !data.dimensions.oRings || $('wireframe').disabled;
   const rings = data.dimensions.oRings;
-  const sectionHelp = p.construction === 'integral' ? 'ui.sectionIntegratedRings' : 'ui.sectionRings';
+  const sectionHelp = rings?.external ? 'ui.sectionInsertRings' : p.construction === 'integral' ? 'ui.sectionIntegratedRings' : 'ui.sectionRings';
   document.querySelector('[data-i18n="ui.sectionHelp"]').textContent = t(rings ? sectionHelp : 'ui.sectionHelp');
   if (fresh && rings) {
     const [first, second] = rings.grooves;
-    $('oRingID').placeholder = fmt(first.id, 3);
+    $('oRingID').placeholder = formatRingID(first, getLanguage());
     $('oRingPosition').placeholder = fmt(first.x, 3);
     if (second) {
       $('oRingSecondPosition').placeholder = fmt(second.x, 3);
-      $('oRingSecondID').placeholder = fmt(second.id, 3);
+      $('oRingSecondID').placeholder = formatRingID(second, getLanguage());
     }
   }
   if (resetOptions) for (const id of ['body', 'sleeve', 'cartridge', 'retainer']) $(`show-${id}`).checked = true;

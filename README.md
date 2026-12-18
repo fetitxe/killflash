@@ -12,10 +12,10 @@ desmontables para acople exterior cilíndrico, retenidos por el visor o por un
 tapón a presión. Las medidas habituales están a la vista; los desplegables
 conservan ajustes exactos y opciones automáticas. Los JSON v1–v3 siguen siendo compatibles.
 
-El acople exterior rígido con panal integrado y los dos modelos con cartucho
-admiten una o dos juntas tóricas interiores. La probeta reproduce toda la
-falda con sus gargantas. En el acople cónico se requiere un hombro interior
-para situar las juntas.
+El inserto admite una o dos juntas tóricas exteriores en la prolongación
+hueca o en el aro del panal. El acople exterior rígido y los dos modelos
+con cartucho admiten juntas interiores. La probeta reproduce las gargantas
+y toda la zona de ajuste. En superficies cónicas se necesita un tope axial.
 
 ## Documentación
 

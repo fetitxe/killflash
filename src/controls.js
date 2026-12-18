@@ -3,7 +3,7 @@ import { DESIGNS, validateConfig } from './config.js';
 import { extendedRing } from './designs.js';
 import { updateMeasurementGuide } from './measurement-guide.js';
 import { fieldPresentation, groupLabel } from './field-text.js';
-import { supportsORings, withORings, needsShoulder } from './o-ring.js';
+import { supportsORings, withORings, needsRingStop } from './o-ring.js';
 const sleeve = p => p.mode === 'sleeve', slots = p => p.mode === 'slotted';
 const detachable = p => p.construction !== 'integral', visor = p => p.construction === 'visor', plug = p => p.construction === 'retainer';
 const mounted = p => p.mountLength > 0;
@@ -196,7 +196,8 @@ export function updateControls(form, p) {
   form.elements.shape.querySelector('[value="cone"]').disabled = detachable(p);
   if (p.calculation !== 'legacy') form.elements.lensRecess.min = 0;
   for (const option of form.elements.oRingCount.options) {
-    option.disabled = option.value !== 'none' && needsShoulder(p);
+    option.disabled = option.value !== 'none' && needsRingStop(p);
+    if (option.value === 'none') option.textContent = t(insert ? 'option.noInsertRing' : 'option.noRing');
     if (option.value === 'two') option.textContent = t(p.shape === 'cone' ? 'option.twoConeRings' : 'option.twoRings');
   }
   const ringDescription = withORings(p) && !plug(p);

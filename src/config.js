@@ -3,6 +3,7 @@ import { migrateConfig as migrateLegacy, validateConfig as validateLegacy } from
 import { DESIGNS, defaultsForDesign, designFor } from './designs.js';
 import { solveCartridge } from './cartridge-solver.js';
 import { O_RING_DEFAULTS, solveORings, supportsORings, withORings } from './o-ring.js';
+import { automaticMark } from './branding.js';
 export { MODES, CONFIG_DEFAULTS, defaultsForMode } from './legacy-config.js';
 export { DESIGNS, defaultsForDesign, designFor } from './designs.js';
 export const SCHEMA_VERSION = 4;
@@ -74,12 +75,25 @@ export function validateConfig(input) {
   if (p.lensRecess !== null) check(p, 'lensRecess', p.calculation === 'legacy' ? 'signed' : 'nonnegative');
   const d = p.construction !== 'integral' ? solveCartridge(p) : solveIntegrated(p);
   d.oRings = solveORings(d);
+  if (d.oRings?.onRim) {
+    // Keep the engraving on the widest uncut band, clear of the ring seats.
+    const bands = d.oRings.grooves.flatMap(g => [g.start, g.end]);
+    const limits = [0, ...bands, p.height];
+    let height = 0;
+    for (let i = 0; i < limits.length; i += 2) {
+      const span = limits[i + 1] - limits[i];
+      if (span <= height) continue;
+      height = span;
+      d.markZ = limits[i] + span / 2;
+    }
+    Object.assign(d.p, automaticMark({ height, radius: d.outerAt(0), openingRadius: d.openingRadius, cos: d.cos }));
+  }
   return d;
 }
 function solveIntegrated(p) {
   if (p.calculation !== 'legacy' && p.lensRecess === 0) throw new ParameterError('error.lensContact', ['lensRecess']);
   const raw = { ...p, schemaVersion: 3, opticalDiameter: p.openingMode === 'auto' ? 0 : p.opticalDiameter };
-  if (withORings(p) && !(Number.isFinite(raw.couponLength) && raw.couponLength > 0)) raw.couponLength = p.mountLength;
+  if (withORings(p) && !(Number.isFinite(raw.couponLength) && raw.couponLength > 0)) raw.couponLength = p.mountLength || p.height;
   if (p.shape === 'cylinder') raw.diameterEnd = p.diameter;
   if (p.perimeterPolicy === 'clip') raw.residualWidth = 0.8;
   raw.lensKnown = p.calculation === 'legacy' && p.lensRecess !== null;

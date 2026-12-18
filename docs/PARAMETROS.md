@@ -115,28 +115,35 @@ La interferencia pertenece exclusivamente al tapón y no garantiza una fuerza de
 retención. La probeta conserva el montaje completo y sustituye el panal por un
 aro; `couponLength` no interviene en las construcciones desmontables.
 
-### Juntas tóricas interiores
+### Juntas tóricas
 
-Opcionales en `outer`, `captured` y `plug`. Se guardan en `fit` cuando están activadas.
-Los JSON v4 que omiten estas claves conservan la falda lisa.
-En `outer` se admiten cilindros con o sin hombro y conos con `stop: shoulder`.
-Con juntas, la probeta abarca toda la falda y se ignora `couponLength`.
+Opcionales en `insert` (exteriores) y en `outer`, `captured` y `plug` (interiores).
+Se guardan en `fit` cuando están activadas. Los JSON v4 que omiten estas claves
+mantienen la superficie lisa. Los cilindros admiten juntas con o sin tope.
+En un cono se exige `stop: flange` para el inserto y `stop: shoulder` para el
+acople exterior. Con juntas se ignora `couponLength`.
 
 | Clave | Valor | Significado |
 | --- | --- | --- |
-| `oRingCount` | `none`, `one`, `two` | Falda lisa, una junta o dos con el mismo grosor de cordón. |
-| `oRingID` | mm > 0 o `null` | Ø interior libre de la primera junta y de ambas en un cilindro. Con `null` se usa el Ø local del visor. |
-| `oRingSecondID` | mm > 0 o `null` | Solo en conos con dos juntas. Ø interior libre de la segunda. Con `null` se usa el Ø local en su centro. |
+| `oRingCount` | `none`, `one`, `two` | Sin juntas, una o dos con el mismo grosor de cordón. |
+| `oRingID` | mm > 0 o `null` | Ø interior libre de la primera junta y de ambas en un cilindro. |
+| `oRingSecondID` | mm > 0 o `null` | Solo en conos con dos juntas. Ø interior libre de la segunda. |
 | `oRingSection` | mm > 0 | Diámetro del cordón circular en reposo. |
 | `oRingSqueeze` | 0 < % < 100 | Reducción radial prevista del diámetro del cordón con el visor centrado. |
-| `oRingPosition` | mm > 0 o `null` | Centro desde la entrada trasera. Automático a mitad del tramo útil o a un tercio con dos juntas. |
-| `oRingSecondPosition` | mm > 0 o `null` | Segundo centro desde la misma entrada. Automático a dos tercios del tramo útil. |
+| `oRingPosition` | mm > 0 o `null` | Primer centro desde la trasera de la pieza. |
+| `oRingSecondPosition` | mm > 0 o `null` | Segundo centro desde la misma referencia, más cerca del frente. |
 
 El tramo útil para las juntas comienza al terminar el chaflán y acaba en
-la cara del hombro a `L−P`, o a `L` sin hombro. El cálculo exige material
-a ambos lados de cada garganta y entre ellas.
-El cordón libre debe abarcar las dos superficies nominales de contacto.
-La holgura diametral de la falda y la del cartucho siguen siendo independientes.
+la cara del tope a `L−P`, o a `L` sin tope. En el inserto sin prolongación
+abarca la profundidad H del panal, sin incluir el marco frontal. La probeta
+conserva toda L o, si L es cero, el aro de altura H.
+
+Con `null`, una junta se centra en el tramo útil. Dos se sitúan a 1/4 y 3/4
+en insertos, a 1/3 y 2/3 en acoples exteriores. El Ø automático en un inserto
+es el del fondo de la garganta sin estiramiento. La compresión se refiere
+al cordón ya instalado sobre ese fondo. En los acoples exteriores el Ø
+automático coincide con el Ø local del visor. Cada garganta debe dejar
+material a ambos lados y entre juntas.
 
 ### Cálculos automáticos
 

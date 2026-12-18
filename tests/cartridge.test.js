@@ -8,7 +8,7 @@ import { validateMesh } from '../src/geometry.js';
 import { encodeSTL } from '../src/stl.js';
 import { encodeZIP } from '../src/zip.js';
 import { setLanguage, errorMessage } from '../src/i18n.js';
-import { localizeModel, summaryLines, packageNotes } from '../src/model-text.js';
+import { localizeModel, summaryLines, packageNotes, formatRingID } from '../src/model-text.js';
 
 const wasm = await Module(); wasm.setup();
 const config = (construction, changes = {}) => ({ ...defaultsForMode('outer'), construction, height: 3, ...changes });
@@ -158,6 +158,139 @@ test('integrated cone: measure both edges of each tapered groove and the stop on
   }
 });
 
+const insertWithRings = changes => ({ ...defaultsForDesign('insert'), oRingCount: 'two', ...changes });
+
+for (const options of [{}, { frameDepth: 1.2 }, { mountLength: 10 }, { mountLength: 10, stop: 'flange' }]) {
+  test(`insert: external grooves on the rim or extension ${JSON.stringify(options)}`, () => {
+    const base = insertWithRings(options);
+    const plain = generateAssembly(wasm, { ...base, oRingCount: 'none' });
+    const span = base.mountLength || base.height;
+    for (const count of [1, 2]) {
+      const m = generateAssembly(wasm, { ...base, oRingCount: count === 1 ? 'one' : 'two' });
+      const r = m.dimensions.oRings;
+      assert.equal(r.external, true);
+      assert.equal(r.onRim, !base.mountLength);
+      assert.equal(r.grooves.length, count);
+      assert.equal(m.stats.cells, plain.stats.cells);
+      assert.equal(m.dimensions.opticalFree, plain.dimensions.opticalFree);
+      assert.equal(m.stats.totalLength, plain.stats.totalLength);
+      near(m.dimensions.fitEntrance, 39.8);
+      near(m.coupons[0].bounds.min[2], -base.mountLength);
+      near(m.coupons[0].bounds.max[2], span - base.mountLength);
+      const saved = serializeConfig(m.parameters);
+      const reload = generateAssembly(wasm, JSON.parse(JSON.stringify(saved)));
+      const derived = validateConfig(saved);
+      assert.equal(saved.derived.markHeight, derived.p.markHeight);
+      assert.ok(derived.p.markDepth > 0);
+      for (const g of r.grooves) {
+        near(g.seat, 38.3); near(g.stretch, 0); near(g.depth, .75);
+        near(g.meanDiameter + g.h, 40);
+        near(g.wall, r.onRim ? .4501 : .85255);
+        assert.ok(g.end < -base.mountLength + r.span);
+        if (r.onRim) assert.ok(Math.abs(derived.markZ - g.z) > (g.width + derived.p.markHeight) / 2);
+      }
+      for (const key of ['components', 'coupons']) {
+        assert.equal(m[key].length, 1);
+        const [piece] = m[key], [copy] = reload[key];
+        assert.ok(validateMesh(piece.positions, piece.indices) > 0);
+        assert.deepEqual(encodeSTL(piece.positions, piece.indices), encodeSTL(copy.positions, copy.indices));
+        for (const { z, width } of r.grooves) {
+          assert.ok(pointInside(piece, [19, .037, z]));
+          assert.ok(!pointInside(piece, [19.5, .037, z]));
+          for (const sign of [-1, 1]) {
+            assert.ok(pointInside(piece, [19.5, .037, z + sign * (width / 2 + .01)]));
+            assert.ok(!pointInside(piece, [19.5, .037, z + sign * (width / 2 - .01)]));
+          }
+        }
+      }
+      if (r.onRim) {
+        assert.equal(m.stats.cells, 121);
+        const area = base.segments * Math.sin(2 * Math.PI / base.segments) / 2;
+        const volume = area * ((19.9 ** 2 - derived.openingRadius ** 2) * span
+          - count * (19.9 ** 2 - 19.15 ** 2) * r.grooves[0].width);
+        near(m.coupons[0].volume, volume, .002);
+      }
+      const disabled = generateAssembly(wasm, { ...m.parameters, oRingCount: 'none' });
+      assert.deepEqual(disabled.stats, plain.stats);
+      assert.deepEqual(disabled.coupons[0].bounds, plain.coupons[0].bounds);
+      assert.ok(!Object.hasOwn(serializeConfig(disabled.parameters).fit, 'oRingCount'));
+    }
+  });
+}
+
+test('external O-rings: cord thinning and squeeze conserve volume before and after insertion', () => {
+  const p = insertWithRings({ oRingID: 38, height: 2.4 });
+  const m = generateAssembly(wasm, p);
+  const [a,b] = m.dimensions.oRings.grooves;
+  near(a.x, .6); near(b.x, 1.8);
+  near(a.stretch, .806735); near(a.seat, 38.306559);
+  assert.ok(a.cord < 1 && a.depth < .75 && a.end < b.start);
+  near(a.h / a.cord, .85);
+  near(a.cord ** 2 * (a.seat + a.cord), 39, 1e-8);
+  near(a.width * a.h * a.meanDiameter, 39, 1e-8);
+  for (const lang of ['es','en']) {
+    assert.match(packageNotes(m, 'probeta', lang), /0[.,]807/);
+    assert.match(localizeModel(m, lang).couponDescription, /2[.,]4 mm/);
+  }
+});
+
+test('tapered insert: A2 at the tip, A1 at the grid, both seats follow the same cone on both solids', () => {
+  const p = insertWithRings({ shape: 'cone', diameterEnd: 38, mountLength: 12, stop: 'flange',
+    oRingPosition: 2.4, oRingSecondPosition: 7.2, oRingID: 36.5, oRingSecondID: 37.4 });
+  const m = generateAssembly(wasm, p), r = m.dimensions.oRings;
+  near(r.span, 10); near(r.grooves[0].diameter, 38.4); near(r.grooves[1].diameter, 39.2);
+  assert.notEqual(r.grooves[0].h, r.grooves[1].h);
+  assert.deepEqual(validateConfig(serializeConfig(m.parameters)).oRings, r);
+  for (const piece of [m.components[0], m.coupons[0]]) {
+    assert.ok(pointInside(piece, [20.4, .037, -1.5]));
+    assert.ok(!pointInside(piece, [20.4, .037, -2.1]));
+    for (const g of r.grooves) for (const z of [g.start, g.end]) {
+      const radii = [];
+      for (let i = 0; i < piece.positions.length; i += 3) {
+        const [x,y,at] = piece.positions.subarray(i,i+3);
+        if (Math.abs(at - z) < 1e-5) radii.push(Math.hypot(x,y));
+      }
+      assert.ok(radii.length >= 2 * p.segments);
+      near(Math.max(...radii), 20 + z / 12 - .1);
+      near(Math.min(...radii), 20 + z / 12 - g.h);
+    }
+  }
+});
+
+test('displayed automatic IDs can be entered as catalogue values on both tapered profiles', () => {
+  for (const design of ['insert', 'outer']) {
+    const p = { ...defaultsForDesign(design), shape: 'cone', diameterEnd: 38, mountLength: 12,
+      stop: design === 'insert' ? 'flange' : 'shoulder', oRingCount: 'two' };
+    const r = validateConfig(p).oRings;
+    for (const lang of ['es', 'en']) {
+      const [oRingID, oRingSecondID] = r.grooves.map(g => Number(formatRingID(g, lang).replace(',', '.')));
+      assert.doesNotThrow(() => validateConfig({ ...p, oRingID, oRingSecondID }));
+      if (design === 'insert') {
+        assert.equal(oRingID, 36.766666);
+        assert.throws(() => validateConfig({ ...p, oRingID: 36.767 }), e => e.params.max === oRingID);
+      }
+    }
+  }
+});
+
+test('insert: reject missing support, blocked insertion, thin walls and misplaced exterior grooves', () => {
+  const cone = { mountLength: 12, shape: 'cone', stop: 'flange', diameterEnd: 38 };
+  for (const [changes, code, field] of [
+    [{ ...cone, stop: 'none' }, 'ringFlange', 'stop'],
+    [{ ...cone, diameterEnd: 42 }, 'insertRingEntry', 'diameterEnd'],
+    [{ ...cone, flangeWidth: .05 }, 'ringFlangeReach', 'flangeWidth'],
+    [{ ...cone, oRingSecondID: 39 }, 'insertRingLoose', 'oRingSecondID'],
+    [{ ...cone, oRingSecondPosition: 9.9 }, 'insertRingPosition', 'oRingSecondPosition'],
+    [{ ...cone, oRingPosition: .1 }, 'insertRingCentre', 'oRingPosition'],
+    [{ mountLength: 10, skirt: .5 }, 'insertRingWall', 'skirt'],
+    [{ rim: .65 }, 'ringRim', 'rim'],
+    [{ oRingID: 40 }, 'insertRingLoose', 'oRingID'],
+    [{ oRingSection: .1 }, 'ringDepth', 'oRingSection'],
+    [{ oRingPosition: 4, oRingSecondPosition: 5 }, 'ringSpacing', 'oRingSecondPosition'],
+    [{ height: 2 }, 'insertRingPosition', 'height'],
+  ]) assert.throws(() => validateConfig(insertWithRings(changes)), e => e.code === 'error.' + code && e.fields.includes(field));
+});
+
 test('O-ring positions follow the rear entry, including the legacy origin and manual dimensions', () => {
   const p = { ...defaultsForDesign('captured'), calculation: 'legacy', oRingCount: 'two',
     oRingID: 39.8, oRingPosition: 3, oRingSecondPosition: 10, oRingSqueeze: 20 };
@@ -182,7 +315,7 @@ test('O-ring fit rejects missing contact, lost walls, overlapping grooves and in
     [{ oRingPosition: .8 }, 'ringPosition', 'oRingPosition'], [{ oRingPosition: 13.9 }, 'ringPosition', 'oRingPosition'],
     [{ oRingCount: 'two', oRingPosition: 6, oRingSecondPosition: 6.5 }, 'ringSpacing', 'oRingSecondPosition'],
     [{ oRingCount: 'two', oRingPosition: 9, oRingSecondPosition: 4 }, 'ringSpacing', 'oRingSecondPosition'],
-    [{ oRingCount: 'three' }, 'choice', 'oRingCount'], [{ design: 'insert' }, 'choice', 'oRingCount'],
+    [{ oRingCount: 'three' }, 'choice', 'oRingCount'],
     [{ design: 'sleeve' }, 'choice', 'oRingCount'], [{ design: 'slotted' }, 'choice', 'oRingCount'],
   ]) assert.throws(() => validateConfig({ ...p, ...params }), e => e.code === 'error.' + code && e.fields.includes(field));
   assert.equal(validateConfig({ ...p, oRingCount: 'none', oRingSqueeze: NaN }).oRings, null);

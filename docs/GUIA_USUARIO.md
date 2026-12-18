@@ -12,9 +12,26 @@ Elige el montaje según la superficie que recibirá la pieza:
 | Inserto interior rígido | Diámetro interior del alojamiento | El diámetro exterior del inserto es la medida menos la holgura diametral. |
 | Acople exterior rígido | Diámetro exterior del visor | El diámetro interior de la falda es la medida más la holgura diametral. |
 | Exterior con casquillo flexible | Diámetro exterior del visor | El casquillo tiene ajustes interior y exterior independientes. Se fabrica aparte. |
-| Falda ranurada y abrazadera | Diámetro exterior del visor | La falda conserva una raíz continua entre las ranuras y la rejilla. La abrazadera se adquiere aparte. |
+| Falda ranurada y abrazadera | Diámetro exterior del visor y anchura de abrazadera | Raíz continua y ranuras redondeadas. Abrazadera aparte. |
+| Cartucho retenido por el visor, dos piezas | Exterior de montaje y diámetros exterior e interior de su cara frontal rígida | El cuerpo y el cartucho apoyan en zonas distintas del reborde. |
+| Cartucho con tapón a presión, tres piezas | Diámetro exterior del visor | Asiento y tapón del propio cuerpo retienen el cartucho. |
 
-Para un cono, mide los diámetros de entrada y fondo y la distancia entre ellos.
+Las referencias del esquema se repiten en las etiquetas del formulario:
+**A**, diámetro de montaje del visor: interior del alojamiento para inserto,
+exterior del visor para acople exterior. **B** y **C** son, respectivamente, los
+límites exterior e interior de su cara frontal rígida; se utilizan en dos piezas.
+Si el frente llega hasta A, elige esa opción: no se repite el campo B. Si un bisel
+o escalón reduce la cara plana, define B por separado. C requiere una medida
+real y no tiene un valor inicial supuesto.
+Son medidas del visor antes de aplicar ajustes, no diámetros de las piezas impresas.
+
+Para un cono, **A1** y **A2** son los diámetros de entrada y fondo del tramo
+nominal **L**. El esquema identifica ambos extremos y refleja el sentido de la
+conicidad, sin representar la escala. Con un tope dentro del tramo, comprueba
+qué parte de L estará realmente en contacto con el visor. Con tope, las cotas
+se identifican como nominales y el tramo prolongado aparece discontinuo: no
+introduzcas sin más el diámetro de la cara frontal como A1 o A2. El resumen
+calcula el diámetro del perfil en el plano del tope P para contrastarlo con el visor.
 En el inserto, la entrada del alojamiento corresponde al lado de la rejilla;
 en los acoples exteriores, la entrada es el extremo libre de la falda.
 La misma holgura diametral se aplica en ambos extremos.
@@ -27,10 +44,28 @@ La profundidad de la rejilla y la longitud de acople se definen por separado.
 Un inserto con acople de longitud cero utiliza la propia rejilla como superficie
 de inserción.
 
+Elige uno de los seis modelos e introduce las medidas visibles. El marco es el
+material continuo que rodea al panal; en un cartucho desmontable se denomina aro.
+La falda es el tramo hueco de acople. Un tope axial limita la inserción; no
+equivale a una sujeción contra la extracción. Los desplegables
+agrupan holguras, paredes, posición del panal, retención y ajustes de impresión.
+Sus valores se conservan al plegarlos o cambiar de modelo durante la sesión.
+
 El marco radial rodea la rejilla. El marco axial añade un aro frontal sin celdas.
-El paso óptico limita la abertura del marco y las transiciones; el valor cero
-selecciona el máximo disponible. La referencia de lente necesita una distancia
-axial medida desde la cara trasera de la rejilla.
+El paso óptico limita la abertura del marco y las transiciones. En automático
+se usa el mayor compatible; en personalizado se introduce un diámetro concreto.
+No equivale a la superficie abierta del panal ni garantiza ausencia de viñeteo.
+La lente es opcional: deja el campo vacío si no has medido su referencia axial.
+En dos piezas, se mide hacia atrás desde la cara frontal rígida de apoyo del
+visor. En tres piezas, se toma como referencia la cara trasera del asiento del
+cuerpo: su posición respecto al visor debe establecerse al montar. En los
+montajes integrales se mide desde la cara del tope orientada al visor, o desde
+el plano trasero del panal si no hay tope. La ayuda del campo identifica la
+referencia activa; el resumen define el origen Z de la sección.
+
+El chaflán, las ranuras, la posición de abrazadera y el paso del hombro admiten
+cálculo automático o medida exacta. El automático respeta los límites geométricos;
+los valores resultantes aparecen en el resumen. No añade compensaciones de impresión.
 
 El apoyo puede ser un reborde exterior en el inserto o un hombro interior en el
 acople exterior. Su posición fija el plano de contacto axial. El chaflán tiene
@@ -44,6 +79,43 @@ comprimir. Una pestaña opcional limita su desplazamiento axial.
 mínima sea menor que el umbral indicado. Las celdas completas se conservan.
 Consulta los rangos y relaciones en [Parámetros](PARAMETROS.md).
 
+### Rejilla desmontable
+
+Los modelos de cartucho se seleccionan directamente; solo admiten acople
+exterior cilíndrico. La holgura diametral y el juego axial son independientes y
+positivos. El cuerpo y sus apoyos definen el alojamiento; de él se calcula el cartucho
+con su holgura, antes de dibujar el panal. Cambiar el paso óptico conserva su encaje y aumenta o reduce
+el aro. «Diámetro fijo» permite reutilizar una medida existente.
+
+- **Retenida por el visor, dos piezas:** mide los diámetros interior y exterior de la cara
+  frontal rígida, además del diámetro exterior de montaje. Excluye biseles y
+  zonas blandas de la superficie de apoyo. Introduce el cartucho por detrás; al montar el cuerpo, su tope propio
+  apoya en la zona exterior del reborde y la zona interior retiene el cartucho,
+  dejando juego. Sin una superficie mecánica adecuada esta variante no sirve.
+  La captura solo funciona mientras el cuerpo permanezca montado: necesitas
+  resolver su retención axial sobre el visor; la holgura positiva no lo fija.
+- **Tapón a presión, tres piezas:** el cartucho descansa en un asiento del cuerpo.
+  Un tapón anular entra desde el frente; su cabeza apoya en el cuerpo y limita
+  la inserción sin prensar el cartucho. Conserva el mismo diámetro exterior del
+  cuerpo. Configura longitud de inserción, interferencia diametral, chaflán y
+  espesor de cabeza. Prueba primero el cierre con la probeta: la fuerza de
+  montaje y la retención dependen de material y proceso; una resina frágil puede
+  agrietarse. Monta y extrae el tapón actuando sobre su aro, nunca sobre el panal.
+
+El adelanto del panal prolonga su aro por detrás. Añade separación física
+respecto al apoyo sin aumentar la profundidad de las celdas. La sección
+longitudinal permite comprobar la posición resultante.
+
+Los apoyos quedan fuera del panal incluso con el desplazamiento radial previsto.
+La referencia de lente sigue siendo una medida aparte: el reborde del visor no
+representa la lente. Comprueba que ninguna pieza llegue a tocarla durante todo
+el juego del cartucho. El paso indicado no predice viñeteo.
+
+Imprime, lava, seca y cura el cartucho por separado. Separar las piezas facilita
+su sustitución y evita un montaje por interferencia, pero no garantiza evitar
+roturas durante el lavado, secado o curado. Comprueba el proceso y la tenacidad
+del material por separado del encaje mecánico.
+
 ## 3. Comprueba el ajuste
 
 Descarga e imprime la probeta antes de fabricar la pieza completa. En acoples
@@ -51,6 +123,10 @@ cilíndricos sencillos reproduce una banda de la entrada, incluido el chaflán.
 En conos, faldas ranuradas o montajes con apoyo conserva toda la longitud de
 acople: acortarla modificaría el contacto o la unión de los sectores. La
 descripción junto al estado del modelo indica la longitud efectiva.
+
+En las construcciones desmontables, la probeta conserva el cuerpo y los apoyos
+completos, pero sustituye el panal por un aro de las mismas medidas. Sirve para
+probar inserción, juegos y retención; no prueba la resistencia de los tabiques.
 
 Las cotas son nominales. Comprueba el encaje con tu visor, material e impresora.
 Las ranuras y el casquillo no calculan deformación ni fuerza de retención; el
@@ -60,8 +136,18 @@ paso óptico por sí solo no permite descartar viñeteo.
 
 Arrastra para girar y usa la rueda o un gesto de pinza para acercar. Las vistas
 Planta y Alzado facilitan comprobar la forma. Puedes ocultar componentes o
-separar el casquillo; estas opciones cambian la vista. Los STL mantienen las
+ver las piezas separadas; estas opciones cambian la vista. Los STL mantienen las
 coordenadas de montaje.
+
+«Solo aristas» oculta las caras y muestra los bordes de las aberturas y los
+cambios de superficie, incluidas las partes ocultas, con un color por componente.
+Elimina las diagonales de triangulación entre caras coplanares y las pequeñas
+facetas del cilindro. Puedes combinarlo con el despiece y la ocultación de piezas.
+La silueta lateral se actualiza al girar la cámara, conservando la forma del
+cilindro sin recuperar sus diagonales. El contorno rojo discontinuo representa
+el reborde del visor, como referencia de montaje: no es otra pieza del conjunto.
+No cambia la geometría ni los STL. Al desactivarlo se recupera la vista sólida
+con la selección anterior de «Aristas».
 
 La sección longitudinal muestra la rejilla, el acople, los apoyos y, cuando se
 ha configurado, el plano de referencia de la lente. Si WebGL no está disponible,
@@ -71,21 +157,22 @@ se utiliza una planta SVG; también puedes solicitarla con `?view=svg`.
 | --- | --- |
 | STL del cuerpo | Pieza rígida completa. |
 | STL del casquillo | Pieza flexible independiente, cuando corresponde. |
+| STL del cartucho / tapón | Piezas desmontables independientes, cuando corresponden. |
 | Conjunto ZIP | Piezas completas, configuración JSON y notas. |
-| Probeta de ajuste | STL de la probeta, o ZIP con cuerpo y casquillo. |
+| Probeta de ajuste | STL o ZIP con todas las piezas necesarias para comprobar el ajuste. |
 | Configuración JSON | Medidas para recuperar la configuración. |
 
 Selecciona milímetros al abrir el STL en el laminador. El acople puede ocupar
 coordenadas Z negativas; coloca la pieza sobre la cama sin cambiar su escala.
-La lente y la abrazadera de referencia no forman parte de las descargas.
+La lente, el reborde del visor y la abrazadera de referencia no forman parte de las descargas.
 
 Las descargas se bloquean al editar y se habilitan cuando termina el cálculo.
 Un modelo anterior puede permanecer visible mientras corriges las medidas.
-Los mensajes indican los campos relacionados; «Revisar…» permite enfocarlos.
+Los mensajes indican los campos relacionados, también dentro de los desplegables; «Revisar…» permite enfocarlos.
 Al pulsar «Actualizar modelo» o importar una configuración inválida, el foco va
 al campo implicado. La validación automática conserva el foco mientras escribes.
 
 Si se supera el límite de celdas o el tiempo de cálculo, aumenta la abertura
-hexagonal o reduce el diámetro. «Restablecer modo» recupera los valores iniciales
+hexagonal o reduce el diámetro. «Restablecer modelo» recupera los valores iniciales
 del montaje activo. Las medidas se conservan durante la sesión; guarda un JSON
 para recuperarlas después. Puedes empezar con uno de los [ejemplos](EJEMPLOS.md).

@@ -21,9 +21,7 @@
         <strong>KILLFLASH</strong>
         <span data-i18n="ui.generator">Generador paramétrico</span>
       </div>
-      <span class="local-badge" data-i18n="ui.tagline">
-        Autonomía en común
-      </span>
+      <span class="local-badge" data-i18n="ui.tagline">Autonomía en común</span>
       <label class="language-control" for="language">
         <span class="language-label" data-i18n="ui.language">Idioma</span>
         <select id="language">
@@ -53,15 +51,15 @@
           </div>
           <form id="parameters" novalidate></form>
           <div class="config-files">
-            <button id="choose-config" type="button" data-i18n="ui.import">Importar configuración JSON (v1 / v2)</button>
-            <input id="import-config" type="file" accept=".json,application/json" hidden aria-label="Importar configuración JSON (v1 / v2)" data-i18n-attrs="aria-label:ui.import">
+            <button id="choose-config" type="button" data-i18n="ui.import">Importar configuración JSON (v1–v4)</button>
+            <input id="import-config" type="file" accept=".json,application/json" hidden aria-label="Importar configuración JSON (v1–v4)" data-i18n-attrs="aria-label:ui.import">
             <p id="import-notice" role="status"></p>
           </div>
         </section>
         <section class="preview-panel" aria-label="Previsualización y exportación" data-i18n-attrs="aria-label:ui.preview">
           <div class="viewer-top">
             <div>
-              <span class="eyebrow" data-i18n="ui.solids">SÓLIDOS REALES</span>
+              <span class="eyebrow" data-i18n="ui.solids">MODELO GENERADO</span>
               <span id="model-state" class="model-state">Preparando geometría</span>
             </div>
             <div class="view-controls" role="group" aria-label="Vista del modelo" data-i18n-attrs="aria-label:ui.views">
@@ -73,11 +71,9 @@
           <div id="viewport">
             <div id="loading" class="loading">
               <span class="spinner"></span>
-              <span data-i18n="ui.loading">Generando y validando…</span>
+              <span data-i18n="ui.loading">Generando la geometría…</span>
             </div>
-            <div id="webgl-error" data-i18n="view.fallback" class="webgl-error" hidden>
-              WebGL no disponible. Proyección SVG de los sólidos; STL disponible tras validar.
-            </div>
+            <div id="webgl-error" data-i18n="view.fallback" class="webgl-error" hidden>WebGL no disponible. Proyección SVG de los sólidos; STL disponible tras validar.</div>
             <div class="viewer-corner">
               Z ↑
               <span>mm</span>
@@ -85,6 +81,10 @@
           </div>
           <div class="viewer-bottom">
             <span data-i18n="ui.gestures">Arrastra para girar · pellizca o usa la rueda para acercar</span>
+            <label class="toggle">
+              <input type="checkbox" id="wireframe">
+              <span data-i18n="ui.wireframe">Solo aristas</span>
+            </label>
             <label class="toggle">
               <input type="checkbox" id="edges" checked>
               <span data-i18n="ui.edges">Aristas</span>
@@ -107,6 +107,20 @@
                 <input type="checkbox" id="show-sleeve" checked>
                 <span data-i18n="ui.sleeve">Casquillo</span>
               </label>
+            </span>
+            <span id="cartridge-controls" hidden>
+              <label>
+                <input type="checkbox" id="show-cartridge" checked>
+                <span data-i18n="ui.cartridge">Cartucho</span>
+              </label>
+            </span>
+            <span id="retainer-controls" hidden>
+              <label>
+                <input type="checkbox" id="show-retainer" checked>
+                <span data-i18n="ui.retainer">Tapón</span>
+              </label>
+            </span>
+            <span id="separated-controls" hidden>
               <label>
                 <input type="checkbox" id="separated">
                 <span data-i18n="ui.separate">Separar piezas</span>
@@ -119,26 +133,22 @@
               </label>
             </span>
           </div>
-          <p class="presentation-note" data-i18n="ui.presentation">
-            Las cotas resumen el conjunto completo. Ocultar o separar componentes solo cambia la
-            vista; los STL conservan las coordenadas nominales. Lente y abrazadera son referencias
-            sin exportación.
-          </p>
+          <p class="presentation-note" data-i18n="ui.presentation">Las cotas resumen el modelo completo, también al mostrar la probeta. Ocultar o separar piezas solo cambia la previsualización 3D/planta; la sección permanece ensamblada. Lente, cara de apoyo del visor y abrazadera son referencias que no se exportan.</p>
           <div class="stats">
             <div>
               <span data-i18n="ui.maxDiameter">Ø MÁXIMO</span>
               <strong id="stat-diameter">—</strong>
             </div>
             <div>
-              <span data-i18n="ui.totalLength">LONGITUD TOTAL</span>
+              <span data-i18n="ui.totalLength">LONGITUD TOTAL DEL CONJUNTO</span>
               <strong id="stat-height">—</strong>
             </div>
             <div>
-              <span data-i18n="ui.apertures">ABERTURAS</span>
+              <span data-i18n="ui.apertures">HUECOS DEL PANAL</span>
               <strong id="stat-cells">—</strong>
             </div>
             <div>
-              <span data-i18n="ui.volume">VOLUMEN MATERIAL</span>
+              <span data-i18n="ui.volume">VOLUMEN DE LAS PIEZAS</span>
               <strong id="stat-volume">—</strong>
             </div>
           </div>
@@ -146,32 +156,21 @@
           <details class="section-view" open>
             <summary data-i18n="ui.section">Sección longitudinal real · plano Y=0</summary>
             <div id="longitudinal"></div>
-            <p data-i18n="ui.sectionHelp">
-              Arriba: extremo libre del acople (Z negativo). Abajo: frente de rejilla (Z positivo).
-              Línea óxido: Z=0; oliva: plano de lente, solo si has proporcionado su posición. Claro:
-              rígido; oliva: casquillo nominal sin comprimir. Los solapes por interferencia no
-              simulan deformación.
-            </p>
+            <p data-i18n="ui.sectionHelp">Sección de las piezas ensambladas, aunque estén ocultas o separadas en 3D. Arriba: parte trasera; abajo: frente. Línea óxido transversal: Z=0, definido en el resumen. Oliva: cuerpo del casquillo o cartucho y referencia de lente si se ha indicado. Óxido: tapón y referencia de la cara frontal del visor. La superposición por interferencia representa dimensiones sin deformar.</p>
           </details>
           <div class="export-row">
             <div>
               <h2 data-i18n="ui.slicer">Piezas para tu laminador</h2>
               <p data-i18n="ui.stlUnits">STL binario · coordenadas en milímetros</p>
             </div>
-            <button id="download" data-export="body" data-i18n="ui.downloadBody" class="download" disabled>
-              STL del cuerpo ↓
-            </button>
+            <button id="download" data-export="body" data-i18n="ui.downloadBody" class="download" disabled>STL del cuerpo ↓</button>
           </div>
           <div class="export-actions">
-            <button id="download-sleeve" data-export="sleeve" data-i18n="ui.downloadSleeve" class="secondary" disabled hidden>
-              STL del casquillo ↓
-            </button>
-            <button id="download-all" data-export="all" data-i18n="ui.downloadAll" class="secondary" disabled>
-              Conjunto de archivos ZIP ↓
-            </button>
-            <button id="download-coupon" data-export="coupon" data-i18n="ui.downloadCoupon" class="secondary" disabled>
-              Descargar probeta de ajuste ↓
-            </button>
+            <button id="download-cartridge" data-export="cartridge" data-i18n="ui.downloadCartridge" class="secondary" disabled hidden>STL del cartucho ↓</button>
+            <button id="download-retainer" data-export="retainer" data-i18n="ui.downloadRetainer" class="secondary" disabled hidden>STL del tapón ↓</button>
+            <button id="download-sleeve" data-export="sleeve" data-i18n="ui.downloadSleeve" class="secondary" disabled hidden>STL del casquillo ↓</button>
+            <button id="download-all" data-export="all" data-i18n="ui.downloadAll" class="secondary" disabled>Conjunto de archivos ZIP ↓</button>
+            <button id="download-coupon" data-export="coupon" data-i18n="ui.downloadCoupon" class="secondary" disabled>Descargar probeta de ajuste ↓</button>
             <button data-export="config" data-i18n="ui.downloadConfig" class="secondary" disabled>Configuración JSON ↓</button>
           </div>
           <p id="model-notes" class="model-notes"></p>

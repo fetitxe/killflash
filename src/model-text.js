@@ -3,34 +3,53 @@ import { createTranslator, formatNumber } from './i18n.js';
 /** Localize presentation metadata; all geometry buffers and parameters are shared. */
 export function localizeModel(model, language) {
   const t = createTranslator(language);
+  const ringTest = model.parameters.construction === 'integral' && !model.parameters.mountLength;
+  const coupon = ringTest ? { key: 'coupon.ring', params: { length: model.coupons[0].bounds.max[2] - model.coupons[0].bounds.min[2] } } : model.couponDescription;
   return {
     ...model,
     components: model.components.map(piece => ({ ...piece, label: t(piece.labelKey) })),
     coupons: model.coupons.map(piece => ({ ...piece, label: t(piece.labelKey) })),
     dimensions: { ...model.dimensions, mode: t(model.dimensions.mode) },
-    notes: model.notes.map(note => t(note.key, note.params)),
-    couponDescription: t(model.couponDescription.key, model.couponDescription.params),
+    notes: model.notes.filter(note => model.parameters.schemaVersion !== 4 || note.key !== 'note.mark').map(note => t(note.key, note.params)),
+    couponDescription: t(coupon.key, coupon.params),
   };
 }
 export function summaryLines(model, language) {
   const t = createTranslator(language), fmt = (n, digits = 2) => formatNumber(n, digits, language);
   const { stats: s, dimensions: d, parameters: p } = model;
-  const lines = [d.mode,
-    t('summary.fit', { kind: t(p.mode === 'insert' ? 'summary.insertFit' : 'summary.outerFit'), entrance: fmt(d.fitEntrance), end: fmt(d.fitEnd) }),
+  const fitKind = t(p.mode === 'insert' ? 'summary.insertFit' : p.mode === 'sleeve' ? 'summary.sleeveFit' : 'summary.outerFit');
+  const lines = [p.schemaVersion === 4 ? t('design.' + p.design) : d.mode,
+    p.shape === 'cone' ? t('summary.fit', { kind: fitKind, entrance: fmt(d.fitEntrance), end: fmt(d.fitEnd) }) : t('summary.fitCylinder', { kind: fitKind, value: fmt(d.fitEntrance) }),
     t('summary.length', { mount: fmt(s.mountLength), height: fmt(s.height), total: fmt(s.totalLength) }),
-    t('summary.skirt', { entrance: fmt(d.skirtOuterEntrance), end: fmt(d.skirtOuterEnd) }),
+    ...(p.mountLength ? [t('summary.skirt', { entrance: fmt(d.skirtOuterEntrance), end: fmt(d.skirtOuterEnd) })] : []),
     t('summary.optical', { opening: fmt(d.opticalFree), closed: s.closedResiduals }),
     t('summary.parts', { parts: model.components.map(c => c.label).join(' + ') })];
+  const detached = p.construction !== 'integral';
+  lines.push(t(!detached ? 'summary.originGrid' : p.schemaVersion !== 4 || p.calculation === 'legacy' ? 'summary.originLegacy' : p.construction === 'visor' ? 'summary.originCaptured' : 'summary.originPlug', { start: fmt(d.gridStart || 0), support: fmt(d.supportZ || 0) }));
   if (p.shape === 'cone') lines.push(t('summary.taper', { angle: fmt(d.taperDegrees) }));
   if (p.stop !== 'none') lines.push(t('summary.stop', { position: fmt(p.stopPosition), thickness: fmt(p.stopThickness), length: fmt(p.mountLength - p.stopPosition) }));
+  if (p.stop !== 'none' && p.shape === 'cone') {
+    const u = p.mode === 'insert' ? p.stopPosition / p.mountLength : 1 - p.stopPosition / p.mountLength;
+    lines.push(t('summary.coneStopDiameter', { diameter: fmt(p.diameter + (p.diameterEnd - p.diameter) * u) }));
+  }
   if (p.mode === 'sleeve') lines.push(t('summary.sleeve', { gap: fmt(p.sleeveFrontGap), innerEntrance: fmt(d.sleeveInnerEntrance), innerEnd: fmt(d.sleeveInnerEnd), outerEntrance: fmt(d.sleeveOuterEntrance), outerEnd: fmt(d.sleeveOuterEnd) }));
-  if (p.lensKnown) lines.push(t('summary.lens', { distance: fmt(p.lensDistance) }));
-  lines.push(t('summary.mark', { height: fmt(p.markHeight, 3), depth: fmt(p.markDepth, 3) }));
+  if (p.lensKnown) lines.push(t(p.schemaVersion === 4 ? (p.lensRecess < 0 ? 'summary.lensSigned' : p.construction === 'retainer' ? 'summary.lensSeatReference' : detached || p.stop !== 'none' ? 'summary.lensReference' : 'summary.lensNominal') : 'summary.lens', { distance: fmt(p.schemaVersion === 4 ? p.lensRecess : p.lensDistance) }));
+  if (p.construction !== 'integral') {
+    if (p.schemaVersion !== 4) lines.push(t(p.construction === 'visor' ? 'option.constructionVisor' : 'option.constructionRetainer'));
+    if (p.construction === 'visor') lines.push(t(p.frontFace === 'flush' ? 'summary.visorReferenceFlush' : 'summary.visorReference'));
+    lines.push(t('summary.cartridge', { diameter: fmt(d.cartridgeDiameter), pocket: fmt(d.pocketDiameter), clearance: fmt(p.cartridgeClearance), axial: fmt(p.cartridgeAxialPlay) }));
+    lines.push(t(p.construction === 'visor' ? 'summary.cartridgeSupport' : 'summary.plugSupport', { z: fmt(d.supportZ), opening: fmt(d.shiftedOpticalFree) }));
+    if (p.lensKnown) lines.push(t('summary.lensGap', { gap: fmt((d.gridStart || 0) + p.lensDistance - (p.construction === 'visor' ? p.cartridgeAxialPlay / 2 : 0)) }));
+    if (p.schemaVersion === 4) lines.push(t('summary.resolvedFrame', { frame: fmt(d.frameActual), start: fmt(d.gridStart), offset: fmt(p.gridStandOff) }));
+    if (p.construction === 'retainer') lines.push(t('summary.retainer', { diameter: fmt(d.plugDiameter), interference: fmt(p.retainerInterference), length: fmt(p.retainerLength), thickness: fmt(p.retainerThickness) }));
+  }
+  if (p.schemaVersion !== 4) lines.push(t('summary.mark', { height: fmt(p.markHeight, 3), depth: fmt(p.markDepth, 3) }));
+  else lines.push(t('summary.resolvedChamfer', { value: fmt(p.chamfer) }));
   return lines;
 }
 export function packageNotes(model, kind, language) {
   const t = createTranslator(language), localized = localizeModel(model, language);
   const description = kind === 'probeta' ? localized.couponDescription : t('export.assembly');
-  return [`Killflash · ALPHA TACTICAL · v2 · ${t(`export.${kind}`)}`, t('export.units'),
+  return [`Killflash · ALPHA TACTICAL · v${model.parameters.schemaVersion} · ${t(`export.${kind}`)}`, t('export.units'),
     description, ...localized.notes, t('export.references'), ''].join('\n');
 }

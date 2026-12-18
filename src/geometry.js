@@ -5,10 +5,10 @@ export const LIMITS = Object.freeze({ hexSize: [0.5, 25], diameter: [5, 150], he
 export const MAX_CANDIDATES = 12000;
 export const MAX_CELLS = 2000;
 
-export function validateParameters(input, { maxDiameter = 150 } = {}) {
+export function validateParameters(input, { maxDiameter = 150, derivedFrame = false } = {}) {
   const p = {};
   for (const [key, [min, limit]] of Object.entries(LIMITS)) {
-    const max = key === 'diameter' ? maxDiameter : limit;
+    const max = key === 'diameter' ? maxDiameter : key === 'rim' && derivedFrame ? Number.MAX_VALUE : limit;
     const value = input[key];
     if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
       throw new ParameterError('error.range', [key], { field: key, min, max });

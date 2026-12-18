@@ -89,7 +89,7 @@ test('branding is derived from geometry and ignores all imported branding settin
   assert.ok(!Object.hasOwn(loaded, 'markHeight')); assert.ok(!Object.hasOwn(loaded, 'markDepth'));
   assert.equal(migrateConfig({ schemaVersion: 2, mode: 'insert' }).config.mark, true);
   assert.equal(migrateConfig({ ...p, mark: false }).config.mark, true);
-  assert.equal(migrateConfig({ ...p, mark: false }).notice.key, 'migration.v2');
+  assert.equal(migrateConfig({ ...p, mark: false }).notice.key, 'migration.v3');
   const baseline = generateAssembly(wasm, config('outer'));
   const tampered = generateAssembly(wasm, { ...p, mark: false, markHeight: 'invalid', markDepth: -999 });
   assert.deepEqual(tampered.components[0].positions, baseline.components[0].positions);
@@ -128,7 +128,7 @@ test('v1 migration retains dimensions and adds the mandatory signature explicitl
     near(model.stats.diameter, legacy.stats.diameter);
     assert.equal(model.stats.cells, 121); near(model.stats.totalLength, 8); allValid(model);
   }
-  assert.throws(() => migrateConfig({ schemaVersion: 3, mode: 'outer' }), { code: 'error.unsupportedVersion' });
+  assert.throws(() => migrateConfig({ schemaVersion: 5, mode: 'outer' }), { code: 'error.unsupportedVersion' });
 });
 
 for (const mode of ['insert', 'outer', 'sleeve', 'slotted']) for (const shape of ['cylinder', 'cone']) {

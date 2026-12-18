@@ -69,6 +69,19 @@ fieldset label:has(input[type=checkbox]){justify-content:flex-start;line-height:
 @media(max-width:720px){.preview-panel{position:static}.workspace{display:flex;flex-direction:column}.settings,.preview-panel{width:100%}.settings{order:0}.preview-panel{order:1}.component-controls{padding:15px}.export-actions{padding:0 18px 10px}.export-actions button{flex:1 1 140px}#longitudinal{height:210px}.dimensions{padding:15px 18px}.stats{gap:6px}.stats strong{font-size:13px}.stats span{font-size:7px}.brand-sub{display:none}}
 
 /* Geometry feedback stays visible while correcting a field. */
+.advanced-options { margin-top: 0; padding: 16px 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.advanced-options > summary { margin: 0; font-size: 13px; }
+.advanced-options[open] > summary { margin-bottom: 20px; }
+.advanced-options > fieldset { border: 0; margin: 0; padding: 0; }
+.advanced-options > fieldset > div { margin-bottom: 18px; }
+.design-description { font-size: 12px; line-height: 1.65; color: var(--alpha-muted); margin: 10px 0 0; }
+.measurement-guide { margin: 0 0 20px; padding: 10px; background: var(--alpha-mineral); border-radius: 8px; }
+.measurement-guide svg { display: block; width: 100%; max-height: 120px; }
+.measurement-guide[data-shape="cone"] svg { max-height: 180px; }
+.measurement-guide figcaption { color: var(--alpha-muted); font-size: 11px; line-height: 1.6; }
+.viewer-bottom { flex-wrap: wrap; gap: 10px 16px; }
+.viewer-bottom > span { flex: 1 1 190px; }
 .model-feedback {
   margin-bottom: 20px;
   padding: 16px 20px;

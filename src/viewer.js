@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PALETTE } from './palette.js';
 import { t } from './i18n.js';
+import { FEATURE_ANGLE, createSilhouetteTopology, writeSilhouette } from './silhouette.js';
 
 export function createViewer(container, onUnavailable = () => {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -15,10 +16,63 @@ export function createViewer(container, onUnavailable = () => {}) {
   scene.add(new THREE.HemisphereLight(PALETTE.mineral, PALETTE.carbon, 2.3));
   const light = new THREE.DirectionalLight(PALETTE.mineral, 3.2); light.position.set(40, -50, 100); scene.add(light);
   const fill = new THREE.DirectionalLight(PALETTE.mineral, 1); fill.position.set(-50, 20, 25); scene.add(fill);
-  let objects = [], model, options = { body: true, sleeve: true, separated: false, clamp: false }, currentView = 'perspective', edgesVisible = true;
-  let disposed = false, frame, extent = 40, center = new THREE.Vector3();
+  let objects = [], model, options = { body: true, sleeve: true, cartridge: true, retainer: true, separated: false, clamp: false }, currentView = 'perspective', edgesVisible = true;
+  let disposed = false, frame, extent = 40, center = new THREE.Vector3(), wireframeVisible = false;
+  const silhouetteCache = new WeakMap(), viewDirection = new THREE.Vector3(), lastDirection = new THREE.Vector3();
+  let silhouetteDirty = true;
+  function stylePiece(mesh) {
+    const data = mesh.userData;
+    if (!data.surfaceMaterial) return;
+    data.surfaceMaterial.visible = !wireframeVisible && !data.outlineOnly;
+    const edge = data.edge;
+    edge.material = wireframeVisible ? edge.userData.inspectionMaterial : edge.userData.solidMaterial;
+    edge.renderOrder = wireframeVisible ? 10 + data.pieceIndex : 0;
+    edge.visible = mesh.visible && (data.outlineOnly || wireframeVisible || (edgesVisible && !data.reference));
+    if (data.silhouette) data.silhouette.visible = mesh.visible && wireframeVisible;
+  }
+  function addReference(reference, outlineOnly = false) {
+    const style = { color: reference.material.color, transparent: true, opacity: 0.6, depthWrite: false, depthTest: false };
+    const material = outlineOnly ? new THREE.LineDashedMaterial({ ...style, dashSize: 0.8, gapSize: 0.5 }) : new THREE.LineBasicMaterial(style);
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(reference.geometry, FEATURE_ANGLE), material);
+    if (outlineOnly) edge.computeLineDistances();
+    edge.position.copy(reference.position); edge.quaternion.copy(reference.quaternion); edge.scale.copy(reference.scale);
+    edge.userData = { solidMaterial: material, inspectionMaterial: material.clone() };
+    reference.userData = { surfaceMaterial: reference.material, pieceIndex: -1, edge, reference: true, outlineOnly };
+    stylePiece(reference); scene.add(reference, edge); objects.push(reference, edge);
+  }
+  function updateSilhouettes() {
+    if (!wireframeVisible) return;
+    camera.getWorldDirection(viewDirection).negate();
+    if (!silhouetteDirty && viewDirection.distanceToSquared(lastDirection) < 1e-12) return;
+    const direction = viewDirection.toArray();
+    for (const mesh of objects) {
+      const data = mesh.userData;
+      if (!data.piece || !mesh.visible) continue;
+      if (!data.silhouette) {
+        let topology = silhouetteCache.get(data.piece.positions);
+        if (!topology) {
+          topology = createSilhouetteTopology(data.piece.positions, data.piece.indices);
+          silhouetteCache.set(data.piece.positions, topology);
+        }
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(topology.points.length), 3).setUsage(THREE.DynamicDrawUsage));
+        const line = new THREE.LineSegments(geometry, data.edge.userData.inspectionMaterial.clone());
+        line.position.copy(mesh.position); line.frustumCulled = false; line.renderOrder = 10 + data.pieceIndex;
+        line.userData.topology = topology; scene.add(line); objects.push(line); data.silhouette = line;
+      }
+      const line = data.silhouette, attribute = line.geometry.getAttribute('position');
+      line.geometry.setDrawRange(0, writeSilhouette(line.userData.topology, direction, attribute.array));
+      attribute.needsUpdate = true;
+    }
+    lastDirection.copy(viewDirection); silhouetteDirty = false;
+  }
   function clear() {
-    for (const object of objects) { scene.remove(object); object.geometry.dispose(); object.material.dispose(); }
+    for (const object of objects) {
+      scene.remove(object); object.geometry.dispose();
+      if (object.userData.inspectionMaterial) {
+        object.userData.solidMaterial.dispose(); object.userData.inspectionMaterial.dispose();
+      } else object.material.dispose();
+    }
     objects = [];
   }
   function size() {
@@ -38,37 +92,48 @@ export function createViewer(container, onUnavailable = () => {}) {
     controls.target.copy(center); camera.lookAt(center); camera.zoom = 1; controls.update(); size();
   }
   function build() {
-    clear(); if (!model) return;
+    clear(); silhouetteDirty = true; if (!model) return;
     const bounds = new THREE.Box3();
-    for (const piece of model.pieces) {
+    for (const [index, piece] of model.pieces.entries()) {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.BufferAttribute(piece.positions, 3)); geometry.setIndex(new THREE.BufferAttribute(piece.indices, 1));
       const flat = geometry.toNonIndexed(); geometry.dispose(); flat.computeVertexNormals();
       const mesh = new THREE.Mesh(flat, new THREE.MeshStandardMaterial({ color: piece.color, roughness: 0.57, metalness: piece.id === 'sleeve' ? 0 : 0.27 }));
-      const edge = new THREE.LineSegments(new THREE.EdgesGeometry(flat, 25), new THREE.LineBasicMaterial({ color: PALETTE.carbon, transparent: true, opacity: 0.45 }));
-      const x = piece.id === 'sleeve' && options.separated ? model.stats.diameter * 1.15 : 0;
-      mesh.position.x = x; edge.position.x = x; mesh.visible = options[piece.id]; edge.visible = mesh.visible && edgesVisible;
+      const edge = new THREE.LineSegments(new THREE.EdgesGeometry(flat, FEATURE_ANGLE), new THREE.LineBasicMaterial({ color: PALETTE.carbon, transparent: true, opacity: 0.45 }));
+      // EdgesGeometry removes coplanar diagonals and small cylindrical facets.
+      // The inspection view hides faces and exposes back edges in each part's color.
+      edge.userData = { solidMaterial: edge.material,
+        inspectionMaterial: new THREE.LineBasicMaterial({ color: piece.color,
+          transparent: true, opacity: 0.85, depthWrite: false, depthTest: false }) };
+      mesh.userData = { surfaceMaterial: mesh.material, pieceIndex: index, edge, piece };
+      const x = options.separated ? index * model.stats.diameter * 1.15 : 0;
+      mesh.position.x = x; edge.position.x = x; mesh.visible = options[piece.id]; stylePiece(mesh);
       scene.add(mesh, edge); objects.push(mesh, edge);
       if (mesh.visible) bounds.expandByObject(mesh);
     }
     const p = model.parameters;
+    if (model.reference && options.body) {
+      const r = model.reference;
+      const reference = new THREE.Mesh(new THREE.RingGeometry(r.innerRadius, r.outerRadius, p.segments), new THREE.MeshBasicMaterial({ color: PALETTE.oxide, transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }));
+      reference.position.z = r.z; addReference(reference, true);
+    }
     if (p.mode === 'slotted' && options.clamp) {
       const t = (p.clampPosition + p.clampWidth / 2) / p.mountLength;
       const radius = (model.dimensions.skirtOuterEntrance + t * (model.dimensions.skirtOuterEnd - model.dimensions.skirtOuterEntrance)) / 2 + 0.4;
       const reference = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, p.clampWidth, 64, 1, true), new THREE.MeshBasicMaterial({ color: PALETTE.oxide, transparent: true, opacity: 0.5, side: THREE.DoubleSide, wireframe: true }));
       reference.rotation.x = Math.PI / 2; reference.position.z = -p.mountLength + p.clampPosition + p.clampWidth / 2;
-      scene.add(reference); objects.push(reference);
+      addReference(reference);
     }
     if (p.lensKnown) {
       const reference = new THREE.Mesh(new THREE.CircleGeometry(model.dimensions.opticalFree / 2, 64), new THREE.MeshBasicMaterial({ color: PALETTE.olive, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }));
-      reference.position.z = -p.lensDistance; scene.add(reference); objects.push(reference);
+      reference.position.z = -p.lensDistance; addReference(reference);
     }
     if (bounds.isEmpty()) { center.set(0, 0, 0); extent = model.stats.diameter; }
     else { bounds.getCenter(center); const s = bounds.getSize(new THREE.Vector3()); extent = Math.max(s.x, s.y, s.z); }
     setView(currentView);
   }
   const observer = new ResizeObserver(size); observer.observe(container);
-  const render = () => { if (disposed) return; controls.update(); renderer.render(scene, camera); frame = requestAnimationFrame(render); };
+  const render = () => { if (disposed) return; controls.update(); updateSilhouettes(); renderer.render(scene, camera); frame = requestAnimationFrame(render); };
   renderer.domElement.addEventListener('webglcontextlost', event => { event.preventDefault(); onUnavailable(); });
   renderer.domElement.addEventListener('keydown', event => {
     if (event.key === '+' || event.key === '=') camera.zoom = Math.min(camera.zoom * 1.15, 8);
@@ -77,6 +142,7 @@ export function createViewer(container, onUnavailable = () => {}) {
   });
   setView('perspective'); render();
   return { setMesh(data) { model = data; build(); }, setView, refreshLabels, setOptions(value) { options = { ...options, ...value }; build(); },
-    setEdges(value) { edgesVisible = value; for (const object of objects) if (object.isLineSegments) object.visible = value && objects[objects.indexOf(object) - 1].visible; },
+    setEdges(value) { edgesVisible = value; objects.forEach(stylePiece); },
+    setWireframe(value) { wireframeVisible = value; silhouetteDirty = true; objects.forEach(stylePiece); },
     dispose() { disposed = true; cancelAnimationFrame(frame); observer.disconnect(); controls.dispose(); clear(); renderer.dispose(); renderer.domElement.remove(); } };
 }

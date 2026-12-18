@@ -7,6 +7,11 @@ inserto interior, un acople exterior, un casquillo independiente o una falda
 ranurada, sobre superficies cilíndricas o cónicas. Incluye previsualización 3D,
 probetas de ajuste y exportación STL en milímetros.
 
+El selector ofrece seis modelos: los cuatro montajes anteriores y dos cartuchos
+desmontables para acople exterior cilíndrico, retenidos por el visor o por un
+tapón a presión. Las medidas habituales están a la vista; los desplegables
+conservan ajustes exactos y opciones automáticas. Los JSON v1–v3 siguen siendo compatibles.
+
 ## Documentación
 
 - [Guía de uso](docs/GUIA_USUARIO.md)
@@ -28,7 +33,7 @@ npm run dev
 | `npm test` | Ejecuta las pruebas geométricas y de exportación. |
 | `npm run build` | Compila la aplicación en `dist/`. |
 | `npm run preview:subpath` | Sirve el build en `http://127.0.0.1:4175/hexa/`. |
-| `npm run examples` | Actualiza `examples/v2/` y genera STL y ZIP en `artifacts/examples/v2/`. |
+| `npm run examples` | Genera STL y ZIP de los ejemplos en `artifacts/examples/v4/`. |
 
 `src/` contiene la aplicación; `tests/`, las pruebas y mallas de referencia.
 La geometría se calcula en el navegador mediante Manifold WASM y se visualiza con

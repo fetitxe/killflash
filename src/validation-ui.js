@@ -5,7 +5,7 @@ export function createValidationFeedback(form, panel, status, actions) {
     for (const input of form.querySelectorAll('[aria-invalid]')) {
       input.removeAttribute('aria-invalid');
       input.removeAttribute('aria-errormessage');
-      const description = (input.getAttribute('aria-describedby') || '').split(' ').filter(id => id && id !== `error-${input.name}`);
+      const description = (input.getAttribute('aria-describedby') || '').split(' ').filter(id => id && id !== `error-${input.name}` && id !== 'status');
       if (description.length) input.setAttribute('aria-describedby', description.join(' '));
       else input.removeAttribute('aria-describedby');
     }
@@ -15,6 +15,8 @@ export function createValidationFeedback(form, panel, status, actions) {
     status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
   }
   function focus(input) {
+    let parent = input.parentElement;
+    while (parent && parent !== form) { if (parent.tagName === 'DETAILS') parent.open = true; parent = parent.parentElement; }
     input.focus({ preventScroll: true });
     const wrapper = input.closest('[data-field]') || input;
     const rect = wrapper.getBoundingClientRect();
@@ -33,9 +35,10 @@ export function createValidationFeedback(form, panel, status, actions) {
     for (const input of controls) {
       const message = document.createElement('p');
       message.id = `error-${input.name}`; message.className = 'field-error'; message.textContent = error.message;
-      input.closest('[data-field]').append(message);
-      input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-errormessage', message.id);
-      input.setAttribute('aria-describedby', [input.getAttribute('aria-describedby'), message.id].filter(Boolean).join(' '));
+      if (input === controls[0]) input.closest('[data-field]').append(message);
+      const messageID = input === controls[0] ? message.id : 'status';
+      input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-errormessage', messageID);
+      input.setAttribute('aria-describedby', [input.getAttribute('aria-describedby'), messageID].filter(Boolean).join(' '));
       const button = document.createElement('button'); button.type = 'button'; button.className = 'error-field';
       button.textContent = t('controls.review', { field: input.labels[0].textContent.trim() });
       button.addEventListener('click', () => focus(input)); actions.append(button);

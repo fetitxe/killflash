@@ -11,14 +11,17 @@ export function svgElement(name, attrs = {}) {
 export function createFallback(container) {
   const svg = svgElement('svg', { class: 'fallback-plan', role: 'img', 'aria-label': t('view.plan') });
   container.append(svg);
-  let model, options = { body: true, sleeve: true, separated: false };
+  let model, options = { body: true, sleeve: true, cartridge: true, retainer: true, separated: false };
   function draw() {
     if (!model) return; svg.replaceChildren(); const radius = model.stats.diameter / 2, margin = radius * 0.2;
     const shift = options.separated && model.pieces.length > 1 ? model.stats.diameter * 1.15 : 0;
-    svg.setAttribute('viewBox', `${-radius - margin} ${-radius - margin} ${2 * (radius + margin) + shift} ${2 * (radius + margin)}`);
-    for (const c of model.pieces) {
+    svg.setAttribute('viewBox', `${-radius - margin} ${-radius - margin} ${2 * (radius + margin) + shift * (model.pieces.length - 1)} ${2 * (radius + margin)}`);
+    // In assembly, draw the frontmost part last: the front lip must cover the
+    // cartridge frame in projection, just as it does in the WebGL view.
+    const pieces = options.separated ? model.pieces : [...model.pieces].sort((a, b) => a.bounds.max[2] - b.bounds.max[2]);
+    for (const [index, c] of pieces.entries()) {
       if (!options[c.id]) continue;
-      const x = c.id === 'sleeve' ? shift : 0;
+      const x = index * shift;
       svg.append(svgElement('path', { d: polygonPath(c.plan), transform: `translate(${x} 0)`, 'fill-rule': 'evenodd', fill: c.color, stroke: PALETTE.carbon, 'stroke-width': radius * 0.002 }));
     }
   }
@@ -34,5 +37,9 @@ export function drawSection(container, model) {
   for (const c of model.pieces) svg.append(svgElement('path', { d: polygonPath(c.longitudinal), 'fill-rule': 'evenodd', fill: c.color, stroke: PALETTE.carbon, 'stroke-width': 0.08 }));
   svg.append(svgElement('line', { x1: -half - 2, x2: half + 2, y1: 0, y2: 0, stroke: PALETTE.oxide, 'stroke-width': 0.15, 'stroke-dasharray': '0.6 0.5' }));
   if (p.lensKnown) svg.append(svgElement('line', { x1: -model.dimensions.opticalFree / 2, x2: model.dimensions.opticalFree / 2, y1: -p.lensDistance, y2: -p.lensDistance, stroke: PALETTE.olive, 'stroke-width': 0.25, 'stroke-dasharray': '0.8 0.5' }));
+  if (model.reference) for (const sign of [-1, 1]) {
+    const r = model.reference;
+    svg.append(svgElement('line', { x1: sign * r.innerRadius, x2: sign * r.outerRadius, y1: r.z, y2: r.z, stroke: PALETTE.oxide, 'stroke-width': 0.3, 'stroke-dasharray': '0.6 0.4' }));
+  }
   container.append(svg);
 }

@@ -1,0 +1,242 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import Module from 'manifold-3d';
+import { defaultsForMode, migrateConfig, validateConfig } from '../src/config.js';
+import { generateAssembly } from '../src/assembly.js';
+import { validateMesh } from '../src/geometry.js';
+import { encodeSTL } from '../src/stl.js';
+import { encodeZIP } from '../src/zip.js';
+import { setLanguage, errorMessage } from '../src/i18n.js';
+import { localizeModel, summaryLines, packageNotes } from '../src/model-text.js';
+
+const wasm = await Module(); wasm.setup();
+const config = (construction, changes = {}) => ({ ...defaultsForMode('outer'), construction, height: 3, ...changes });
+const near = (a, b, tol = 4e-4) => assert.ok(Math.abs(a - b) < tol, `${a} ≠ ${b}`);
+function solid(piece) {
+  return new wasm.Manifold(new wasm.Mesh({ numProp: 3, vertProperties: piece.positions, triVerts: piece.indices }));
+}
+function pointInside(piece, [x, y, z]) {
+  // Independent +X ray/triangle intersections through the final export coordinates.
+  const hits = [];
+  for (let t = 0; t < piece.indices.length; t += 3) {
+    const [a, b, c] = [0, 1, 2].map(k => piece.positions.subarray(piece.indices[t + k] * 3, piece.indices[t + k] * 3 + 3));
+    const by = b[1] - a[1], bz = b[2] - a[2], cy = c[1] - a[1], cz = c[2] - a[2];
+    const det = by * cz - cy * bz;
+    if (Math.abs(det) < 1e-10) continue;
+    const u = ((y - a[1]) * cz - cy * (z - a[2])) / det;
+    const v = (by * (z - a[2]) - (y - a[1]) * bz) / det;
+    const hit = a[0] + u * (b[0] - a[0]) + v * (c[0] - a[0]);
+    if (u >= -1e-8 && v >= -1e-8 && u + v <= 1 + 1e-8 && hit > x) hits.push(hit);
+  }
+  const unique = hits.sort((a, b) => a - b).filter((h, i, a) => !i || h - a[i - 1] > 1e-4);
+  return unique.length % 2 === 1;
+}
+
+for (const construction of ['visor', 'retainer']) {
+  test(`${construction}: separate connected watertight solids, exact STL coordinates and ZIP entries`, () => {
+    const m = generateAssembly(wasm, config(construction));
+    const ids = construction === 'visor' ? ['body', 'cartridge'] : ['body', 'cartridge', 'retainer'];
+    assert.deepEqual(m.components.map(c => c.id), ids); assert.deepEqual(m.coupons.map(c => c.id), ids);
+    for (const c of [...m.components, ...m.coupons]) {
+      assert.ok(validateMesh(c.positions, c.indices) > 0);
+      const bytes = encodeSTL(c.positions, c.indices), view = new DataView(bytes);
+      assert.equal(bytes.byteLength, 84 + 50 * c.triangles);
+      for (let i = 0; i < c.indices.length; i++) for (let k = 0; k < 3; k++) {
+        near(view.getFloat32(84 + Math.floor(i / 3) * 50 + 12 + i % 3 * 12 + k * 4, true), c.positions[c.indices[i] * 3 + k], 1e-10);
+      }
+    }
+    near(m.components[1].bounds.min[2], 0); near(m.components[1].bounds.max[2], 3);
+    const files = m.components.map(c => ({ name: c.id + '.stl', data: encodeSTL(c.positions, c.indices) }));
+    const zip = new Uint8Array(encodeZIP(files));
+    // End-of-central-directory entry count: no optic, lens, screw or helper mesh.
+    assert.equal(new DataView(zip.buffer).getUint16(zip.length - 12, true), ids.length);
+    assert.equal(m.reference !== null, construction === 'visor');
+    assert.equal(m.parameters.schemaVersion, 3);
+  });
+
+  test(`${construction}: positive diametral clearance, independent coupling length and grid depth`, () => {
+    const a = generateAssembly(wasm, config(construction)), b = generateAssembly(wasm, config(construction, { height: 5 }));
+    const c = generateAssembly(wasm, config(construction, { mountLength: 20, clearance: 0.6 }));
+    near(a.dimensions.pocketDiameter - a.dimensions.cartridgeDiameter, 0.2);
+    near(c.dimensions.fitEntrance, 40.6); near(b.stats.totalLength - a.stats.totalLength, 2);
+    near(c.stats.totalLength - a.stats.totalLength, 6);
+    assert.equal(a.stats.cells, b.stats.cells);
+    const d = validateConfig(config(construction)), body = a.components[0];
+    assert.ok(pointInside(body, [d.outerAt(0) - 0.2, 0.037, d.minZ + 3]));
+    assert.ok(!pointInside(body, [d.innerAt(0) - 0.2, 0.037, d.minZ + 3]));
+    assert.ok(!pointInside(body, [d.innerAt(0) + 0.15, 0.037, d.minZ + 0.1]));
+    assert.ok(pointInside(body, [d.innerAt(0) + 0.15, 0.037, d.minZ + 0.8]));
+    assert.ok(!pointInside(body, [d.pocketRadius - 0.05, 0.037, 1.3]));
+    assert.ok(pointInside(body, [d.pocketRadius + 0.05, 0.037, 1.3]));
+    assert.ok(d.cartridgeRadius * d.cos - d.supportRadius - d.drift >= d.p.cartridgeOverlap);
+  });
+
+  test(`${construction}: no part intersections throughout radial/axial play and arbitrary cartridge rotation`, () => {
+    const input = config(construction), d = validateConfig(input), m = generateAssembly(wasm, input);
+    const fixed = m.components.filter(c => c.id !== 'cartridge').map(solid), cart = solid(m.components[1]);
+    const radialTravel = d.pocketRadius * d.cos - d.cartridgeRadius;
+    try {
+      for (const angle of [0, 0.57, 1.23]) for (const z of construction === 'visor' ? [-input.cartridgeAxialPlay / 2, input.cartridgeAxialPlay / 2] : [0, input.cartridgeAxialPlay]) {
+        const rotated = cart.rotate([0, 0, angle]), moved = rotated.translate([radialTravel, 0, z]);
+        try { for (const body of fixed) {
+          const intersection = body.intersect(moved);
+          try { assert.ok(intersection.volume() < 1e-6); } finally { intersection.delete(); }
+        } } finally { moved.delete(); rotated.delete(); }
+      }
+    } finally { cart.delete(); fixed.forEach(s => s.delete()); }
+  });
+
+  test(`${construction}: functional coupons reproduce body surfaces without grid or engraving`, () => {
+    const p = config(construction), m = generateAssembly(wasm, p);
+    const cart = m.components[1], ring = m.coupons[1], body = m.components[0], coupon = m.coupons[0];
+    assert.ok(ring.volume < cart.volume); assert.deepEqual(ring.bounds, cart.bounds);
+    assert.ok(coupon.volume > body.volume); assert.deepEqual(coupon.bounds, body.bounds);
+    assert.equal(m.couponDescription.key, 'coupon.cartridge');
+    const different = generateAssembly(wasm, { ...p, couponLength: 1 });
+    for (let i = 0; i < m.coupons.length; i++) assert.deepEqual(m.coupons[i].positions, different.coupons[i].positions);
+  });
+
+  test(`${construction}: ES/EN export geometry and versioned configuration round-trip are identical`, () => {
+    const input = config(construction);
+    setLanguage('es'); const es = generateAssembly(wasm, input);
+    setLanguage('en'); const en = generateAssembly(wasm, JSON.parse(JSON.stringify(es.parameters)));
+    try {
+      assert.deepEqual(es.parameters, en.parameters);
+      for (const kind of ['components', 'coupons']) for (let i = 0; i < es[kind].length; i++) {
+        assert.deepEqual(encodeSTL(es[kind][i].positions, es[kind][i].indices), encodeSTL(en[kind][i].positions, en[kind][i].indices));
+      }
+      const a = localizeModel(es, 'es'), b = localizeModel(en, 'en');
+      assert.notEqual(a.components[1].label, b.components[1].label);
+      assert.match(summaryLines(b, 'en').join(' '), /axial play/);
+      assert.match(packageNotes(en, 'probeta', 'en'), /open ring/);
+    } finally { setLanguage('es'); }
+  });
+}
+
+test('visor capture has a separate body stop, measured annular bearing and no lens inference', () => {
+  const input = config('visor'), d = validateConfig(input), m = generateAssembly(wasm, input), body = m.components[0];
+  near(m.reference.z, -0.1); near(m.reference.innerRadius, 16.5); near(m.reference.outerRadius, 20);
+  assert.ok(d.cartridgeRadius * d.cos - 16.5 - d.drift >= input.cartridgeOverlap);
+  assert.ok(pointInside(body, [19, 0.037, -0.05])); // own body stop on outer optic rim
+  assert.ok(!pointInside(body, [19, 0.037, -0.3]));
+  assert.ok(pointInside(body, [17, 0.037, 3.5])); // front lip bears only on frame
+  assert.ok(!pointInside(body, [16, 0.037, 3.5]));
+  assert.ok(!m.parameters.lensKnown); assert.ok(m.notes.some(n => n.key === 'note.lensUnknown'));
+  const lens = generateAssembly(wasm, { ...input, lensKnown: true, lensDistance: 15 });
+  for (let i = 0; i < m.components.length; i++) assert.deepEqual(m.components[i].positions, lens.components[i].positions);
+});
+
+test('three-part annular plug has a press-fit shank, entry chamfer and flush-diameter head stop', () => {
+  const input = config('retainer'), d = validateConfig(input), m = generateAssembly(wasm, input), [body, , retainer] = m.components;
+  near(retainer.bounds.min[2], input.height + input.cartridgeAxialPlay);
+  near(retainer.bounds.max[2] - retainer.bounds.min[2], input.retainerLength + input.retainerThickness);
+  near(m.dimensions.plugDiameter - m.dimensions.pocketDiameter, input.retainerInterference);
+  near(m.stats.diameter, m.dimensions.skirtOuterEntrance);
+  assert.ok(!Object.hasOwn(m.dimensions, 'boltCircle'));
+  assert.ok(pointInside(retainer, [d.plugRadius - 0.05, 0.037, d.retainerZ + input.retainerChamfer + 0.2]));
+  assert.ok(!pointInside(retainer, [d.plugRadius - 0.05, 0.037, d.retainerZ + 0.02]));
+  assert.ok(pointInside(retainer, [d.bodyRadius - 0.1, 0.037, d.bodyFront + 0.2]));
+  assert.ok(!pointInside(retainer, [d.bodyRadius - 0.1, 0.037, d.bodyFront - 0.2]));
+  near(body.bounds.max[2], d.bodyFront);
+  const a = solid(body), b = solid(retainer), overlap = a.intersect(b);
+  try {
+    assert.ok(overlap.volume() > 0); // intentional undeformed press-fit overlap
+    const box = overlap.boundingBox();
+    assert.ok(box.min[2] > input.height + input.cartridgeAxialPlay - 1e-5);
+    assert.ok(box.max[2] <= d.bodyFront + 1e-5);
+  } finally { overlap.delete(); b.delete(); a.delete(); }
+});
+
+test('unsupported combinations, interference, insufficient bearings and lens conflicts identify editable fields', () => {
+  const cases = [
+    ['visor', { mode: 'insert' }, 'error.cartridgeMode', 'construction'],
+    ['retainer', { mode: 'slotted' }, 'error.cartridgeMode', 'construction'],
+    ['retainer', { shape: 'cone' }, 'error.cartridgeMode', 'shape'],
+    ['visor', { stop: 'shoulder' }, 'error.cartridgeMode', 'stop'],
+    ['visor', { cartridgeClearance: 0 }, 'error.range', 'cartridgeClearance'],
+    ['retainer', { cartridgeAxialPlay: -0.1 }, 'error.range', 'cartridgeAxialPlay'],
+    ['retainer', { retainerInterference: 0 }, 'error.range', 'retainerInterference'],
+    ['retainer', { retainerLength: 0 }, 'error.range', 'retainerLength'],
+    ['retainer', { retainerChamfer: 1.5 }, 'error.retainerChamfer', 'retainerChamfer'],
+    ['retainer', { retainerChamfer: 0.05 }, 'error.retainerWall', 'retainerChamfer'],
+    ['visor', { frameDepth: 0 }, 'error.range', 'frameDepth'],
+    ['visor', { visorRimOpening: 30 }, 'error.cartridgeSpace', 'visorRimOpening'],
+    ['visor', { visorRimOpening: 35 }, 'error.cartridgeBearing', 'visorRimOpening'],
+    ['retainer', { cartridgeRim: 0.6, cartridgeClearance: 1 }, 'error.cartridgeBearing', 'cartridgeRim'],
+    ['retainer', { lensKnown: true, lensDistance: 0.5 }, 'error.cartridgeLens', 'lensDistance'],
+    ['visor', { lensKnown: true, lensDistance: 0.2, cartridgeAxialPlay: 0.5 }, 'error.cartridgeLens', 'lensDistance'],
+  ];
+  for (const [mode, change, code, field] of cases) assert.throws(() => generateAssembly(wasm, config(mode, change)), e => {
+    assert.equal(e.code, code); assert.ok(e.fields.includes(field));
+    assert.ok(!errorMessage(e, 'en').includes('error.')); return true;
+  });
+});
+
+test('two-part cartridge is centered in its actual axial play and has no coplanar contact in nominal assembly', () => {
+  const p = config('visor'), d = validateConfig(p), m = generateAssembly(wasm, p);
+  near(-d.supportZ, p.cartridgeAxialPlay / 2); near(d.lipZ - p.height, p.cartridgeAxialPlay / 2);
+  const [body, cart] = m.components.map(solid), intersection = body.intersect(cart);
+  try { assert.ok(intersection.isEmpty()); } finally { intersection.delete(); cart.delete(); body.delete(); }
+  // Verify the visible gap from final triangles, not just dimensional metadata.
+  assert.ok(!pointInside(m.components[0], [17, 0.037, p.height + p.cartridgeAxialPlay / 4]));
+  assert.ok(pointInside(m.components[0], [17, 0.037, p.height + p.cartridgeAxialPlay * 3 / 4]));
+});
+
+test('old bolted review JSON is rejected rather than silently converted to a press-fit closure', () => {
+  const old = config('retainer'); delete old.retainerInterference;
+  old.retainerHole = 2.4; old.retainerCount = 3;
+  assert.throws(() => migrateConfig(old), { code: 'error.retainerLegacy' });
+});
+
+test('obsolete rim confirmation flags are ignored on import and never re-exported', () => {
+  const baseline = generateAssembly(wasm, config('visor'));
+  for (const visorRimKnown of [false, true, null, 'obsolete']) {
+    const model = generateAssembly(wasm, { ...config('visor'), visorRimKnown });
+    assert.ok(!Object.hasOwn(model.parameters, 'visorRimKnown'));
+    for (let i = 0; i < model.components.length; i++) {
+      assert.deepEqual(encodeSTL(model.components[i].positions, model.components[i].indices), encodeSTL(baseline.components[i].positions, baseline.components[i].indices));
+    }
+  }
+});
+
+test('legacy configurations migrate explicitly to integral and cannot acquire a new construction by accident', () => {
+  for (const schemaVersion of [1, 2]) {
+    const old = { ...config('visor'), schemaVersion };
+    const result = migrateConfig(old);
+    assert.equal(result.config.construction, 'integral'); assert.equal(result.config.schemaVersion, 3);
+    assert.ok(result.migrated); assert.equal(result.notice.key, 'migration.v' + schemaVersion);
+    if (schemaVersion === 2) {
+      const a = generateAssembly(wasm, old), b = generateAssembly(wasm, { ...old, schemaVersion: 3, construction: 'integral' });
+      assert.deepEqual(a.components[0].positions, b.components[0].positions);
+    }
+  }
+});
+
+test('thin perimeter openings can still be filled in the detachable cartridge', () => {
+  const p = config('retainer');
+  const a = generateAssembly(wasm, p), b = generateAssembly(wasm, { ...p, perimeterPolicy: 'close', residualWidth: 1.5 });
+  assert.ok(b.stats.closedResiduals > 0); assert.equal(a.stats.cells - b.stats.cells, b.stats.closedResiduals);
+  assert.ok(b.components[1].volume > a.components[1].volume);
+  assert.deepEqual(a.components[0].positions, b.components[0].positions);
+});
+
+test('reproducible removable examples remain valid', () => {
+  for (const name of ['visor', 'retainer']) {
+    const p = JSON.parse(fs.readFileSync(new URL(`../examples/v3/cartridge_${name}.json`, import.meta.url)));
+    const m = generateAssembly(wasm, p);
+    assert.equal(m.parameters.construction, name);
+    for (const c of [...m.components, ...m.coupons]) assert.ok(validateMesh(c.positions, c.indices) > 0);
+  }
+});
+
+test('automatic openings and automatic body engraving remain valid at all supported contour resolutions', () => {
+  for (const construction of ['visor', 'retainer']) for (const segments of [96, 192, 384]) {
+    const p = config(construction, { segments, opticalDiameter: 0, height: 0.5 });
+    const m = generateAssembly(wasm, p), d = validateConfig(p);
+    assert.ok(m.dimensions.opticalFree > 30);
+    assert.ok(m.parameters.markHeight <= 0.325 && m.parameters.markDepth > 0);
+    for (const c of [...m.components, ...m.coupons]) assert.ok(validateMesh(c.positions, c.indices) > 0);
+    assert.ok(d.pocketRadius + p.cartridgeBodyWall <= d.bodyRadius * d.cos);
+  }
+});

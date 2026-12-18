@@ -3,6 +3,7 @@ import { createSection, polygonArea, validateMesh } from './geometry.js';
 import { validateConfig, MODES } from './config.js';
 import { manadaSection } from './branding.js';
 import { PALETTE } from './palette.js';
+import { buildCartridge } from './cartridge.js';
 
 /** Every native handle, including transforms and slices, is owned until finally. */
 export function generateAssembly(wasm, input) {
@@ -32,6 +33,7 @@ export function generateAssembly(wasm, input) {
       bounds: solid.boundingBox(), plan, longitudinal };
   }
   try {
+    if (p.construction !== 'integral') return buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, exportPiece });
     const section = createSection(d.gridInput, { maxDiameter: 200 });
     const sheet = subtract(cross([section.outer]), cross(section.holes));
     let body = own(sheet.extrude(p.height));

@@ -1,148 +1,93 @@
 import { ParameterError } from './validation.js';
-import { DEFAULTS, validateParameters } from './geometry.js';
-import { automaticMark } from './branding.js';
-
-export const SCHEMA_VERSION = 2;
-export const MODES = { insert: 'mode.insert', outer: 'mode.outer', sleeve: 'mode.sleeve', slotted: 'mode.slotted' };
-export const V2_DEFAULTS = Object.freeze({
-  ...DEFAULTS, schemaVersion: 2, mode: 'insert', shape: 'cylinder', diameterEnd: 40,
-  mountLength: 0, skirt: 1.6, opticalDiameter: 0, frameDepth: 0, chamfer: 0,
-  stop: 'none', stopPosition: 2, stopThickness: 1, stopOpening: 32, flangeWidth: 2,
-  sleeveThickness: 1.2, innerFit: 0.2, outerFit: 0.2, interference: false,
-  sleeveFrontGap: 1, sleeveLip: false, lipWidth: 1.5, lipThickness: 1,
-  slotCount: 6, slotWidth: 1.2, slotLength: 9, bridge: 2,
-  clampPosition: 2, clampWidth: 4, clampRecess: 0,
-  lensKnown: false, lensDistance: 15,
-  perimeterPolicy: 'clip', residualWidth: 0.8, couponLength: 5,
-  mark: true,
-});
-
-export function defaultsForMode(mode) {
-  if (!Object.hasOwn(MODES, mode)) throw new ParameterError('error.unknownMode', ['mode']);
-  return { ...V2_DEFAULTS, mode, ...(mode === 'insert' ? {} : { mountLength: 14, opticalDiameter: 32, frameDepth: 1, chamfer: 0.4 }) };
+import { migrateConfig as migrateLegacy, validateConfig as validateLegacy } from './legacy-config.js';
+import { DESIGNS, defaultsForDesign, designFor } from './designs.js';
+import { solveCartridge } from './cartridge-solver.js';
+export { MODES, CONFIG_DEFAULTS, defaultsForMode } from './legacy-config.js';
+export { DESIGNS, defaultsForDesign, designFor } from './designs.js';
+export const SCHEMA_VERSION = 4;
+const GROUPS = {
+  optic: ['shape', 'diameter', 'diameterEnd', 'frontFace', 'visorRimOpening', 'visorRimOuter', 'lensRecess'],
+  grid: ['hexSize', 'wall', 'height', 'rim', 'cartridgeRim', 'openingMode', 'opticalDiameter', 'gridStandOff'],
+  body: ['mountLength', 'skirt', 'frameDepth', 'chamferMode', 'chamfer', 'stop', 'stopPosition', 'stopThickness', 'stopOpening', 'shoulderSizing', 'flangeWidth', 'sleeveThickness', 'sleeveFrontGap', 'sleeveLip', 'lipWidth', 'lipThickness', 'slotCount', 'slotWidth', 'slotLength', 'slotSizing', 'bridge', 'clampPosition', 'clampWidth', 'clampRecess', 'clampSizing', 'cartSizing', 'cartDiameter', 'cartridgeOverlap', 'cartridgeBodyWall', 'cartridgeSeat', 'retainerThickness', 'retainerLength', 'retainerChamfer'],
+  fit: ['clearance', 'innerFit', 'outerFit', 'interference', 'cartridgeClearance', 'cartridgeAxialPlay', 'retainerInterference'],
+  printing: ['rotation', 'segments', 'perimeterPolicy', 'residualWidth', 'couponLength'],
+};
+export function serializeConfig(p) {
+  if (p.schemaVersion !== 4) return p;
+  const output = { schemaVersion: 4, design: p.design, calculation: p.calculation };
+  for (const [group, keys] of Object.entries(GROUPS)) output[group] = Object.fromEntries(keys.map(key => [key, p[key]]));
+  output.derived = { mark: true, markHeight: p.markHeight, markDepth: p.markDepth };
+  return output;
 }
-
-/** Version 1 means the original eight parameters, always an interior insert. */
 export function migrateConfig(raw) {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new ParameterError('error.invalidConfig');
-  if (raw.schemaVersion !== undefined && ![1, 2].includes(raw.schemaVersion)) throw new ParameterError('error.unsupportedVersion');
-  if (raw.schemaVersion !== 2) {
-    const result = { ...V2_DEFAULTS };
-    for (const key of Object.keys(DEFAULTS)) if (Object.hasOwn(raw, key)) result[key] = raw[key];
-    return { config: result, migrated: true, notice: { key: 'migration.v1' } };
-  }
-  const result = defaultsForMode(raw.mode);
-  for (const key of Object.keys(V2_DEFAULTS)) if (key !== 'mark' && Object.hasOwn(raw, key)) result[key] = raw[key];
-  return { config: result, migrated: false, notice: { key: 'migration.v2' } };
+  if (raw?.schemaVersion !== 4) return migrateLegacy(raw);
+  if (!Object.hasOwn(DESIGNS, raw.design)) throw new ParameterError('error.design', ['design']);
+  const p = defaultsForDesign(raw.design);
+  const grouped = Object.keys(GROUPS).some(key => Object.hasOwn(raw, key));
+  if (grouped && Object.keys(GROUPS).some(key => !raw[key] || typeof raw[key] !== 'object' || Array.isArray(raw[key]))) throw new ParameterError('error.invalidConfig');
+  const input = grouped ? Object.assign({}, ...Object.keys(GROUPS).map(key => raw[key]), Object.hasOwn(raw, 'calculation') ? { calculation: raw.calculation } : {}) : raw;
+  for (const key of Object.keys(p)) if (!['schemaVersion', 'design', 'mode', 'construction', 'mark'].includes(key) && Object.hasOwn(input, key)) p[key] = input[key];
+  // Earlier v4 files have an independent measured front face and the original solver.
+  if (!Object.hasOwn(input, 'frontFace')) p.frontFace = 'measured';
+  if (!Object.hasOwn(input, 'calculation')) p.calculation = 'resolved';
+  return { config: p, migrated: false, notice: { key: 'migration.v4' } };
 }
-
-function range(p, key, min, max) {
-  if (typeof p[key] !== 'number' || !Number.isFinite(p[key]) || p[key] < min || p[key] > max) throw new ParameterError('error.range', [key], { field: key, min, max });
+export function toEditorConfig(raw) {
+  const migration = migrateConfig(raw);
+  if (raw.schemaVersion === 4) return migration;
+  const old = migration.config, design = designFor(old);
+  const p = { ...defaultsForDesign(design), ...old, schemaVersion: 4, design, calculation: 'legacy',
+    openingMode: old.opticalDiameter === 0 ? 'auto' : 'custom', chamferMode: 'custom',
+    slotSizing: 'custom', clampSizing: 'custom', shoulderSizing: 'custom', cartSizing: 'fixed',
+    frontFace: 'measured', visorRimOuter: old.diameter, gridStandOff: 0 };
+  const reference = old.construction === 'visor' ? -old.cartridgeAxialPlay / 2 : old.construction === 'retainer' ? -old.cartridgeSeat : old.stop !== 'none' ? -old.stopPosition : 0;
+  p.lensRecess = old.lensKnown ? old.lensDistance + reference : null;
+  if (old.construction !== 'integral') {
+    try { p.cartDiameter = 2 * validateLegacy(old).cartridgeRadius; }
+    catch { if (old.opticalDiameter > 0) p.cartDiameter = 2 * (old.opticalDiameter / (2 * Math.cos(Math.PI / old.segments)) + old.cartridgeRim) / Math.cos(Math.PI / old.segments); }
+  }
+  return { config: p, migrated: true, notice: { key: 'migration.editor' } };
+}
+function choice(p, key, values) {
+  if (!values.includes(p[key])) throw new ParameterError('error.choice', [key], { field: key });
 }
 export function validateConfig(input) {
+  if (input?.schemaVersion !== 4) return validateLegacy(input);
   const p = migrateConfig(input).config;
-  if (!Object.hasOwn(MODES, p.mode)) throw new ParameterError('error.unknownMode', ['mode']);
-  if (!['cylinder', 'cone'].includes(p.shape)) throw new ParameterError('error.invalidShape', ['shape']);
-  for (const key of ['interference', 'sleeveLip', 'lensKnown']) if (typeof p[key] !== 'boolean') throw new ParameterError('error.boolean', [key], { field: key });
-  if (![96, 192, 384].includes(p.segments)) throw new ParameterError('error.segments', ['segments']);
-  range(p, 'diameter', 5, 150);
-  range(p, 'diameterEnd', 5, 150);
-  range(p, 'mountLength', 0, 60);
-  range(p, 'skirt', 0.4, 8);
-  range(p, 'opticalDiameter', 0, 145);
-  range(p, 'frameDepth', 0, 10);
-  range(p, 'chamfer', 0, 3);
-  range(p, 'clearance', 0, 3);
-  range(p, 'couponLength', 1, 15);
-  if (!['clip', 'close'].includes(p.perimeterPolicy)) throw new ParameterError('error.perimeter', ['perimeterPolicy']);
-  range(p, 'residualWidth', 0.1, 5);
-  const isInsert = p.mode === 'insert', flexible = p.mode === 'sleeve';
-  if (!isInsert && p.mountLength < 3) throw new ParameterError('error.exteriorLength', ['mountLength']);
-  if (p.shape === 'cone' && p.mountLength < 1) throw new ParameterError('error.coneLength', ['mountLength']);
-  if (p.chamfer && (!p.mountLength || p.chamfer >= p.mountLength / 2)) throw new ParameterError('error.chamferLength', ['chamfer', 'mountLength']);
-  if (p.lensKnown) range(p, 'lensDistance', 0.2, 200);
-  let sleeveInnerEntrance, sleeveInnerEnd, sleeveOuterEntrance, sleeveOuterEnd;
-  const end = p.shape === 'cone' ? p.diameterEnd : p.diameter;
-  let fitEntrance = isInsert ? p.diameter - p.clearance : p.diameter + p.clearance;
-  let fitEnd = isInsert ? end - p.clearance : end + p.clearance;
-  if (flexible) {
-    range(p, 'sleeveThickness', 0.4, 6);
-    range(p, 'innerFit', -2, 3);
-    range(p, 'outerFit', -2, 3);
-    range(p, 'sleeveFrontGap', 0.3, p.mountLength - 1);
-    if (p.chamfer > p.sleeveThickness - 0.25 || p.chamfer >= (p.mountLength - p.sleeveFrontGap) / 2) throw new ParameterError('error.sleeveChamfer', ['chamfer', 'sleeveThickness', 'sleeveFrontGap', 'mountLength']);
-    if ((p.innerFit < 0 || p.outerFit < 0) && !p.interference) throw new ParameterError('error.interferenceRequired', ['interference', 'innerFit', 'outerFit']);
-    sleeveInnerEntrance = p.diameter + p.innerFit; sleeveInnerEnd = end + p.innerFit;
-    sleeveOuterEntrance = sleeveInnerEntrance + 2 * p.sleeveThickness;
-    sleeveOuterEnd = sleeveInnerEnd + 2 * p.sleeveThickness;
-    fitEntrance = sleeveOuterEntrance + p.outerFit; fitEnd = sleeveOuterEnd + p.outerFit;
-    if (Math.min(sleeveInnerEntrance, sleeveInnerEnd, fitEntrance, fitEnd) <= 0) throw new ParameterError('error.fitDiameter', ['innerFit', 'outerFit', 'diameter', 'diameterEnd']);
-    if (p.outerFit <= -2 * p.sleeveThickness) throw new ParameterError('error.sleeveWall', ['outerFit', 'sleeveThickness']);
-    if (p.sleeveLip) {
-      range(p, 'lipWidth', 0.3, 5);
-      range(p, 'lipThickness', 0.4, 4);
-      if (p.lipThickness > p.mountLength - p.sleeveFrontGap) throw new ParameterError('error.lipLength', ['lipThickness', 'sleeveFrontGap', 'mountLength']);
-      if (p.lipWidth <= p.outerFit / (2 * Math.cos(Math.PI / p.segments)) + p.chamfer + 0.2) throw new ParameterError('error.lipReach', ['lipWidth', 'outerFit', 'chamfer']);
-    }
-  }
-  // New exterior bores are specified across flats; insert OD remains at vertices,
-  // preserving v1 exactly. See architecture for polygon tolerances.
-  const cos = Math.cos(Math.PI / p.segments);
-  const fitAt = z => {
-    const u = p.mountLength ? Math.max(0, Math.min(1, (z + p.mountLength) / p.mountLength)) : 1;
-    return isInsert ? fitEnd + (fitEntrance - fitEnd) * u : fitEntrance + (fitEnd - fitEntrance) * u;
-  };
-  const innerAt = z => isInsert ? fitAt(z) / 2 * cos - p.skirt : fitAt(z) / (2 * cos);
-  const outerAt = z => isInsert ? fitAt(z) / 2 : (innerAt(z) + p.skirt) / cos;
-  if (p.mountLength && Math.min(innerAt(-p.mountLength), innerAt(0)) <= 0.3) throw new ParameterError('error.skirtBore', ['skirt', 'diameter', 'diameterEnd', 'clearance']);
-  if (p.chamfer > p.skirt - 0.25) throw new ParameterError('error.chamferWall', ['chamfer', 'skirt']);
-  const radius = outerAt(0);
-  const maxOpeningRadius = radius * cos - p.rim;
-  // Nest the clipping polygon within the inscribed bore circle. This preserves
-  // the optical path throughout the cone and avoids coincident cutter edges.
-  let autoRadius = p.mountLength ? Math.min(maxOpeningRadius, innerAt(-p.mountLength) * cos, innerAt(0) * cos) : maxOpeningRadius;
-  if (flexible) autoRadius = Math.min(autoRadius, Math.min(sleeveInnerEntrance, sleeveInnerEnd) / 2);
-  if (p.stop === 'shoulder') autoRadius = Math.min(autoRadius, p.stopOpening / 2);
-  const openingRadius = p.opticalDiameter === 0 ? autoRadius : p.opticalDiameter / (2 * cos);
-  // Validate the original fields using the derived grid diameter without changing their semantics.
-  const gridInput = { ...p, diameter: radius * 2 + p.clearance, openingRadius };
-  // Derived outside diameter may exceed the 150 mm limit on the measured surface.
-  validateParameters(gridInput, { maxDiameter: 200 });
-  if (openingRadius > maxOpeningRadius + 1e-7) throw new ParameterError('error.opticalFrame', ['opticalDiameter', 'rim', 'diameter']);
-  if (p.mountLength && openingRadius > Math.min(innerAt(-p.mountLength), innerAt(0)) * cos + 1e-7) throw new ParameterError('error.opticalSkirt', ['opticalDiameter', 'skirt', 'diameter', 'diameterEnd']);
-  if (p.hexSize / Math.sqrt(3) > openingRadius * cos) throw new ParameterError('error.centralCell', ['hexSize', 'opticalDiameter']);
-  const opticalFree = 2 * openingRadius * cos;
-  if (p.mountLength && Math.min(innerAt(-p.mountLength), innerAt(0)) * 2 * cos < opticalFree - 1e-7) throw new ParameterError('error.skirtOptical', ['opticalDiameter', 'skirt']);
-  if (flexible && Math.min(sleeveInnerEntrance, sleeveInnerEnd) * cos < opticalFree - 1e-7) throw new ParameterError('error.sleeveOptical', ['opticalDiameter', 'innerFit', 'diameter', 'diameterEnd']);
-  if (!['none', 'shoulder', 'flange'].includes(p.stop)) throw new ParameterError('error.invalidStop', ['stop']);
-  if (p.stop !== 'none') {
-    if ((isInsert && p.stop !== 'flange') || (!isInsert && p.stop !== 'shoulder')) throw new ParameterError('error.stopMode', ['stop']);
-    range(p, 'stopPosition', 0.4, p.mountLength);
-    range(p, 'stopThickness', 0.4, 5);
-    if (p.stopThickness > p.stopPosition) throw new ParameterError('error.stopLength', ['stopThickness', 'stopPosition', 'mountLength']);
-    if (p.stopPosition > p.mountLength - p.chamfer) throw new ParameterError('error.stopChamfer', ['stopPosition', 'chamfer', 'mountLength']);
-    if (p.stop === 'shoulder') {
-      range(p, 'stopOpening', 1, 145);
-      const available = Math.min(innerAt(-p.stopPosition), innerAt(-p.stopPosition + p.stopThickness)) * 2 * cos;
-      if (p.stopOpening < opticalFree - 1e-7 || p.stopOpening > available - 0.6) throw new ParameterError('error.shoulderOpening', ['stopOpening', 'opticalDiameter']);
-      if (flexible && p.sleeveFrontGap < p.stopPosition + 0.2) throw new ParameterError('error.shoulderSleeve', ['sleeveFrontGap', 'stopPosition']);
-    } else range(p, 'flangeWidth', 0.4, 8);
-    if (p.lensKnown && p.lensDistance >= p.stopPosition - p.stopThickness && p.lensDistance <= p.stopPosition) throw new ParameterError('error.lensStop', ['lensDistance', 'stopPosition', 'stopThickness']);
-  }
+  choice(p, 'calculation', ['legacy', 'resolved', 'housing']); choice(p, 'openingMode', ['auto', 'custom']);
+  choice(p, 'frontFace', ['flush', 'measured']);
+  if (p.construction === 'visor' && p.frontFace === 'flush') p.visorRimOuter = p.diameter;
+  choice(p, 'chamferMode', ['auto', 'custom']); choice(p, 'slotSizing', ['auto', 'custom']);
+  choice(p, 'clampSizing', ['auto', 'custom']); choice(p, 'shoulderSizing', ['auto', 'custom']);
+  if (p.openingMode === 'custom' && (!Number.isFinite(p.opticalDiameter) || p.opticalDiameter <= 0)) throw new ParameterError('error.range', ['opticalDiameter'], { field: 'opticalDiameter', min: 0.2, max: 145 });
+  const minimumRecess = p.calculation === 'legacy' ? -60 : 0;
+  if (p.lensRecess !== null && (!Number.isFinite(p.lensRecess) || p.lensRecess < minimumRecess || p.lensRecess > 200)) throw new ParameterError('error.range', ['lensRecess'], { field: 'lensRecess', min: minimumRecess, max: 200 });
+  if (p.construction !== 'integral') return solveCartridge(p);
+  if (p.calculation !== 'legacy' && p.lensRecess === 0) throw new ParameterError('error.lensContact', ['lensRecess']);
+  const raw = { ...p, schemaVersion: 3, opticalDiameter: p.openingMode === 'auto' ? 0 : p.opticalDiameter };
+  if (p.shape === 'cylinder') raw.diameterEnd = p.diameter;
+  if (p.perimeterPolicy === 'clip') raw.residualWidth = 0.8;
+  raw.lensKnown = p.calculation === 'legacy' && p.lensRecess !== null;
+  const reference = p.stop !== 'none' ? -p.stopPosition : 0;
+  raw.lensDistance = p.lensRecess !== null ? p.lensRecess - reference : 15;
+  if (p.chamferMode === 'auto') raw.chamfer = p.mountLength ? Math.max(0, Math.min(0.4, p.skirt - 0.25, p.mountLength / 4, ...(p.mode === 'sleeve' ? [p.sleeveThickness - 0.25, (p.mountLength - p.sleeveFrontGap) / 4] : []))) : 0;
   if (p.mode === 'slotted') {
-    range(p, 'slotCount', 2, 16);
-    if (!Number.isInteger(p.slotCount)) throw new ParameterError('error.slotInteger', ['slotCount']);
-    range(p, 'slotWidth', 0.4, 5); range(p, 'slotLength', p.slotWidth, 55);
-    range(p, 'bridge', 1, 10);
-    if (p.slotLength > p.mountLength - p.bridge) throw new ParameterError('error.slotBridge', ['slotLength', 'bridge', 'mountLength']);
-    if (p.slotWidth + 0.8 >= 2 * Math.PI * Math.min(innerAt(-p.mountLength), innerAt(0)) / p.slotCount) throw new ParameterError('error.slotSector', ['slotWidth', 'slotCount', 'diameter', 'diameterEnd']);
-    range(p, 'clampPosition', 0, p.mountLength);
-    range(p, 'clampWidth', 0.5, 15); range(p, 'clampRecess', 0, p.skirt - 0.4);
-    if (p.clampPosition < p.chamfer || p.clampPosition + p.clampWidth > p.slotLength - p.slotWidth / 2) throw new ParameterError('error.clampZone', ['clampPosition', 'clampWidth', 'slotLength', 'slotWidth', 'chamfer']);
-    if (p.stop !== 'none' && p.stopPosition > p.mountLength - p.slotLength - 0.2) throw new ParameterError('error.stopSlots', ['stopPosition', 'slotLength', 'mountLength']);
+    if (p.slotSizing === 'auto') raw.slotLength = Math.min(55, p.mountLength - p.bridge);
+    if (p.clampSizing === 'auto') raw.clampPosition = (raw.chamfer + raw.slotLength - p.slotWidth / 2 - p.clampWidth) / 2;
   }
-  Object.assign(p, automaticMark({ height: p.height, radius, openingRadius, cos }));
-  return { p, gridInput, fitEntrance, fitEnd, fitAt, innerAt, outerAt, openingRadius, opticalFree,
-    sleeveInnerEntrance, sleeveInnerEnd, sleeveOuterEntrance, sleeveOuterEnd,
-    totalLength: p.mountLength + p.height + p.frameDepth + (flexible && p.sleeveLip ? p.lipThickness : 0), cos };
+  if (p.stop === 'shoulder' && p.shoulderSizing === 'auto') {
+    const base = validateLegacy({ ...raw, stop: 'none', lensKnown: false, opticalDiameter: 0 });
+    raw.stopOpening = 2 * base.cos * Math.min(base.innerAt(-p.stopPosition), base.innerAt(-p.stopPosition + p.stopThickness)) - 0.6;
+  }
+  try {
+    const d = validateLegacy(raw);
+    d.p = { ...p, ...d.p, schemaVersion: 4, design: p.design, calculation: p.calculation,
+      openingMode: p.openingMode, opticalDiameter: p.opticalDiameter, lensRecess: p.lensRecess,
+      lensKnown: p.lensRecess !== null, lensDistance: raw.lensDistance,
+      diameterEnd: p.diameterEnd, residualWidth: p.residualWidth };
+    return d;
+  } catch (error) {
+    if (error.fields?.includes('lensDistance')) error.fields = error.fields.map(k => k === 'lensDistance' ? 'lensRecess' : k);
+    throw error;
+  }
 }

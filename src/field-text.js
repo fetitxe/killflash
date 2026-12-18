@@ -1,0 +1,71 @@
+import { createTranslator, getLanguage, errorMessage } from './i18n.js';
+
+export const MEASUREMENT_SYMBOLS = Object.freeze({ diameter: 'A', diameterEnd: 'A2', visorRimOuter: 'B', visorRimOpening: 'C', mountLength: 'L', stopPosition: 'P' });
+export const measurementSymbols = p => ({ ...MEASUREMENT_SYMBOLS, diameter: p.shape === 'cone' ? 'A1' : 'A' });
+
+/** One definition for form labels, measurement drawings and error field names. */
+export function fieldPresentation(field, p, language = getLanguage()) {
+  const t = createTranslator(language), integral = p.construction === 'integral';
+  let labelKey = field.label, hintKey = field.hint;
+  switch (field.key) {
+    case 'diameter':
+      labelKey = p.shape === 'cone' ? (p.mode === 'insert' ? 'controls.diameterInsertEntrance' : 'controls.diameterOuterEntrance') : p.mode === 'insert' ? 'controls.diameterInsert' : 'controls.diameterOuter';
+      hintKey = p.shape === 'cone' ? (p.mode === 'insert' ? 'hint.coneInsertEntrance' : 'hint.coneOuterEntrance') : (p.mode === 'insert' ? 'hint.mountBore' : 'hint.mountOutside');
+      if (p.shape === 'cone' && p.stop !== 'none') {
+        labelKey = p.mode === 'insert' ? 'controls.nominalInsertEntrance' : 'controls.nominalOuterEntrance';
+        hintKey = 'hint.coneStopEntrance';
+      }
+      break;
+    case 'diameterEnd':
+      labelKey = p.mode === 'insert' ? 'controls.endInsert' : 'controls.endOuter';
+      hintKey = p.mode === 'insert' ? 'hint.coneInsertEnd' : 'hint.coneOuterEnd';
+      if (p.shape === 'cone' && p.stop !== 'none') {
+        labelKey = p.mode === 'insert' ? 'controls.nominalInsertEnd' : 'controls.nominalOuterEnd';
+        hintKey = 'hint.coneStopEnd';
+      }
+      break;
+    case 'clearance': hintKey = p.shape === 'cone' ? (p.mode === 'insert' ? 'hint.insertConeClearance' : 'hint.outerConeClearance') : p.mode === 'insert' ? 'hint.insertClearance' : 'hint.outerClearance'; break;
+    case 'mountLength': hintKey = integral ? (p.mode === 'insert' ? 'hint.insertLength' : 'hint.outerLength') : 'hint.cartridgeMountLength'; break;
+    case 'frameDepth':
+      if (p.construction === 'visor') { labelKey = 'field.cartridgeFrontLip'; hintKey = 'hint.cartridgeFrontLip'; }
+      break;
+    case 'lensRecess':
+      labelKey = p.construction === 'retainer' ? 'field.lensSeatReference' : !integral || p.stop !== 'none' ? 'field.lensRecess' : 'field.lensNominal';
+      hintKey = p.construction === 'retainer' ? 'hint.lensSeatReference' : !integral ? 'hint.lensFrontReference' : p.stop !== 'none' ? 'hint.lensStopReference' : 'hint.lensNominal';
+      break;
+    case 'cartSizing': hintKey = p.construction === 'visor' ? (p.calculation === 'housing' ? 'hint.cartSizingVisor' : 'hint.cartSizingVisorPrevious') : 'hint.cartSizingPlug'; break;
+    case 'frontFace': hintKey = p.frontFace === 'flush' && Number.isFinite(p.diameter) ? 'hint.frontFaceFlush' : 'hint.frontFace'; break;
+  }
+  const symbol = measurementSymbols(p)[field.key], name = t(labelKey);
+  let hint = hintKey ? t(hintKey, { diameter: p.diameter }) : '';
+  if (field.key === 'lensRecess' && p.calculation === 'legacy') hint += ' ' + t('hint.legacyLensDirection');
+  return { field: field.key, symbol, labelKey, hintKey, label: symbol ? `${symbol} · ${name}` : name, hint };
+}
+
+export function groupLabel(key, p, language = getLanguage()) {
+  const t = createTranslator(language);
+  if (key === 'group.reference') return t(p.construction === 'integral' ? 'group.optics' : 'group.reference');
+  if (key === 'group.mountLength') return t(p.construction === 'visor' ? 'group.bodyEntry' : p.construction === 'retainer' ? 'group.plugMount' : p.mode === 'slotted' ? 'group.slots' : p.mode === 'sleeve' ? 'group.linerEntry' : key);
+  return t(key);
+}
+
+export function measurementGuideData(p, language = getLanguage()) {
+  const t = createTranslator(language);
+  const fields = p.shape === 'cone' ? ['diameter', 'diameterEnd', 'mountLength'] : p.construction === 'visor' ? (p.frontFace === 'flush' ? ['diameter', 'visorRimOpening'] : ['diameter', 'visorRimOuter', 'visorRimOpening']) : ['diameter'];
+  if (p.shape === 'cone' && p.stop !== 'none') fields.push('stopPosition');
+  return { measurements: fields.map(key => fieldPresentation({ key, label: 'field.' + key }, p, language)),
+    caption: t(p.shape === 'cone' ? (p.stop !== 'none' ? 'guide.coneWithStop' : 'guide.cone') : p.construction === 'visor' && p.frontFace === 'flush' ? 'guide.flushFace' : 'guide.measured'),
+    orientation: p.shape === 'cone' ? t(p.mode === 'insert' ? 'guide.coneInsert' : 'guide.coneOuter') : '' };
+}
+
+export function fieldErrorMessage(error, p, fields, language = getLanguage()) {
+  const labels = Object.fromEntries(fields.map(field => [field.key, fieldPresentation(field, p, language).label]));
+  const calculated = { slotLength: p.slotSizing === 'auto', clampPosition: p.clampSizing === 'auto', chamfer: p.chamferMode === 'auto', stopOpening: p.shoulderSizing === 'auto' };
+  const describe = issue => ({ ...issue,
+    ...(issue?.code === 'error.range' && calculated[issue?.params?.field] ? { code: 'error.computedRange' } : {}),
+    ...(issue?.code === 'error.bearingSpace' && p.construction === 'visor' ? { code: p.frontFace === 'flush' ? 'error.flushBearingSpace' : 'error.frontBearingSpace' } : {}),
+    ...(issue?.code === 'error.frontSurface' && p.frontFace === 'flush' ? { code: 'error.frontSurfaceFlush' } : {}),
+    params: { ...issue?.params, ...(issue?.params?.field ? { field: labels[issue.params.field] || issue.params.field } : {}) },
+    ...(issue?.cause ? { cause: describe(issue.cause) } : {}) });
+  return errorMessage(describe(error), language);
+}

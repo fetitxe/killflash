@@ -28,7 +28,7 @@ test('ES and EN cover the same keys, placeholders, controls and static page cont
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   keys.push(...[...html.matchAll(/data-i18n="([^"]+)"/g)].map(m => m[1]));
   for (const [, attrs] of html.matchAll(/data-i18n-attrs="([^"]+)"/g)) keys.push(...attrs.split(' ').map(a => a.split(':')[1]));
-  for (const name of ['main.js', 'geometry.js', 'config.js', 'assembly.js', 'viewer.js', 'fallback.js', 'model-text.js', 'controls.js', 'validation-ui.js']) {
+  for (const name of ['main.js', 'geometry.js', 'config.js', 'legacy-config.js', 'cartridge-solver.js', 'assembly.js', 'cartridge-config.js', 'cartridge.js', 'viewer.js', 'fallback.js', 'model-text.js', 'controls.js', 'validation-ui.js', 'measurement-guide.js', 'field-text.js']) {
     const source = fs.readFileSync(new URL('../src/' + name, import.meta.url), 'utf8');
     keys.push(...[...source.matchAll(/['"]((?:error|state|status|note|coupon|view|migration|piece|summary|export|controls|formula)\.[\w]+)['"]/g)].map(m => m[1]));
   }
@@ -76,7 +76,7 @@ test('formatted values and serialized validation errors use the selected languag
   assert.match(errorMessage(issue, 'es'), /entre 0,5 y 25/);
   assert.match(errorMessage(issue, 'en'), /between 0.5 and 25/);
   assert.deepEqual(issue.fields, ['hexSize']);
-  assert.match(errorMessage({ code: 'error.import', cause: issue }, 'en'), /^Import failed: Hexagon/);
+  assert.match(errorMessage({ code: 'error.import', cause: issue }, 'en'), /^Import failed: Clear hexagon/);
   assert.match(errorMessage({ code: 'error.import', cause: issue }, 'es'), /^No se pudo importar: Abertura/);
   assert.match(errorMessage(new Error('Untranslated kernel detail'), 'en'), /^The part could not be generated/);
   assert.match(translate('en', migrateConfig({ diameter: 40 }).notice.key), /internal insert/);

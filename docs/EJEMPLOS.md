@@ -1,8 +1,8 @@
 # Ejemplos
 
 Descarga un JSON de la tabla y ábrelo con «Importar configuración JSON» en la
-aplicación. Las medidas están en milímetros. Cada ejemplo incluye un apoyo,
-una pestaña o un rebaje para mostrar las opciones del montaje.
+aplicación. Las medidas están en milímetros. Los ejemplos muestran apoyos,
+pestañas, rebajes y cartuchos con separación axial.
 
 | Montaje | Cilíndrico | Cónico | Acople L | Rejilla H | Marco F | Longitud total | Piezas |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -19,12 +19,48 @@ Las probetas de estos ejemplos conservan toda la longitud de acople. Para una
 probeta corta, utiliza un acople exterior cilíndrico sin apoyo y ajusta su
 longitud solicitada.
 
+## Ejemplos v4
+
+Estos archivos usan el selector de seis modelos, paso libre y chaflán automáticos.
+Comparten Ø de montaje 40, abertura hexagonal 3,5, pared 0,6 y profundidad 3.
+
+| Modelo | JSON | Particularidades | Longitud total | Aberturas |
+| --- | --- | --- | ---: | ---: |
+| Inserto | [JSON](../examples/v4/insert.json) | Acople 12, reborde exterior y marco axial 1. | 16 | 85 |
+| Exterior | [JSON](../examples/v4/outer.json) | Acople 14 y hombro con paso derivado. | 18 | 109 |
+| Casquillo | [JSON](../examples/v4/sleeve.json) | Casquillo 1,2 y pestaña de posicionamiento. | 19 | 109 |
+| Ranurado | [JSON](../examples/v4/slotted.json) | Banda 4 y rebaje 0,4; ranuras y posición automáticas. | 18 | 109 |
+| Dos piezas | [JSON](../examples/v4/captured.json) | Reborde Ø exterior 39 e interior 33; adelanto 2; lente a 4 del apoyo. | 20,2 | 73 |
+| Tres piezas | [JSON](../examples/v4/plug.json) | Adelanto 2; lente a 4 del apoyo; tapón con interferencia 0,1. | 24 | 91 |
+
+Los ejemplos v2 de la tabla anterior y v3 de la siguiente permiten comprobar la
+compatibilidad de importación con sus referencias originales.
+
+## Cartuchos v3
+
+Estos ejemplos usan acople exterior rígido cilíndrico, diámetro de visor 40,
+holgura de acople 0,2, L=14, falda 1,6 y chaflán 0,4. El panal tiene abertura
+3,5, pared 0,6, profundidad H=3 y paso óptico 32. Su aro mide 1,2 radialmente;
+la holgura diametral del cartucho es 0,2 y su juego axial, 0,2. Son medidas
+reproducibles para explorar la construcción, no medidas verificadas en un visor.
+
+| Construcción | Configuración | Medidas particulares | Longitud total |
+| --- | --- | --- | ---: |
+| Cuerpo + cartucho retenido por visor | [JSON](../examples/v3/cartridge_visor.json) | Reborde rígido medido Ø interior 33 y exterior 40; labio frontal F=1. | 18,2 |
+| Cuerpo + cartucho + tapón a presión | [JSON](../examples/v3/cartridge_retainer.json) | Asiento 1; inserción del tapón 3; cabeza 0,8; interferencia diametral 0,1; chaflán 0,3. | 22 |
+
+Comprueba primero la probeta de cada conjunto: sustituye el panal por un aro y
+conserva los apoyos y las holguras. Para contrastar la resistencia al lavado,
+imprime además un cartucho pequeño con el mismo espesor y profundidad de celdas,
+registrando exposición, líquido y duración del lavado, secado y retirada de
+soportes. La probeta de encaje por sí sola no comprueba ese comportamiento.
+
 ## Regenerar los archivos
 
 ```sh
 npm run examples
 ```
 
-El comando actualiza las configuraciones en `examples/v2/` y genera STL, probetas,
-ZIP y resultados en `artifacts/examples/v2/`. Cada ZIP del generador de ejemplos
+El comando lee `examples/v2/`, `examples/v3/` y `examples/v4/` y genera
+STL, probetas, ZIP y resultados en `artifacts/examples/v4/`. Cada ZIP del generador de ejemplos
 incluye la pieza completa y su probeta; en la interfaz se descargan por separado.

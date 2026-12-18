@@ -1,7 +1,7 @@
 export const WEBSITE_ID = '30a26dac-a732-45a4-aa40-129d2b02a03e';
 const SCRIPT_URL = 'https://cloud.umami.is/script.js';
 const MODES = new Set(['insert', 'outer', 'sleeve', 'slotted']);
-const DOWNLOADS = { body: ['stl'], sleeve: ['stl'], assembly: ['zip'], coupon: ['stl', 'zip'], config: ['json'] };
+const DOWNLOADS = { body: ['stl'], sleeve: ['stl'], cartridge: ['stl'], retainer: ['stl'], assembly: ['zip'], coupon: ['stl', 'zip'], config: ['json'] };
 const CATEGORIES = new Set(['configuration', 'geometry', 'timeout', 'worker', 'import']);
 
 export function shouldTrack({ production, location, navigator = {} }) {

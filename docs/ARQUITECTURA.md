@@ -8,21 +8,35 @@ la previsualización y las descargas.
 | --- | --- |
 | `geometry.js` | Patrón hexagonal, recorte, anchura de huecos y validación de mallas. |
 | `i18n.js`, `locales/`, `model-text.js` | Diccionarios ES/EN, formatos y textos del modelo. |
-| `config.js` | Parámetros, compatibilidad del JSON y dimensiones derivadas. |
+| `config.js`, `designs.js` | Productos, esquema v4, resolución automática y migración del editor. |
+| `legacy-config.js`, `cartridge-config.js` | Cálculo v1–v3 para conservar importaciones y regresiones. |
 | `assembly.js` | Sólidos completos, probetas y secciones. |
+| `cartridge-solver.js`, `cartridge.js` | Resolución v4 del encaje y sólidos de cartuchos desmontables. |
 | `generator.worker.js` | Carga del kernel y transferencia de buffers. |
 | `branding.js` | Contorno y dimensiones del rebaje lateral del cuerpo. |
 | `controls.js`, `main.js` | Formulario, estado, cálculo y descargas. |
+| `field-text.js`, `measurement-guide.js` | Definición común de nombres, referencias de medida, ayudas y errores; esquemas de cilindro y cono sin escala. |
 | `analytics.js` | Métricas opcionales de uso mediante Umami Cloud. |
 | `validation.js`, `validation-ui.js` | Asociación de errores a campos y gestión del foco. |
 | `viewer.js`, `fallback.js` | Vista 3D, planta SVG y sección longitudinal. |
+| `silhouette.js` | Silueta según la cámara, solo para presentación; conserva intacta la malla exportable. |
 | `stl.js`, `zip.js` | Serialización STL binaria y paquetes ZIP. |
+
+## Referencias de interfaz
+
+A identifica el diámetro de montaje del visor antes de aplicar ajustes; A1/A2,
+los extremos de un tramo cónico L. B/C identifican los límites exterior/interior
+de su cara frontal rígida en dos piezas. Las claves del JSON no cambian.
+Los esquemas usan los mismos descriptores de campo que las etiquetas y los
+errores; sus dibujos explican dónde medir y no sustituyen la sección real del
+sólido. El resumen distingue origen de panal, cara de apoyo y trasera de asiento,
+incluido el origen conservado en importaciones antiguas.
 
 ## Coordenadas
 
-XY define la sección y Z el eje de la pieza. La rejilla ocupa Z=0..H; el marco
-frontal, H..H+F; el acople vacío, −L..0. Un apoyo de posición P y espesor B ocupa
-[−P, −P+B]. La pestaña del casquillo se prolonga por detrás de −L y el plano de
+XY define la sección y Z el eje de la pieza. En los montajes integrales, la rejilla ocupa Z=0..H; el marco
+frontal, H..H+F; el acople vacío, −L..0. Un apoyo de posición P y espesor T ocupa
+[−P, −P+T]. La pestaña del casquillo se prolonga por detrás de −L y el plano de
 lente está en Z=−`lensDistance`.
 
 En inserto, entrada y fondo del receptor corresponden a Z=0 y Z=−L. En exterior,
@@ -32,13 +46,13 @@ diámetros linealmente a lo largo de L. Su semíangulo entrada→fondo es
 
 ## Perfiles de ajuste
 
-Los contornos son polígonos regulares de N segmentos. Sea C=cos(π/N), c la
+Los contornos son polígonos regulares de N segmentos. Sea K=cos(π/N), c la
 holgura diametral y t el espesor radial de falda:
 
 | Montaje | Diámetro funcional D | Radio interior I | Radio exterior O |
 | --- | --- | --- | --- |
-| Inserto | D_receptor − c | O·C − t | D/2 |
-| Exterior rígido o ranurado | D_visor + c | D/(2C) | (I+t)/C |
+| Inserto | D_receptor − c | O·K − t | D/2 |
+| Exterior rígido o ranurado | D_visor + c | D/(2K) | (I+t)/K |
 
 El diámetro exterior del inserto se mide entre vértices; los agujeros de los
 acoples exteriores se especifican entre caras. Esta discretización explica las
@@ -47,7 +61,7 @@ pequeñas diferencias entre el exterior resultante y D+2t.
 En casquillo: `D_interior = D_visor + innerFit`,
 `D_exterior = D_interior + 2·sleeveThickness` y
 `D_interior_falda = D_exterior + outerFit`. Cuerpo y casquillo comparten fase
-poligonal. Sus radios de perfil son los diámetros entre caras divididos por 2C.
+poligonal. Sus radios de perfil son los diámetros entre caras divididos por 2K.
 
 ## Rejilla y sólidos
 
@@ -56,8 +70,8 @@ entre centros es s+w. En coordenadas axiales q,r:
 `x = 1,5·((s+w)/√3)·q`, `y = (s+w)·(r+q/2)`.
 El patrón se gira y se recorta contra el polígono interior del marco.
 
-El radio máximo de recorte es `O(0)·C − rim`. Un paso óptico explícito A usa radio
-`A/(2C)`; en automático se toma el mínimo compatible con marco, falda, casquillo
+El radio máximo de recorte es `O(0)·K − rim`. Un paso óptico explícito Popt usa radio
+`Popt/(2K)`; en automático se toma el mínimo compatible con marco, falda, casquillo
 y hombro. El marco frontal circunscribe el recorte de la rejilla. La política
 `close` rellena solo huecos parciales con anchura mínima de calibre inferior a
 `residualWidth`, medida sobre las normales de sus aristas.
@@ -68,9 +82,72 @@ cortadores abiertos por la boca y terminaciones semicirculares de 16 segmentos.
 El rebaje de abrazadera usa rampas de hasta min(0,5 mm, anchura/4). El casquillo
 es un sólido independiente.
 
-Las probetas se obtienen del acople mediante un corte axial. Los conos, ranuras
-y apoyos conservan toda L. Sin acople, la probeta es un aro del mismo exterior y
-marco, de altura min(H, `couponLength`).
+### Cartuchos desmontables v4
+
+Se resuelven las superficies mecánicas antes del paso óptico. Sean K=cos(π/N),
+g la holgura diametral cartucho–cuerpo, b el apoyo radial solicitado, r el aro
+mínimo y q=C/2, donde C es la abertura frontal medida del visor.
+B es el exterior frontal medido o A cuando `frontFace: flush`.
+
+En dos piezas, el cálculo nuevo `calculation: housing` utiliza:
+
+`Rp = min(I, O·K−cartridgeBodyWall, B/2−b)`.
+
+El alojamiento se calcula antes del cartucho. El aro puede crecer hacia dentro
+de C; el paso óptico se limita después. El apoyo trasero se comprueba mediante
+`Rc·K−q−δ ≥ b`. Si no cabe, se informa la anchura calculada y la solicitada.
+No se impone una diferencia fija entre diámetros.
+
+Los archivos anteriores `calculation: resolved` conservan k=2K²−1 y su método:
+`Rp = max(q+r, (q+b+g·K)/k, (q/K+b+g·K)/k)`.
+
+En tres piezas, `Rp=min(I, O·K−cartridgeBodyWall)`. Un cartucho de diámetro
+fijo Dc sustituye ambos cálculos por `Rp=(Dc/2+g/2)/K`.
+El radio exterior del cartucho es `Rc=Rp·K−g/2`: diámetro mínimo del alojamiento
+menos diámetro máximo del cartucho igual a g, para cualquier fase poligonal.
+Una cota conservadora de excentricidad es `δ=Rp−Rc·K`; no representa un
+recorrido disponible en todas las direcciones.
+
+El radio de recorte R se limita por el aro, el paso del acople, el apoyo mínimo
+bajo toda excentricidad y, en dos piezas, la abertura medida del visor. La
+abertura del apoyo es `Rs=(R+δ)/K`. Se comprueba que Rp deje la reserva nominal
+de pared del cuerpo y, en dos piezas, apoyo propio sobre la cara rígida medida.
+El usuario puede elegir un paso menor: aumenta el aro y conserva Rc y Rp.
+El paso centrado es `2R·K`; desplazado se informa `2(R·K−δ)`, sin descontar
+las celdas ni predecir viñeteo.
+
+Para un adelanto E>0, el cartucho une mediante booleana un aro trasero al panal.
+El taladro del aro circunscribe el recorte (R/K); el límite de paso conserva el
+espesor mínimo incluso en esta transición. No se sueldan vértices ni se reducen
+las comprobaciones de malla para resolver coincidencias de contornos.
+
+En dos piezas nuevas, Z=0 es la cara rígida de apoyo del visor. En tres piezas,
+es la cara trasera del asiento del cuerpo, cuya posición respecto al visor debe
+establecerse al montar. La falda ocupa [−L,0] y la lente medida está en
+Z=−lensRecess. Con juego axial j y espesor de asiento T:
+
+- Dos piezas: aro desde j/2; panal desde j/2+E hasta j/2+E+H. El labio empieza
+  en E+H+j y acaba en E+H+j+F. Hay j/2 libre a cada lado del cartucho nominal.
+- Tres piezas: asiento [0,T]; aro desde T; panal desde T+E hasta T+E+H.
+  La punta del tapón queda en T+E+H+j; su inserción termina tras retainerLength,
+  en la cara del cuerpo. La cabeza añade retainerThickness y hace de tope.
+
+El plano de apoyo no se mueve al cambiar j, H o E. Las configuraciones antiguas
+importadas mantienen el origen original mediante `calculation: legacy`.
+
+Cuerpo, cartucho y tapón son sólidos independientes. El cuerpo integra sus
+apoyos por revolución; el cartucho une aro y panal geométricamente. Se rechazan
+intersecciones de volumen del cartucho con el cuerpo o el tapón. La interferencia
+tapón–cuerpo es intencionada y no simula deformación. Su radio de ajuste es
+`Rt=Rp+retainerInterference/(2K)`. La cabeza conserva el exterior del cuerpo.
+La pared recta del tapón es ≥0,5 mm; el chaflán deja ≥0,25 mm y permite iniciar
+la entrada. Son límites geométricos, no una prueba de tenacidad o retención.
+
+Las probetas desmontables mantienen los cuerpos funcionales, sin rebaje lateral,
+y sustituyen el panal por un aro de idéntico exterior y longitud. Cada pieza pasa
+la validación final. En los montajes integrales, conos, ranuras y apoyos conservan
+toda la longitud funcional; solo el acople cilíndrico sencillo admite una banda
+corta. Sin acople se genera un aro de altura min(H, couponLength).
 
 ## Validación, estado y recursos
 
@@ -99,6 +176,19 @@ los traduce junto con los metadatos del modelo. Los diccionarios locales tienen
 las mismas claves y sustituciones; cambiar de idioma actualiza textos y atributos
 accesibles sin repetir el cálculo. Solo el idioma se guarda en `localStorage`,
 con la clave `killflash.language`.
+
+## Contornos de presentación
+
+«Solo aristas» combina las aristas con cambio de normal ≥25° con la silueta de
+las superficies suaves según la cámara ortográfica. Esta última utiliza aristas
+cuyas caras adyacentes quedan orientadas a lados opuestos de la dirección de
+vista; excluye los pares coplanares para no recuperar las diagonales. La topología
+se conserva en una caché y las líneas se actualizan cuando cambia la dirección
+de cámara. Los buffers exportables se leen sin modificarlos.
+
+El reborde del visor se representa siempre como contorno discontinuo, sin cara
+rellena: comparte plano con el apoyo del cuerpo y dibujar ambos planos producía
+interferencias visuales de profundidad. Esta referencia no pertenece a los STL.
 
 ## Métricas de uso
 

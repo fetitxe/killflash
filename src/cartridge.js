@@ -1,0 +1,68 @@
+import { createSection } from './geometry.js';
+import { manadaSection } from './branding.js';
+import { PALETTE } from './palette.js';
+import { ModelError } from './validation.js';
+
+/** Separate printable solids, all in their nominal assembled coordinates. */
+export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, exportPiece }) {
+  const { p } = d, visor = p.construction === 'visor';
+  const section = createSection(d.gridInput, { maxDiameter: 200, derivedFrame: p.schemaVersion === 4 });
+  const gridStart = d.gridStart || 0, ringStart = d.ringStart || 0, standOff = p.gridStandOff || 0;
+  const at = (solid, z) => z ? own(solid.translate([0, 0, z])) : solid;
+  let cartridge = at(own(subtract(cross([section.outer]), cross(section.holes)).extrude(p.height)), gridStart);
+  const annulus = subtract(cross([section.outer]), cross([Array.from({ length: p.segments }, (_, i) => {
+    const a = i * 2 * Math.PI / p.segments;
+    const radius = standOff ? d.openingRadius / d.cos : d.openingRadius;
+    return [radius * Math.cos(a), radius * Math.sin(a)];
+  })]));
+  const couponCartridge = at(own(annulus.extrude(p.height + standOff)), ringStart);
+  if (standOff) cartridge = own(cartridge.add(at(own(annulus.extrude(standOff)), ringStart)));
+  const rin = d.innerAt(0), rout = d.outerAt(0), z0 = d.minZ, zb = d.supportZ;
+  const entry = p.chamfer ? [[rin, z0 + p.chamfer], [rin + p.chamfer, z0]] : [[rin, z0]];
+  const profile = visor ? [
+    [rout, z0], [rout, d.maxZ], [d.supportRadius, d.maxZ], [d.supportRadius, d.lipZ],
+    [d.pocketRadius, d.lipZ], [d.pocketRadius, zb], [rin, zb], ...entry,
+  ] : [
+    [rout, z0], [rout, d.bodyFront],
+    [d.pocketRadius, d.bodyFront], [d.pocketRadius, d.seatTop || 0], [d.supportRadius, d.seatTop || 0],
+    [d.supportRadius, zb], [rin, zb], ...entry,
+  ];
+  let body = revolve(profile);
+  const retainer = visor ? null : revolve([
+    [d.supportRadius, d.retainerZ], [d.plugRadius - p.retainerChamfer, d.retainerZ],
+    [d.plugRadius, d.retainerZ + p.retainerChamfer], [d.plugRadius, d.bodyFront],
+    [rout, d.bodyFront], [rout, d.maxZ], [d.supportRadius, d.maxZ],
+  ]);
+  const couponBody = body;
+  const mark = cross([manadaSection(p.markHeight)]);
+  const prism = own(own(own(mark.extrude(d.bodyRadius + 1)).rotate([90, 0, 0])).translate([0, 0, gridStart + p.height / 2]));
+  const shell = ring(gridStart, gridStart + p.height, d.bodyRadius - p.markDepth, d.bodyRadius - p.markDepth, d.bodyRadius + 1, d.bodyRadius + 1);
+  const engraving = own(prism.intersect(shell));
+  if (engraving.isEmpty()) throw new ModelError('error.markIntersection');
+  body = subtract(body, engraving);
+  // Fit interference belongs only to plug/socket. The honeycomb must stay free.
+  if (own(body.intersect(cartridge)).volume() > 1e-6
+    || (retainer && own(retainer.intersect(cartridge)).volume() > 1e-6)) throw new ModelError('error.cartridgeCollision');
+  const components = [exportPiece(body, 'body', 'piece.body', PALETTE.mineral), exportPiece(cartridge, 'cartridge', 'piece.cartridge', PALETTE.olive)];
+  const coupons = [exportPiece(couponBody, 'body', 'piece.couponBody', PALETTE.mineral), exportPiece(couponCartridge, 'cartridge', 'piece.couponCartridge', PALETTE.olive)];
+  if (retainer) {
+    components.push(exportPiece(retainer, 'retainer', 'piece.retainer', PALETTE.oxide));
+    coupons.push(exportPiece(retainer, 'retainer', 'piece.couponRetainer', PALETTE.oxide));
+  }
+  const notes = [{ key: visor ? 'note.cartridgeVisor' : 'note.cartridgeRetainer' }, { key: 'note.outer' }, { key: 'note.cartridgeProcess' }, { key: 'note.nominal' }];
+  if (!p.lensKnown) notes.push({ key: 'note.lensUnknown' });
+  const reference = visor ? { z: zb, innerRadius: p.visorRimOpening / 2, outerRadius: (p.visorRimOuter || p.diameter) / 2 } : null;
+  return { parameters: p, components, coupons, reference,
+    stats: { diameter: 2 * d.bodyRadius, height: p.height, mountLength: p.mountLength,
+      totalLength: d.maxZ - d.minZ, minZ: d.minZ, maxZ: d.maxZ, cells: section.holes.length,
+      closedResiduals: section.closedResiduals, volume: components.reduce((sum, c) => sum + c.volume, 0),
+      triangles: components.reduce((sum, c) => sum + c.triangles, 0) },
+    dimensions: { mode: 'mode.outer', fitEntrance: d.fitEntrance, fitEnd: d.fitEnd,
+      opticalFree: d.opticalFree, skirtOuterEntrance: 2 * rout, skirtOuterEnd: 2 * rout,
+      cartridgeDiameter: 2 * d.cartridgeRadius, pocketDiameter: 2 * d.pocketRadius * d.cos,
+      frameActual: d.frameActual, gridStart, ringStart,
+      supportZ: zb, shiftedOpticalFree: d.shiftedOpticalFree,
+      plugDiameter: visor ? undefined : 2 * d.plugRadius * d.cos,
+      bodyFront: visor ? undefined : d.bodyFront, taperDegrees: 0 },
+    notes, couponDescription: { key: 'coupon.cartridge' } };
+}

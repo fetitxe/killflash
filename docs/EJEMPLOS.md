@@ -31,7 +31,7 @@ Comparten Ø de montaje 40, abertura hexagonal 3,5, pared 0,6 y profundidad 3.
 | Casquillo | [JSON](../examples/v4/sleeve.json) | Casquillo 1,2 y pestaña de posicionamiento. | 19 | 109 |
 | Ranurado | [JSON](../examples/v4/slotted.json) | Banda 4 y rebaje 0,4; ranuras y posición automáticas. | 18 | 109 |
 | Dos piezas | [JSON](../examples/v4/captured.json) | B de 39 y C de 33, aro de 1,2 con prolongación de 2 y lente a 4 del apoyo. | 20,2 | 85 |
-| Tres piezas | [JSON](../examples/v4/plug.json) | Adelanto 2; lente a 4 del apoyo; tapón con interferencia 0,1. | 24 | 91 |
+| Tres piezas | [JSON](../examples/v4/plug.json) | Aro de 1,2 con prolongación de 2, lente a 4 de la cara trasera del asiento e interferencia del tapón de 0,1. | 24 | 91 |
 
 Los ejemplos v2 de la tabla anterior y v3 de la siguiente permiten comprobar la
 compatibilidad de importación con sus referencias originales.

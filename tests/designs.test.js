@@ -174,11 +174,11 @@ test('earlier v4 automatic calculations retain their interpretation while new fi
  assert.ok(current.dimensions.cartridgeDiameter>m.dimensions.cartridgeDiameter);
 });
 
-test('extended ring: actual radial wall and axial recess in both final meshes',()=>{
+for(const design of ['captured','plug'])test(`extended ring ${design}: actual radial wall and axial recess in both final meshes`,()=>{
  for(const [segments,wall,extension] of [[96,.8,.4],[192,1.2,.6],[384,2.4,3]]){
-  const p=cfg('captured',{segments,cartridgeRim:wall,gridStandOff:extension});
+  const p=cfg(design,{segments,cartridgeRim:wall,gridStandOff:extension});
   const m=generateAssembly(wasm,p), d=validateConfig(p);
-  const rear=p.cartridgeAxialPlay/2, front=rear+extension+p.height;
+  const rear=design==='plug'?p.cartridgeSeat:p.cartridgeAxialPlay/2, front=rear+extension+p.height;
   for(const piece of [m.components[1],m.coupons[1]]){
    const radii=[], gridZ=[];
    for(let i=0;i<piece.positions.length;i+=3){
@@ -193,10 +193,78 @@ test('extended ring: actual radial wall and axial recess in both final meshes',(
     near(Math.min(...gridZ)-rear,extension);near(Math.max(...gridZ),front);
    }else assert.equal(gridZ.length,0);
   }
-  near(d.lipZ-front,rear);near(m.stats.totalLength,p.mountLength+extension+p.height+p.cartridgeAxialPlay+p.frameDepth);
+  if(design==='plug'){
+   near(d.retainerZ-front,p.cartridgeAxialPlay);
+   near(m.stats.totalLength,p.mountLength+front+p.cartridgeAxialPlay+p.retainerLength+p.retainerThickness);
+  }else{
+   near(d.lipZ-front,rear);near(m.stats.totalLength,p.mountLength+extension+p.height+p.cartridgeAxialPlay+p.frameDepth);
+  }
   assert.ok(d.supportRadius*d.cos>=d.openingRadius+d.drift-1e-8);
   assert.ok(d.cartridgeRadius*d.cos-d.drift-d.supportRadius>=p.cartridgeOverlap);
  }
+});
+
+test('plug: measure seat, chamfered tip, head stop and axial play in finished parts and coupons', () => {
+ const radiiAt = (piece, plane) => {
+  const radii = [], xyz = piece.positions;
+  for (let i=0; i<xyz.length; i+=3) {
+   if (Math.abs(xyz[i+2]-plane)<1e-5) radii.push(Math.hypot(xyz[i],xyz[i+1]));
+  }
+  assert.ok(radii.length);
+  return [Math.min(...radii), Math.max(...radii)];
+ };
+ for (const extension of [0,.05,.6]) {
+  const p=cfg('plug',{gridStandOff:extension,visorRimOpening:null,visorRimOuter:null,lensRecess:0});
+  const m=generateAssembly(wasm,p),d=m.dimensions,c=Math.cos(Math.PI/p.segments);
+  near(d.gridDiameter,37.589613);near(d.opticalFree,d.gridDiameter);
+  near(d.gridStart,p.cartridgeSeat+extension);
+  for(const [body,cart,plug] of [m.components,m.coupons]){
+   const [seat,pocket]=radiiAt(body,p.cartridgeSeat);
+   const [bore,tip]=radiiAt(plug,plug.bounds.min[2]);
+   const [,shank]=radiiAt(plug,plug.bounds.min[2]+p.retainerChamfer);
+   const [,outer]=radiiAt(cart,p.cartridgeSeat);
+   near(bore,seat);near(shank-tip,p.retainerChamfer);
+   near((shank-pocket)*2*c,p.retainerInterference);
+   near(outer*c-(pocket-outer*c)-seat,d.seatBearing);
+   near(Math.min(d.seatBearing,(tip-bore)*c),d.tipBearing);
+   near(d.seatBearing,.986733);near(d.tipBearing,.947349);
+   near(plug.bounds.min[2]-cart.bounds.max[2],p.cartridgeAxialPlay);
+   near(plug.bounds.max[2]-body.bounds.max[2],p.retainerThickness);
+   near(radiiAt(plug,body.bounds.max[2])[1],body.bounds.max[0]);
+  }
+  const [inside,outside]=radiiAt(m.coupons[1],p.cartridgeSeat);
+  near((outside-inside)*c,p.cartridgeRim);
+ }
+});
+
+test('plug: neither bearing may be narrower than requested, even with a valid press fit', () => {
+ const p=cfg('plug',{retainerChamfer:1.04});
+ assert.throws(()=>generateAssembly(wasm,p),e=>e.code==='error.tipBearing' && e.fields[0]==='retainerChamfer'
+  && e.params.available===.207448 && e.params.required===.4);
+ const m=generateAssembly(wasm,{...p,cartridgeOverlap:.2});
+ near(m.dimensions.tipBearing,.207448);near(m.dimensions.gridDiameter,37.589613);
+ const limit=validateConfig(cfg('plug')).tipBearing;
+ near(validateConfig(cfg('plug',{cartridgeOverlap:limit})).tipBearing,limit);
+ assert.throws(()=>validateConfig(cfg('plug',{cartridgeOverlap:limit+.00001})),e=>e.code==='error.tipBearing');
+ for(const sizing of [{cartridgeRim:.45},{openingMode:'custom',opticalDiameter:39}])
+  assert.throws(()=>validateConfig(cfg('plug',sizing)),e=>e.code==='error.seatBearing'
+   && e.fields[0]===(sizing.openingMode?'opticalDiameter':'cartridgeRim'));
+ assert.throws(()=>validateConfig(cfg('plug',{cartSizing:'fixed',cartDiameter:42,cartridgeBodyWall:.4,cartridgeRim:.8})),
+  e=>e.code==='error.seatOpening');
+});
+
+test('plug: previous JSON retains its bore and origin, new dimensions do not depend on the optic face',()=>{
+ const saved=JSON.parse(fs.readFileSync('tests/fixtures/v4/plug_resolved.json'));
+ const previous=generateAssembly(wasm,toEditorConfig(saved).config);
+ near(previous.dimensions.gridDiameter,37.584581);near(previous.stats.totalLength,24);
+ delete saved.calculation;delete saved.grid.gridStandOff;
+ const early=validateConfig(saved);
+ near(early.gridStart,1);assert.equal(early.p.calculation,'resolved');
+ const shared={cartSizing:'fixed',cartDiameter:36,openingMode:'custom',opticalDiameter:32};
+ const plug=validateConfig(cfg('plug',{...shared,visorRimOpening:10}));
+ const captured=validateConfig(cfg('captured',shared));
+ near(plug.opticalFree,32);near(plug.frameActual,captured.frameActual);
+ near(plug.supportRadius,captured.supportRadius);
 });
 
 test('C affects support and the optical path, never the printed ring or the honeycomb',()=>{
@@ -213,9 +281,9 @@ test('C affects support and the optical path, never the printed ring or the hone
  assert.deepEqual(generateAssembly(wasm,saved).stats,m.stats);
 });
 
-test('switching between wall and grid sizing preserves the resolved cartridge',()=>{
+for(const design of ['captured','plug'])test(`${design}: switching between wall and grid sizing preserves the resolved cartridge`,()=>{
  for(const diameter of [40,150]){
-  const initial=validateConfig(cfg('captured',{diameter,hexSize:5}));
+  const initial=validateConfig(cfg(design,{diameter,hexSize:5}));
   const byGrid=validateConfig({...initial.p,openingMode:'custom'});
   const back=validateConfig({...byGrid.p,openingMode:'auto'});
   for(const d of [byGrid,back]){

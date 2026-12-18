@@ -109,12 +109,13 @@ recorrido disponible en todas las direcciones.
 En `extendedRing`, el espesor efectivo e se mide entre caras paralelas de la
 prolongación trasera. El radio de recorte del panal es `R=Rc·K−e`. Si se fija
 su diámetro entre caras D, se usa `R=D/(2K)` y se deriva `e=Rc·K−R`.
-La abertura C del visor interviene en las comprobaciones y en el paso común.
+Solo en dos piezas, la abertura C del visor interviene en las comprobaciones y en el paso común.
 Cambiar solo C dentro del rango compatible conserva ambas mallas.
 
-El labio delantero tiene radio interior `Rs=(R+δ)/K`. Así deja pasar el
+El labio delantero de dos piezas y los dos apoyos de tres piezas tienen
+radio interior `Rs=(R+δ)/K`. Así dejan pasar el
 recorte del panal incluso con desplazamiento lateral. Se exige
-`Rc·K−δ−Rs ≥ b`. Para una superficie cilíndrica y ejes paralelos, la holgura
+`Rc·K−δ−Rs ≥ b`. En dos piezas, para una superficie cilíndrica y ejes paralelos, la holgura
 diametral cuerpo–visor c añade un desplazamiento de hasta `u=c/(2K)`.
 El tope reserva b con el visor centrado y debe mantener contacto a lo largo
 de todo el contorno, `B/2−u > Rp`. Para el apoyo trasero se exige
@@ -122,15 +123,15 @@ de todo el contorno, `B/2−u > Rp`. Para el apoyo trasero se exige
 La estimación conservadora sobre el eje del visor bajo ambos juegos es
 `max(0, min(C, 2(R·K−δ−u)))`, antes de los tabiques.
 
-En tres piezas y cálculos anteriores, el aro se trata como mínimo y el
+En los cálculos anteriores a `extendedRing`, el aro se trata como mínimo y el
 recorte se limita por los apoyos y, cuando procede, por C.
 
 Con E=0 el cartucho se extruye de una sola vez. En dos piezas se avisa de
 posible contacto si `R+δ+u ≥ C/2`. Se evalúa la envolvente del panal, sin
-suponer que en un punto concreto haya un tabique. La probeta de este modelo
+suponer que en un punto concreto haya un tabique. La probeta de ambos modelos
 mantiene el mismo taladro y grosor de aro con o sin prolongación.
 
-Para un adelanto E>0, el cartucho une mediante booleana un aro trasero al panal.
+Para una prolongación E>0, el cartucho une mediante booleana un aro trasero al panal.
 El taladro del aro circunscribe el recorte (R/K); el límite de paso conserva el
 espesor mínimo incluso en esta transición. No se sueldan vértices ni se reducen
 las comprobaciones de malla para resolver coincidencias de contornos.
@@ -156,8 +157,16 @@ tapón–cuerpo es intencionada y no simula deformación. Su radio de ajuste es
 `Rt=Rp+retainerInterference/(2K)`. La cabeza conserva el exterior del cuerpo.
 El chaflán a debe dejar pared en la punta y tramo recto de ajuste. Para que la
 punta entre con los polígonos alineados se exige `a·K ≥ retainerInterference/2`.
-Su radio interior debe ser menor que `(Rt−a)·K`. El radio exterior Rt debe
-quedar dentro de la envolvente del cuerpo.
+El radio exterior Rt debe quedar dentro de la envolvente del cuerpo.
+
+El asiento trasero dispone de un ancho radial conservador `w = Rc·K−δ−Rs`.
+En la punta del tapón, los polígonos interior y exterior tienen la misma
+orientación. Su anchura radial mínima es la diferencia entre apotemas,
+`(Rt−a−Rs)·K`. El apoyo disponible por delante es el menor entre esa anchura
+y w. Ambos deben alcanzar b. Si falta apoyo se indica el extremo afectado
+sin cambiar el aro ni el recorte. La cabeza hace tope en el cuerpo y el
+cartucho puede recorrer j entre esos dos límites. El cálculo usa dimensiones
+nominales, sin estimar la deformación que produce el ajuste a presión.
 
 Las probetas desmontables mantienen los cuerpos funcionales, sin rebaje lateral,
 y sustituyen el panal por un aro de idéntico exterior y longitud. Cada pieza pasa

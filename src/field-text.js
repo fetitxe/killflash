@@ -53,11 +53,12 @@ export function fieldPresentation(field, p, language = getLanguage()) {
   }
   if (extendedRing(p)) {
     switch (field.key) {
+      case 'height': hintKey = 'hint.cartridgeDepth'; break;
       case 'openingMode': labelKey = 'field.ringSizing'; hintKey = 'hint.ringSizing'; break;
       case 'cartridgeRim': labelKey = 'field.cartridgeRim'; hintKey = 'hint.effectiveRing'; break;
       case 'opticalDiameter': labelKey = 'field.gridDiameter'; hintKey = 'hint.gridDiameter'; break;
-      case 'gridStandOff': labelKey = 'field.ringExtension'; hintKey = 'hint.ringExtension'; break;
-      case 'cartridgeOverlap': labelKey = 'field.ringSupport'; hintKey = 'hint.ringSupport'; break;
+      case 'gridStandOff': labelKey = 'field.ringExtension'; hintKey = p.construction === 'visor' ? 'hint.ringExtension' : 'hint.plugExtension'; break;
+      case 'cartridgeOverlap': labelKey = 'field.ringSupport'; hintKey = p.construction === 'visor' ? 'hint.ringSupport' : 'hint.plugBearing'; break;
       case 'cartSizing': hintKey = 'hint.extendedSizing'; break;
       case 'visorRimOpening': hintKey = 'hint.ringOpening'; break;
     }

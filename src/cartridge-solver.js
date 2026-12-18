@@ -2,6 +2,7 @@ import { dimensions as check, ParameterError } from './validation.js';
 import { validateParameters } from './geometry.js';
 import { automaticMark } from './branding.js';
 import { extendedRing } from './designs.js';
+import { plugBearings } from './cartridge-config.js';
 
 // The rear bore circumscribes the grid clipping polygon. Its apothem is R.
 // Measure the actual ring wall between parallel flats of the two polygons.
@@ -11,9 +12,10 @@ function solveExtendedRing(p, c, pocketRadius, cartridgeRadius, drift, fail) {
   const R = custom ? p.opticalDiameter / (2 * c) : outerFlat - p.cartridgeRim;
   const thickness = outerFlat - R;
   if (!(R > 0 && thickness > 0))
-    fail('error.ringSize', [sizing, 'cartDiameter', 'diameter', 'visorRimOuter']);
+    fail('error.ringSize', [sizing, 'cartDiameter', 'diameter', ...(p.construction === 'visor' ? ['visorRimOuter'] : [])]);
   if (custom) p.cartridgeRim = thickness;
   else p.opticalDiameter = 2 * R * c;
+  if (p.construction === 'retainer') return { openingRadius: R, frame: p.cartridgeRim, shift: drift };
 
   const width = p.cartridgeOverlap;
   const checkBearing = (available, code, fields) => {
@@ -91,12 +93,9 @@ export function solveCartridge(p) {
   if (p.chamfer >= p.skirt) fail('error.chamferWall', ['chamfer', 'skirt']);
   if (p.chamfer >= p.mountLength) fail('error.chamferLength', ['chamfer', 'mountLength']);
   const plugRadius = visor ? undefined : pocketRadius + p.retainerInterference / (2 * c);
-  if (!visor) {
-    if (p.retainerChamfer >= p.retainerLength) fail('error.retainerChamfer', ['retainerChamfer', 'retainerLength']);
-    const plugWall = plugRadius * c - supportRadius;
-    if (p.retainerChamfer * c >= plugWall || p.retainerChamfer * c < p.retainerInterference / 2) fail('error.retainerWall', ['retainerChamfer', 'retainerInterference', 'cartridgeRim', 'cartridgeClearance']);
-    if (plugRadius >= outer * c) fail('error.retainerBody', ['retainerInterference', 'cartridgeBodyWall', 'opticalDiameter']);
-  }
+  if (!visor && extended && supportRadius > inner + 1e-8)
+    fail('error.seatOpening', [p.openingMode === 'custom' ? 'opticalDiameter' : 'cartridgeRim', 'cartDiameter', 'diameter']);
+  const bearings = visor ? {} : plugBearings(p, c, { cartridgeRadius, drift, supportRadius, plugRadius, bodyRadius: outer });
   const supportZ = p.calculation === 'legacy' ? (visor ? -p.cartridgeAxialPlay / 2 : -p.cartridgeSeat) : 0;
   const seatTop = visor ? supportZ : supportZ + p.cartridgeSeat;
   const ringStart = visor ? supportZ + p.cartridgeAxialPlay / 2 : seatTop, gridStart = ringStart + p.gridStandOff;
@@ -105,12 +104,13 @@ export function solveCartridge(p) {
   const lipZ = supportZ + p.gridStandOff + p.height + p.cartridgeAxialPlay, retainerZ = gridStart + p.height + p.cartridgeAxialPlay;
   const bodyFront = retainerZ + p.retainerLength, maxZ = visor ? lipZ + p.frameDepth : bodyFront + p.retainerThickness;
   p.lensKnown = p.lensRecess !== null; p.lensDistance = p.lensKnown ? p.lensRecess - supportZ : 15;
-  if (p.lensKnown && p.lensRecess + p.gridStandOff <= 0) fail('error.cartridgeLens', ['lensRecess', 'gridStandOff']);
+  if (p.lensKnown && p.lensRecess + p.gridStandOff + (visor ? 0 : p.cartridgeSeat) <= 0)
+    fail('error.cartridgeLens', ['lensRecess', 'gridStandOff']);
   Object.assign(p, automaticMark({ height: p.height, radius: outer, openingRadius: pocketRadius, cos: c }));
   const gridDiameter = 2 * openingRadius * c;
-  const opticalFree = extended ? Math.min(gridDiameter, p.visorRimOpening) : gridDiameter;
+  const opticalFree = extended && visor ? Math.min(gridDiameter, p.visorRimOpening) : gridDiameter;
   return { p, cos: c, fitEntrance: p.diameter + p.clearance, fitEnd: p.diameter + p.clearance,
     innerAt: () => inner, outerAt: () => outer, gridInput, openingRadius, gridDiameter, opticalFree,
     shiftedOpticalFree: Math.max(0, Math.min(opticalFree, gridDiameter - 2 * shift)), cartridgeRadius, pocketRadius, drift, shift, supportRadius, plugRadius,
-    bodyRadius: outer, supportZ, minZ: supportZ - p.mountLength, maxZ, seatTop, ringStart, gridStart, lipZ, retainerZ, bodyFront, frameActual: frame };
+    ...bearings, bodyRadius: outer, supportZ, minZ: supportZ - p.mountLength, maxZ, seatTop, ringStart, gridStart, lipZ, retainerZ, bodyFront, frameActual: frame };
 }

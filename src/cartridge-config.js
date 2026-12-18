@@ -10,6 +10,32 @@ export const CARTRIDGE_DEFAULTS = Object.freeze({
   visorRimOpening: 33,
 });
 
+// The seat and plug share a bore that clears the grid at full lateral play.
+// The two polygons of the plug tip are in phase, so its narrowest radial
+// section is the difference of apothems. The head stops against the body.
+export function plugBearings(p, c, { cartridgeRadius, drift, supportRadius, plugRadius, bodyRadius }) {
+  const sizing = p.openingMode === 'custom' ? 'opticalDiameter' : 'cartridgeRim';
+  const fields = [sizing, 'cartridgeOverlap', 'cartridgeClearance', 'cartDiameter'];
+  const requireWidth = (width, code, keys) => {
+    if (width < p.cartridgeOverlap - 1e-8 || width <= 0)
+      throw new ParameterError(code, keys, {
+        available: Math.max(0, Math.floor(width * 1e6) / 1e6), required: p.cartridgeOverlap,
+      });
+  };
+  const seatBearing = cartridgeRadius * c - drift - supportRadius;
+  requireWidth(seatBearing, 'error.seatBearing', fields);
+  if (p.retainerChamfer >= p.retainerLength)
+    throw new ParameterError('error.retainerChamfer', ['retainerChamfer', 'retainerLength']);
+  const tipWidth = (plugRadius - p.retainerChamfer - supportRadius) * c;
+  if (tipWidth <= 0 || p.retainerChamfer * c < p.retainerInterference / 2)
+    throw new ParameterError('error.retainerWall', ['retainerChamfer', 'retainerInterference', sizing, 'cartridgeClearance']);
+  if (plugRadius >= bodyRadius * c)
+    throw new ParameterError('error.retainerBody', ['retainerInterference', 'cartridgeBodyWall', 'cartDiameter']);
+  const tipBearing = Math.min(seatBearing, tipWidth);
+  requireWidth(tipBearing, 'error.tipBearing', ['retainerChamfer', ...fields, 'retainerInterference']);
+  return { seatBearing, tipBearing };
+}
+
 /** Clearance budgets include arbitrary relative rotation of the faceted parts. */
 export function validateCartridge(p, base) {
   const { cos: c } = base, retainedByVisor = p.construction === 'visor';
@@ -22,7 +48,6 @@ export function validateCartridge(p, base) {
     if (p.visorRimOpening >= p.diameter) fail('error.frontSurfaceFlush', ['visorRimOpening', 'diameter']);
   } else {
     check(p, 'cartridgeSeat retainerThickness retainerLength retainerInterference retainerChamfer');
-    if (p.retainerChamfer >= p.retainerLength) fail('error.retainerChamfer', ['retainerChamfer', 'retainerLength']);
   }
   const mountOuter = base.outerAt(0), mountInner = base.innerAt(0);
   function dimensions(openingRadius) {
@@ -53,11 +78,7 @@ export function validateCartridge(p, base) {
     || (retainedByVisor && q.cartridgeRadius * c - p.visorRimOpening / 2 - q.drift < p.cartridgeOverlap)) {
     fail('error.cartridgeBearing', ['cartridgeRim', 'cartridgeOverlap', 'cartridgeClearance', ...(retainedByVisor ? ['visorRimOpening', 'opticalDiameter'] : [])]);
   }
-  if (!retainedByVisor) {
-    const plugWall = q.plugRadius * c - q.supportRadius;
-    if (p.retainerChamfer * c >= plugWall || p.retainerChamfer * c < p.retainerInterference / 2) fail('error.retainerWall', ['retainerChamfer', 'retainerInterference', 'cartridgeRim', 'cartridgeClearance']);
-    if (q.plugRadius >= mountOuter * c) fail('error.retainerBody', ['retainerInterference', 'cartridgeBodyWall', 'opticalDiameter']);
-  }
+  if (!retainedByVisor) Object.assign(q, plugBearings(p, c, q));
   const gridInput = { ...p, diameter: 2 * q.cartridgeRadius + p.clearance, rim: p.cartridgeRim, openingRadius: q.openingRadius };
   validateParameters(gridInput);
   if (p.hexSize / Math.sqrt(3) > q.openingRadius * c) fail('error.centralCell', ['hexSize', 'opticalDiameter']);

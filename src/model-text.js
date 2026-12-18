@@ -24,7 +24,9 @@ export function summaryLines(model, language) {
     t('summary.length', { mount: fmt(s.mountLength), height: fmt(s.height), total: fmt(s.totalLength) }),
     ...(p.mountLength ? [t('summary.skirt', { entrance: fmt(d.skirtOuterEntrance), end: fmt(d.skirtOuterEnd) })] : []),
     extendedRing(p)
-      ? t('summary.ringOptics', { grid: fmt(d.gridDiameter), optic: fmt(p.visorRimOpening), opening: fmt(d.opticalFree), closed: s.closedResiduals })
+      ? t(p.construction === 'visor' ? 'summary.ringOptics' : 'summary.plugOptics', {
+        grid: fmt(d.gridDiameter), optic: p.construction === 'visor' ? fmt(p.visorRimOpening) : '', opening: fmt(d.opticalFree), closed: s.closedResiduals,
+      })
       : t('summary.optical', { opening: fmt(d.opticalFree), closed: s.closedResiduals }),
     t('summary.parts', { parts: model.components.map(c => c.label).join(' + ') })];
   const detached = p.construction !== 'integral';
@@ -46,6 +48,9 @@ export function summaryLines(model, language) {
     if (extendedRing(p)) lines.push(t('summary.extendedRing', { frame: fmt(d.frameActual, 3), offset: fmt(p.gridStandOff, 6),
       height: fmt(p.height + p.gridStandOff), pocket: fmt(p.height + p.gridStandOff + p.cartridgeAxialPlay) }));
     else if (p.schemaVersion === 4) lines.push(t('summary.resolvedFrame', { frame: fmt(d.frameActual), start: fmt(d.gridStart), offset: fmt(p.gridStandOff, 6) }));
+    if (d.tipBearing !== undefined) lines.push(t('summary.plugBearings', {
+      seat: fmt(d.seatBearing, 3), tip: fmt(d.tipBearing, 3), required: fmt(p.cartridgeOverlap, 6),
+    }));
     if (d.flushContact) lines.push(t('note.flushGrid'));
     if (p.construction === 'retainer') lines.push(t('summary.retainer', { diameter: fmt(d.plugDiameter), interference: fmt(p.retainerInterference), length: fmt(p.retainerLength), thickness: fmt(p.retainerThickness) }));
   }

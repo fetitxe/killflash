@@ -11,6 +11,17 @@ import { localizeModel, summaryLines } from '../src/model-text.js';
 const wasm=await Module(); wasm.setup();
 const field=key=>FIELDS.find(f=>f.key===key);
 
+test('plug uses the effective ring controls and reports both bearing widths in ES and EN',()=>{
+ const p=defaultsForDesign('plug'), model=generateAssembly(wasm,p);
+ for(const lang of ['es','en']){
+  for(const [key,hint] of Object.entries({cartridgeRim:'effectiveRing',gridStandOff:'plugExtension',cartridgeOverlap:'plugBearing'}))
+   assert.equal(fieldPresentation(field(key),p,lang).hintKey,'hint.'+hint);
+  const lines=summaryLines(localizeModel(model,lang),lang);
+  assert.ok(lines.some(line=>/0[,.]987/.test(line)&&/0[,.]947/.test(line)));
+  assert.ok(!lines.some(line=>line.includes(' C ')));
+ }
+});
+
 test('every numeric field identifies its unit, including angles and counts, in ES and EN',()=>{
  const p=defaultsForDesign('captured');
  for(const f of FIELDS)for(const lang of ['es','en']){

@@ -67,6 +67,7 @@ export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, e
       flushContact, frameActual: d.frameActual, gridDiameter: d.gridDiameter, gridStart, ringStart,
       supportZ: zb, shiftedOpticalFree: d.shiftedOpticalFree,
       plugDiameter: visor ? undefined : 2 * d.plugRadius * d.cos,
+      seatBearing: d.seatBearing, tipBearing: d.tipBearing,
       bodyFront: visor ? undefined : d.bodyFront, taperDegrees: 0 },
     notes, couponDescription: { key: 'coupon.cartridge' } };
 }

@@ -1,11 +1,12 @@
 {
   "schemaVersion": 4,
   "design": "plug",
-  "calculation": "resolved",
+  "calculation": "extendedRing",
   "optic": {
     "shape": "cylinder",
     "diameter": 40,
     "diameterEnd": 40,
+    "frontFace": "measured",
     "visorRimOpening": 33,
     "visorRimOuter": 40,
     "lensRecess": 4
@@ -17,7 +18,7 @@
     "rim": 1.2,
     "cartridgeRim": 1.2,
     "openingMode": "auto",
-    "opticalDiameter": 32,
+    "opticalDiameter": 37.58961301854436,
     "gridStandOff": 2
   },
   "body": {

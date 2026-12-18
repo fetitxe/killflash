@@ -55,7 +55,7 @@ function choice(p, key, values) {
 export function validateConfig(input) {
   if (input?.schemaVersion !== 4) return validateLegacy(input);
   const p = migrateConfig(input).config;
-  choice(p, 'calculation', p.design === 'captured' ? ['legacy', 'resolved', 'housing', 'extendedRing'] : ['legacy', 'resolved', 'housing']);
+  choice(p, 'calculation', p.construction !== 'integral' ? ['legacy', 'resolved', 'housing', 'extendedRing'] : ['legacy', 'resolved', 'housing']);
   choice(p, 'openingMode', ['auto', 'custom']);
   choice(p, 'frontFace', ['flush', 'measured']);
   if (p.construction === 'visor' && p.frontFace === 'flush') p.visorRimOuter = p.diameter;

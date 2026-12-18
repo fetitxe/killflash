@@ -76,7 +76,7 @@ El aro del cartucho usa `cartridgeRim`, no `rim`.
 
 | Clave | Valor o rango | Significado |
 | --- | --- | --- |
-| `cartridgeRim` | > 0 | Espesor radial efectivo en dos piezas con aro prolongado. Mínimo en tres piezas y cálculos anteriores. |
+| `cartridgeRim` | > 0 | Espesor radial efectivo del aro en ambos cartuchos con `extendedRing`. En cálculos anteriores representa un mínimo. |
 | `cartridgeClearance` | ≥ 0 | Ø mínimo del alojamiento menos Ø máximo del cartucho. |
 | `cartridgeAxialPlay` | ≥ 0 | Juego axial adicional entre sus apoyos. |
 | `cartridgeOverlap` | > 0 | Apoyo radial mínimo sobre el aro con todo el juego radial. |
@@ -92,7 +92,7 @@ El aro del cartucho usa `cartridgeRim`, no `rim`.
 | `retainerThickness` | > 0 | Espesor axial de la cabeza del tapón. |
 | `retainerLength` | > 0 | Longitud del tramo insertado en el cuerpo. |
 | `retainerInterference` | > 0 | Ø del tapón menos Ø del alojamiento, ambos entre caras. Interferencia intencionada y editable. |
-| `retainerChamfer` | > 0 | Alivio radial y longitud axial de la punta del tapón; debe dejar un tramo recto. |
+| `retainerChamfer` | > 0 | Alivio radial y longitud axial de la punta del tapón. Debe permitir la entrada, dejar un tramo recto y conservar el apoyo solicitado sobre el aro. |
 
 Primero se resuelve el alojamiento del cuerpo; de él se deriva el cartucho y,
 después, el panal. En dos piezas, el alojamiento automático ocupa el espacio
@@ -104,12 +104,12 @@ elige la cota independiente. En `auto` se introduce `cartridgeRim` y se calcula
 `cartridgeRim`. Aquí `opticalDiameter` representa el recorte del panal entre
 caras, que puede superar C. El JSON exportado recoge ambas cotas.
 
-En tres piezas se aprovecha el alojamiento del cuerpo respetando su pared mínima. Cambiar solo el paso óptico no cambia el
-diámetro exterior del cartucho: el material sobrante queda en el aro. Un diámetro
-fijo permite reutilizar un tamaño existente y se valida contra el cuerpo.
+En tres piezas se aprovecha el alojamiento del cuerpo respetando su pared mínima.
+El asiento y la punta del tapón limitan el recorrido del aro. B y C no intervienen.
+El diámetro del panal y el espesor del aro se relacionan igual que en dos piezas.
+Un diámetro exterior fijo permite reutilizar un tamaño existente y se valida contra el cuerpo.
 
-El cuerpo llega a su propio apoyo sobre el visor sin prensar el cartucho.
-En dos piezas, este se representa centrado en el juego axial. En tres piezas,
+En dos piezas, el cuerpo hace tope sobre el visor y el cartucho se representa centrado en el juego axial. En tres piezas,
 descansa en el asiento; el tapón llega a su tope con juego por delante del aro.
 La interferencia pertenece exclusivamente al tapón y no garantiza una fuerza de
 retención. La probeta conserva el montaje completo y sustituye el panal por un
@@ -149,9 +149,10 @@ El inserto comienza con diámetro 40, abertura 3, pared 0,6, profundidad 8,
 marco radial 1,2 y holgura 0,2; acople y marco axial valen cero. El resultado mide
 Ø39,8 × 8 mm. Los otros montajes comienzan con acople 14 y falda 1,6; el paso libre y el
 chaflán se calculan automáticamente. Dos piezas añade un labio axial de 1;
-tres piezas usa asiento 1, tapón de inserción 3 y cabeza de 0,8. Los
+tres piezas usa asiento 1, tapón de inserción 3 y cabeza de 0,8. Ambos cartuchos
+parten de un aro de 1,2 y una prolongación de 0,6. Los
 ejemplos de dos piezas incluyen su cara frontal medida. El formulario de dos
-piezas comienza con A=40 y C=33 mm, aro de 1,2 mm y prolongación de 0,6 mm.
+piezas comienza con A=40 y C=33 mm.
 El exterior de la cara frontal se toma de A
 sin repetir B. Estos valores permiten generar una referencia visual válida y
 deben sustituirse por las medidas del visor. Si se elige definir B por separado,
@@ -162,8 +163,8 @@ Los archivos sin versión o v1 se interpretan como inserto interior. V2 conserva
 la construcción integral; v3 conserva sus opciones desmontables. La importación
 al editor v4 fija los valores calculados anteriormente, transforma la referencia
 de lente y mantiene `calculation: legacy`, incluido el origen axial original.
-Así se conserva el STL existente. Los diseños nuevos usan `calculation: extendedRing`
-en dos piezas y `resolved` en los demás, con la referencia axial descrita en
+Los diseños nuevos usan `calculation: extendedRing` en dos y tres piezas
+y `resolved` en los demás, con la referencia axial descrita en
 [Arquitectura](ARQUITECTURA.md). Cambiar opciones
 automáticas después de importar sí puede modificar el modelo.
 
@@ -171,7 +172,9 @@ Las versiones desconocidas y el antiguo retenedor atornillado de revisión se
 rechazan. Los parámetros de identificación importados no alteran su cálculo.
 
 Los archivos v4 anteriores conservan `housing` o `resolved` y sus diámetros
-originales. «Restablecer modelo» carga el ejemplo actual de aro prolongado.
+originales. También se comprueba la punta de los tapones antiguos. Si el chaflán
+deja menos apoyo del solicitado, hay que corregir el ajuste antes de exportar.
+«Restablecer modelo» carga el ejemplo actual de aro prolongado.
 La elección `frontFace` también queda en el JSON.
 La anchura de apoyo y las holguras son decisiones de diseño editables: no se
 impone una diferencia fija A−C o B−C. Si no queda apoyo, el error cuantifica el

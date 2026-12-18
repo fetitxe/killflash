@@ -106,11 +106,11 @@ una medida existente.
   montaje y la retención dependen de material y proceso; una resina frágil puede
   agrietarse. Monta y extrae el tapón actuando sobre su aro, nunca sobre el panal.
 
-En **dos piezas**, abre «Cartucho» y elige una de las dos medidas que definen
+En **ambos modelos**, abre «Cartucho» y elige una de las dos medidas que definen
 el panal. Con «Espesor radial del aro» la aplicación mantiene el grosor elegido
 y calcula el diámetro del panal. Con «Diámetro del panal» calcula el espesor
-del aro. Si el labio frontal o el reborde del visor quedan sin apoyo suficiente,
-revisa los juegos y los diámetros que indica el aviso.
+del aro. Si falta apoyo en alguno de los extremos, revisa las medidas del aviso.
+La aplicación conserva el espesor o el diámetro que has elegido.
 
 La **prolongación trasera** se suma a la altura del cartucho. Puedes introducir
 cero o una distancia positiva, por ejemplo 0,05 mm. Con cero, aro y tabiques
@@ -118,22 +118,29 @@ quedan enrasados. Si el panal alcanza la cara frontal del visor, los tabiques
 podrían apoyarse en ella. Con el aro apoyado en una superficie plana, la
 prolongación indica la separación nominal entre esa cara y los tabiques.
 Prueba el ajuste impreso antes de montar la pieza en el visor.
-La sección longitudinal muestra el cartucho centrado en su juego axial.
 En el ejemplo inicial, los 8 mm de panal y los 0,6 mm de prolongación dan
 8,6 mm de cartucho dentro de un espacio de 8,8 mm.
 
+En **dos piezas** el cartucho aparece centrado en su juego axial.
 Con A de 40 mm, frente hasta A y aro de 1,2 mm, el panal mide 36,58 mm entre
 caras. Si C mide 33 mm, el paso común centrado se limita a esos 33 mm.
 Las celdas periféricas pueden quedar por delante del reborde. Comprueba
 que la superficie de apoyo sea plana y que no haya salientes en esa zona.
 
-En tres piezas, el adelanto del panal también prolonga el aro por detrás.
+En **tres piezas** el aro descansa en el asiento trasero y los 0,2 mm de juego
+quedan delante, entre el aro y la punta del tapón. Con los valores iniciales,
+el cartucho mide Ø40 mm y el panal Ø37,59 mm entre caras. Al mover el cartucho
+de un extremo a otro, el apoyo radial disponible es de 0,987 mm en el asiento
+y 0,947 mm en la punta del tapón, contando el juego lateral. Un chaflán mayor
+reduce la superficie plana de la punta. Si falta apoyo delante, prueba a
+reducir el chaflán sin perder la entrada del tapón.
+
 La referencia de lente sigue siendo una medida aparte: el reborde del visor no
 representa la lente. Comprueba que ninguna pieza llegue a tocarla durante todo
 el juego del cartucho. El paso indicado no predice viñeteo.
 
 Imprime, lava, seca y cura el cartucho por separado. Separar las piezas facilita
-su sustitución y evita un montaje por interferencia, pero no garantiza evitar
+su sustitución y evita comprimirlo radialmente, pero no garantiza evitar
 roturas durante el lavado, secado o curado. Comprueba el proceso y la tenacidad
 del material por separado del encaje mecánico.
 

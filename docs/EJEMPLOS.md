@@ -19,9 +19,19 @@ Las probetas de estos ejemplos conservan toda la longitud de acople. Para una
 probeta corta, utiliza un acople exterior cilíndrico sin apoyo ni juntas y ajusta su
 longitud solicitada.
 
+## Ejemplos v5
+
+| Montaje | Configuración |
+| --- | --- |
+| [Inserto cónico](../examples/v5/insert-cone.json) | A1 de 40 mm, A2 de 38 mm, L de 12 mm, reborde y dos juntas exteriores. |
+| [Falda ranurada](../examples/v5/slotted.json) | Abrazadera de 4 mm y una junta en los 2 mm de zona continua. |
+| [Casquillo flexible](../examples/v5/sleeve.json) | Pestaña y tres nervios de 0,1 mm de altura y 1,2 mm de anchura. |
+| [Cartucho retenido por el visor](../examples/v5/captured.json) | A de 40 mm, frente enrasado, C de 33 mm y una junta interior. |
+| [Cartucho con tapón](../examples/v5/plug.json) | A de 40 mm, L de 14 mm y dos juntas interiores. |
+
 ## Ejemplos v4
 
-Estos archivos usan el selector de seis modelos y chaflán automático.
+Al importar estos archivos, el editor recupera el montaje y el chaflán automático.
 Comparten Ø de montaje 40, abertura hexagonal 3,5, pared 0,6 y profundidad 3.
 
 | Modelo | JSON | Particularidades | Longitud total | Aberturas |
@@ -99,6 +109,6 @@ soportes. La probeta de encaje por sí sola no comprueba ese comportamiento.
 npm run examples
 ```
 
-El comando lee `examples/v2/`, `examples/v3/` y `examples/v4/` y genera
-STL, probetas, ZIP y resultados en `artifacts/examples/v4/`. Cada ZIP del generador de ejemplos
+El comando lee los ejemplos de v2 a v5 y genera
+STL, probetas, ZIP y resultados en `artifacts/examples/v5/`. Cada ZIP del generador de ejemplos
 incluye la pieza completa y su probeta; en la interfaz se descargan por separado.

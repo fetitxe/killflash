@@ -3,6 +3,7 @@ import { validateParameters } from './geometry.js';
 import { automaticMark } from './branding.js';
 import { extendedRing } from './designs.js';
 import { plugBearings } from './cartridge-config.js';
+import { entryChamfer, mountProfile } from './mount-profile.js';
 
 // The rear bore circumscribes the grid clipping polygon. Its apothem is R.
 // Measure the actual ring wall between parallel flats of the two polygons.
@@ -52,7 +53,8 @@ export function solveCartridge(p) {
   if (!['clip', 'close'].includes(p.perimeterPolicy)) fail('error.perimeter', ['perimeterPolicy']);
   if (p.perimeterPolicy === 'close') check(p, 'residualWidth', 'nonnegative');
   if (!['auto', 'fixed'].includes(p.cartSizing)) fail('error.choice', ['cartSizing'], { field: 'cartSizing' });
-  const c = Math.cos(Math.PI / p.segments), inner = (p.diameter + p.clearance) / (2 * c), outer = (inner + p.skirt) / c;
+  const profile = mountProfile(p);
+  const c = profile.cos, inner = profile.innerAt(0), outer = profile.outerAt(0);
   const gap = p.cartridgeClearance, bearing = p.cartridgeOverlap;
   let pocketRadius;
   if (visor) {
@@ -88,7 +90,7 @@ export function solveCartridge(p) {
   try { validateParameters(gridInput); }
   catch (error) { if (error.fields) error.fields = error.fields.map(k => k === 'rim' ? 'cartridgeRim' : k); throw error; }
   if (p.hexSize / Math.sqrt(3) > openingRadius * c) fail('error.centralCell', ['hexSize', 'opticalDiameter', 'cartridgeRim']);
-  if (p.chamferMode === 'auto') p.chamfer = Math.max(0, Math.min(0.4, p.skirt - 0.25, p.mountLength / 4));
+  p.chamfer = entryChamfer(p);
   check(p, 'chamfer', 'nonnegative');
   if (p.chamfer >= p.skirt) fail('error.chamferWall', ['chamfer', 'skirt']);
   if (p.chamfer >= p.mountLength) fail('error.chamferLength', ['chamfer', 'mountLength']);
@@ -109,8 +111,7 @@ export function solveCartridge(p) {
   Object.assign(p, automaticMark({ height: p.height, radius: outer, openingRadius: pocketRadius, cos: c }));
   const gridDiameter = 2 * openingRadius * c;
   const opticalFree = extended && visor ? Math.min(gridDiameter, p.visorRimOpening) : gridDiameter;
-  return { p, cos: c, fitEntrance: p.diameter + p.clearance, fitEnd: p.diameter + p.clearance,
-    innerAt: () => inner, outerAt: () => outer, gridInput, openingRadius, gridDiameter, opticalFree,
+  return { p, ...profile, gridInput, openingRadius, gridDiameter, opticalFree,
     shiftedOpticalFree: Math.max(0, Math.min(opticalFree, gridDiameter - 2 * shift)), cartridgeRadius, pocketRadius, drift, shift, supportRadius, plugRadius,
     ...bearings, bodyRadius: outer, supportZ, minZ: supportZ - p.mountLength, maxZ, seatTop, ringStart, gridStart, lipZ, retainerZ, bodyFront, frameActual: frame };
 }

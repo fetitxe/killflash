@@ -3,6 +3,7 @@ import { DEFAULTS, MAX_CANDIDATES, validateParameters } from './geometry.js';
 import { automaticMark } from './branding.js';
 import { CARTRIDGE_DEFAULTS, validateCartridge } from './cartridge-config.js';
 import { solveSleeveRibs } from './sleeve-ribs.js';
+import { mountProfile } from './mount-profile.js';
 
 export const SLOT_ARC_SEGMENTS = 16;
 const SLOT_PROFILE_POINTS = SLOT_ARC_SEGMENTS + 3;
@@ -61,39 +62,9 @@ export function validateConfig(input, { sleeveRibs } = {}) {
   if (p.shape === 'cone' && !p.mountLength) throw new ParameterError('error.coneLength', ['mountLength']);
   if (p.chamfer && p.chamfer >= p.mountLength) throw new ParameterError('error.chamferLength', ['chamfer', 'mountLength']);
   if (p.lensKnown) dimensions(p, 'lensDistance');
-  let sleeveInnerEntrance, sleeveInnerEnd, sleeveOuterEntrance, sleeveOuterEnd;
-  const end = p.shape === 'cone' ? p.diameterEnd : p.diameter;
-  let fitEntrance = isInsert ? p.diameter - p.clearance : p.diameter + p.clearance;
-  let fitEnd = isInsert ? end - p.clearance : end + p.clearance;
-  if (flexible) {
-    dimensions(p, 'sleeveThickness');
-    dimensions(p, 'innerFit outerFit', 'signed');
-    dimensions(p, 'sleeveFrontGap', 'nonnegative');
-    if (p.sleeveFrontGap >= p.mountLength) throw new ParameterError('error.sleeveLength', ['sleeveFrontGap', 'mountLength']);
-    const sleeveLength = p.mountLength - p.sleeveFrontGap + (p.sleeveLip ? p.lipThickness : 0);
-    if (p.chamfer >= p.sleeveThickness || p.chamfer >= sleeveLength) throw new ParameterError('error.sleeveChamfer', ['chamfer', 'sleeveThickness', 'sleeveFrontGap', 'mountLength']);
-    if ((p.innerFit < 0 || p.outerFit < 0) && !p.interference) throw new ParameterError('error.interferenceRequired', ['interference', 'innerFit', 'outerFit']);
-    sleeveInnerEntrance = p.diameter + p.innerFit; sleeveInnerEnd = end + p.innerFit;
-    sleeveOuterEntrance = sleeveInnerEntrance + 2 * p.sleeveThickness;
-    sleeveOuterEnd = sleeveInnerEnd + 2 * p.sleeveThickness;
-    fitEntrance = sleeveOuterEntrance + p.outerFit; fitEnd = sleeveOuterEnd + p.outerFit;
-    if (Math.min(sleeveInnerEntrance, sleeveInnerEnd, fitEntrance, fitEnd) <= 0) throw new ParameterError('error.fitDiameter', ['innerFit', 'outerFit', 'diameter', 'diameterEnd']);
-    if (p.outerFit <= -2 * p.sleeveThickness) throw new ParameterError('error.sleeveWall', ['outerFit', 'sleeveThickness']);
-    if (p.sleeveLip) {
-      dimensions(p, 'lipWidth lipThickness');
-      if (p.lipWidth <= p.outerFit / (2 * Math.cos(Math.PI / p.segments)) + p.chamfer) throw new ParameterError('error.lipReach', ['lipWidth', 'outerFit', 'chamfer']);
-    }
-  }
-  // New exterior bores are specified across flats; insert OD remains at vertices,
-  // preserving v1 exactly. See architecture for polygon tolerances.
-  const cos = Math.cos(Math.PI / p.segments);
+  const { cos, fitEntrance, fitEnd, fitAt, innerAt, outerAt, sleeveInnerEntrance,
+    sleeveInnerEnd, sleeveOuterEntrance, sleeveOuterEnd } = mountProfile(p);
   const ribs = flexible && sleeveRibs ? solveSleeveRibs(p, sleeveRibs, cos, sleeveInnerEntrance, sleeveInnerEnd) : null;
-  const fitAt = z => {
-    const u = p.mountLength ? Math.max(0, Math.min(1, (z + p.mountLength) / p.mountLength)) : 1;
-    return isInsert ? fitEnd + (fitEntrance - fitEnd) * u : fitEntrance + (fitEnd - fitEntrance) * u;
-  };
-  const innerAt = z => isInsert ? fitAt(z) / 2 * cos - p.skirt : fitAt(z) / (2 * cos);
-  const outerAt = z => isInsert ? fitAt(z) / 2 : (innerAt(z) + p.skirt) / cos;
   if (p.mountLength && Math.min(innerAt(-p.mountLength), innerAt(0)) <= 0) throw new ParameterError('error.skirtBore', ['skirt', 'diameter', 'diameterEnd', 'clearance']);
   if (p.mountLength && p.chamfer >= p.skirt) throw new ParameterError('error.chamferWall', ['chamfer', 'skirt']);
   if (!['integral', 'visor', 'retainer'].includes(p.construction)) throw new ParameterError('error.construction', ['construction']);

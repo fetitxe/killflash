@@ -18,15 +18,31 @@ export function localizeModel(model, language) {
     components: model.components.map(piece => ({ ...piece, label: t(piece.labelKey) })),
     coupons: model.coupons.map(piece => ({ ...piece, label: t(piece.labelKey) })),
     dimensions: { ...model.dimensions, mode: t(model.dimensions.mode) },
-    notes: model.notes.filter(note => model.parameters.schemaVersion !== 4 || note.key !== 'note.mark').map(note => t(note.key, note.params)),
+    notes: model.notes.filter(note => model.parameters.schemaVersion < 4 || note.key !== 'note.mark').map(note => t(note.key, note.params)),
     couponDescription: t(coupon.key, coupon.params),
   };
+}
+export function partsList(model, t) {
+  const hardware = [];
+  if (model.parameters.mode === 'slotted') hardware.push(t('summary.clampItem'));
+  const count = model.dimensions.oRings?.grooves.length ?? 0;
+  if (count) hardware.push(t('summary.ringItem', { count }));
+  const total = model.components.length + count + Number(model.parameters.mode === 'slotted');
+  const lines = [t('summary.printed', { count: model.components.length,
+    parts: model.components.map(piece => t(piece.labelKey)).join(' + ') })];
+  if (hardware.length) lines.push(t('summary.hardware', { parts: hardware.join(' + '), total }));
+  return lines;
 }
 export function summaryLines(model, language) {
   const t = createTranslator(language), fmt = (n, digits = 2) => formatNumber(n, digits, language);
   const { stats: s, dimensions: d, parameters: p } = model;
   const fitKind = t(p.mode === 'insert' ? 'summary.insertFit' : p.mode === 'sleeve' ? 'summary.sleeveFit' : 'summary.outerFit');
-  const lines = [p.schemaVersion === 4 ? t('design.' + p.design) : d.mode,
+  const header = p.schemaVersion === 5 ? [
+    [t('option.position.' + p.position), t('option.shape.' + p.shape),
+      t(p.construction === 'integral' ? 'summary.integral' : 'option.construction.' + p.construction)].join(' · '),
+    [t('option.retention.' + p.retention), p.stop !== 'none' && t('option.stop.' + p.stop)].filter(Boolean).join(' · '),
+  ] : [p.schemaVersion === 4 ? t('design.' + p.design) : d.mode];
+  const lines = [...header,
     p.shape === 'cone' ? t('summary.fit', { kind: fitKind, entrance: fmt(d.fitEntrance), end: fmt(d.fitEnd) }) : t('summary.fitCylinder', { kind: fitKind, value: fmt(d.fitEntrance) }),
     t('summary.length', { mount: fmt(s.mountLength), height: fmt(s.height), total: fmt(s.totalLength) }),
     ...(p.mountLength ? [t('summary.skirt', { entrance: fmt(d.skirtOuterEntrance), end: fmt(d.skirtOuterEnd) })] : []),
@@ -35,9 +51,9 @@ export function summaryLines(model, language) {
         grid: fmt(d.gridDiameter), optic: p.construction === 'visor' ? fmt(p.visorRimOpening) : '', opening: fmt(d.opticalFree), closed: s.closedResiduals,
       })
       : t('summary.optical', { opening: fmt(d.opticalFree), closed: s.closedResiduals }),
-    t('summary.parts', { parts: model.components.map(c => c.label).join(' + ') })];
+    ...partsList(model, t)];
   const detached = p.construction !== 'integral';
-  lines.push(t(!detached ? 'summary.originGrid' : p.schemaVersion !== 4 || p.calculation === 'legacy' ? 'summary.originLegacy' : p.construction === 'visor' ? 'summary.originCaptured' : 'summary.originPlug', { start: fmt(d.gridStart || 0), support: fmt(d.supportZ || 0) }));
+  lines.push(t(!detached ? 'summary.originGrid' : p.schemaVersion < 4 || p.calculation === 'legacy' ? 'summary.originLegacy' : p.construction === 'visor' ? 'summary.originCaptured' : 'summary.originPlug', { start: fmt(d.gridStart || 0), support: fmt(d.supportZ || 0) }));
   if (p.shape === 'cone') lines.push(t('summary.taper', { angle: fmt(d.taperDegrees) }));
   if (p.stop !== 'none') lines.push(t('summary.stop', { position: fmt(p.stopPosition), thickness: fmt(p.stopThickness), length: fmt(p.mountLength - p.stopPosition) }));
   if (p.stop !== 'none' && p.shape === 'cone') {
@@ -45,16 +61,16 @@ export function summaryLines(model, language) {
     lines.push(t('summary.coneStopDiameter', { diameter: fmt(p.diameter + (p.diameterEnd - p.diameter) * u) }));
   }
   if (p.mode === 'sleeve') lines.push(t('summary.sleeve', { gap: fmt(p.sleeveFrontGap), innerEntrance: fmt(d.sleeveInnerEntrance), innerEnd: fmt(d.sleeveInnerEnd), outerEntrance: fmt(d.sleeveOuterEntrance), outerEnd: fmt(d.sleeveOuterEnd) }));
-  if (p.lensKnown) lines.push(t(p.schemaVersion === 4 ? (p.lensRecess < 0 ? 'summary.lensSigned' : p.construction === 'retainer' ? 'summary.lensSeatReference' : detached || p.stop !== 'none' ? 'summary.lensReference' : 'summary.lensNominal') : 'summary.lens', { distance: fmt(p.schemaVersion === 4 ? p.lensRecess : p.lensDistance) }));
+  if (p.lensKnown) lines.push(t(p.schemaVersion >= 4 ? (p.lensRecess < 0 ? 'summary.lensSigned' : p.construction === 'retainer' ? 'summary.lensSeatReference' : detached || p.stop !== 'none' ? 'summary.lensReference' : 'summary.lensNominal') : 'summary.lens', { distance: fmt(p.schemaVersion >= 4 ? p.lensRecess : p.lensDistance) }));
   if (p.construction !== 'integral') {
-    if (p.schemaVersion !== 4) lines.push(t(p.construction === 'visor' ? 'option.constructionVisor' : 'option.constructionRetainer'));
+    if (p.schemaVersion < 4) lines.push(t(p.construction === 'visor' ? 'option.constructionVisor' : 'option.constructionRetainer'));
     if (p.construction === 'visor') lines.push(t(p.frontFace === 'flush' ? 'summary.visorReferenceFlush' : 'summary.visorReference'));
     lines.push(t('summary.cartridge', { diameter: fmt(d.cartridgeDiameter), pocket: fmt(d.pocketDiameter), clearance: fmt(p.cartridgeClearance), axial: fmt(p.cartridgeAxialPlay) }));
     lines.push(t(p.construction === 'visor' ? 'summary.cartridgeSupport' : 'summary.plugSupport', { z: fmt(d.supportZ), opening: fmt(d.shiftedOpticalFree) }));
     if (p.lensKnown) lines.push(t('summary.lensGap', { gap: fmt((d.gridStart || 0) + p.lensDistance - (p.construction === 'visor' ? p.cartridgeAxialPlay / 2 : 0)) }));
     if (extendedRing(p)) lines.push(t('summary.extendedRing', { frame: fmt(d.frameActual, 3), offset: fmt(p.gridStandOff, 6),
       height: fmt(p.height + p.gridStandOff), pocket: fmt(p.height + p.gridStandOff + p.cartridgeAxialPlay) }));
-    else if (p.schemaVersion === 4) lines.push(t('summary.resolvedFrame', { frame: fmt(d.frameActual), start: fmt(d.gridStart), offset: fmt(p.gridStandOff, 6) }));
+    else if (p.schemaVersion >= 4) lines.push(t('summary.resolvedFrame', { frame: fmt(d.frameActual), start: fmt(d.gridStart), offset: fmt(p.gridStandOff, 6) }));
     if (d.tipBearing !== undefined) lines.push(t('summary.plugBearings', {
       seat: fmt(d.seatBearing, 3), tip: fmt(d.tipBearing, 3), required: fmt(p.cartridgeOverlap, 6),
     }));
@@ -63,7 +79,7 @@ export function summaryLines(model, language) {
   }
   if (d.oRings) lines.push(...ringSummary(model, language));
   if (d.ribs) lines.push(...ribSummary(model, language));
-  if (p.schemaVersion !== 4) lines.push(t('summary.mark', { height: fmt(p.markHeight, 3), depth: fmt(p.markDepth, 3) }));
+  if (p.schemaVersion < 4) lines.push(t('summary.mark', { height: fmt(p.markHeight, 3), depth: fmt(p.markDepth, 3) }));
   else lines.push(t('summary.resolvedChamfer', { value: fmt(p.chamfer) }));
   return lines;
 }
@@ -108,6 +124,6 @@ function ringSummary(model, language) {
 export function packageNotes(model, kind, language) {
   const t = createTranslator(language), localized = localizeModel(model, language);
   const description = kind === 'probeta' ? localized.couponDescription : t('export.assembly');
-  return [`Killflash · ALPHA TACTICAL · v${model.parameters.schemaVersion} · ${t(`export.${kind}`)}`, t('export.units'),
-    description, ...ringSummary(model, language), ...ribSummary(model, language), ...localized.notes, t('export.references'), ''].join('\n');
+  return [`Killflash · ALPHA TACTICAL · JSON v${model.parameters.schemaVersion} · ${t(`export.${kind}`)}`, t('export.units'),
+    description, ...partsList(kind === 'probeta' ? { ...model, components: model.coupons } : model, t), ...ringSummary(model, language), ...ribSummary(model, language), ...localized.notes, t('export.references'), ''].join('\n');
 }

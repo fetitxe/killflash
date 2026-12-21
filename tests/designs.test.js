@@ -114,10 +114,12 @@ test('v1/v2/v3 editor migration preserves existing solids, dimensions and export
   }
  }
 });
-test('the basic form exposes only measurements and grid dimensions; exact fit/print settings remain available',()=>{
+test('the matrix precedes measurements and grid dimensions; exact fit/print settings remain available',()=>{
  for(const design of Object.keys(DESIGNS)){
   const p=cfg(design),basic=GROUPS.filter(([, , advanced])=>!advanced).flatMap(([,fields])=>fields).filter(f=>f.show(p));
-  assert.ok(basic.length<=9,`${design}: ${basic.length}`);assert.ok(basic.some(f=>f.key==='design'));
+  assert.deepEqual(basic.slice(0,4).map(f=>f.key),['position','shape','construction','retention']);
+  assert.ok(!basic.some(f=>f.key==='design'));
+  assert.ok(basic.filter(f=>!GROUPS[0][1].includes(f)).length<=8);
  }
  const advanced=GROUPS.filter(([, , advanced])=>advanced).flatMap(([,fields])=>fields.map(f=>f.key));
  for(const key of ['clearance','chamfer','stopOpening','cartridgeClearance','gridStandOff','slotLength','clampPosition','retainerInterference','segments','perimeterPolicy'])assert.ok(advanced.includes(key));

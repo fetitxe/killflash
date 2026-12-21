@@ -1,22 +1,31 @@
 # Parámetros
 
-El JSON v4 selecciona un producto con `design` y agrupa las cotas por propósito.
-Las longitudes están en mm; la rotación, en grados. Las restricciones entre cotas
-se comprueban además de sus rangos individuales.
+El JSON v5 separa las decisiones de montaje de sus dimensiones. Las longitudes
+están en mm y la rotación en grados.
 
 | Grupo | Contenido |
 | --- | --- |
-| `optic` | Superficie medida, reborde frontal y referencia de lente. |
+| `mount` | `position` admite `internal` o `external`. `surface` admite `cylinder` o `cone`. |
+| `construction` | `type` y `retainer` forman las parejas `integral/none`, `cartridge/visor` y `cartridge/plug`. |
+| `retention` | `body` rígido (`rigid`) o ranurado (`slotted`). `clamp` es verdadero solo en el ranurado. `interface` admite `direct`, `rings` o `sleeve`. |
+| `support` | `type` admite `none`, `flange` (reborde exterior) o `shoulder` (hombro interior). |
+| `optic` | Diámetros medidos, reborde frontal y referencia de lente. |
 | `grid` | Panal, marco y paso libre. |
 | `body` | Acople, apoyos, entradas, casquillo, ranuras y tapón. |
 | `fit` | Holguras e interferencias explícitas. |
 | `printing` | Resolución, giro, huecos perimetrales y probeta. |
 | `derived` | Dimensiones de identificación calculadas; se recalculan al importar. |
 
-`design` admite `insert`, `outer`, `sleeve`, `slotted`, `captured` y `plug`.
-Los cuatro primeros son los montajes integrales; los dos últimos, cartuchos de
-dos y tres piezas, solo sobre una superficie exterior cilíndrica. El formulario
-no permite combinaciones incompatibles de montaje y construcción.
+| Posición y panal | Sujeción | Tope opcional |
+| --- | --- | --- |
+| Interior integrado | Sin retención adicional o juntas exteriores | Reborde |
+| Exterior integrado | Sin retención adicional, juntas interiores, casquillo o falda ranurada con abrazadera | Hombro |
+| Exterior con cartucho, solo cilíndrico | Sin retención adicional o juntas interiores | Apoyos propios del cartucho |
+
+En un cono las juntas requieren el tope correspondiente. La falda ranurada
+admite juntas auxiliares en la zona continua. En ese caso combina `slotted`,
+`clamp: true` y `rings`. La interfaz `rings` exige `fit.oRingCount` igual a
+`one` o `two`. Los nervios son parte del casquillo y se definen en `body`.
 
 Las tablas indican la condición individual de cada cota. Una medida también
 debe ser compatible con las demás. Los valores automáticos son puntos de
@@ -68,7 +77,7 @@ pueden impedir generar geometrías extremas.
 | `residualWidth` | ≥ 0 | Anchura mínima de huecos parciales en modo `close`. |
 | `couponLength` | > 0 | Longitud solicitada para una probeta cilíndrica sencilla. |
 
-Con nervios se guardan los tres campos `rib*` en `body` del JSON v4.
+Con nervios se guardan los tres campos `rib*` en `body`.
 El modelo liso los omite. La probeta con nervios ignora `couponLength`.
 
 ## Relaciones entre cotas
@@ -200,7 +209,7 @@ Los [ejemplos](EJEMPLOS.md) contienen configuraciones reproducibles.
 
 Los archivos sin versión o v1 se interpretan como inserto interior. V2 conserva
 la construcción integral; v3 conserva sus opciones desmontables. La importación
-al editor v4 fija los valores calculados anteriormente, transforma la referencia
+de estas versiones al editor v5 fija los valores calculados anteriormente, transforma la referencia
 de lente y mantiene `calculation: legacy`, incluido el origen axial original.
 Los diseños nuevos usan `calculation: extendedRing` en dos y tres piezas
 y `resolved` en los demás, con la referencia axial descrita en
@@ -210,8 +219,9 @@ automáticas después de importar sí puede modificar el modelo.
 Las versiones desconocidas y el antiguo retenedor atornillado de revisión se
 rechazan. Los parámetros de identificación importados no alteran su cálculo.
 
-Los archivos v4 anteriores conservan `housing` o `resolved` y sus diámetros
-originales. También se comprueba la punta de los tapones antiguos. Si el chaflán
+Al importar v4, `design` se convierte en los ejes de montaje. Se conservan
+el método de cálculo, las juntas, los nervios y los diámetros originales.
+También se comprueba la punta de los tapones antiguos. Si el chaflán
 deja menos apoyo del solicitado, hay que corregir el ajuste antes de exportar.
 «Restablecer modelo» carga el ejemplo actual de aro prolongado.
 La elección `frontFace` también queda en el JSON.

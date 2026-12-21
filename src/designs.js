@@ -11,9 +11,12 @@ export const extendedRing = p => p.construction !== 'integral' && p.calculation 
 export function defaultsForDesign(design) {
   const type = DESIGNS[design];
   if (!type) throw new Error('Unknown design');
-  const detachable = type.construction !== 'integral';
-  return { ...defaultsForMode(type.mode), ...type, schemaVersion: 4, design, calculation: detachable ? 'extendedRing' : 'resolved',
+  return { ...baseParameters(type), schemaVersion: 4, design };
+}
+export function baseParameters({ mode, construction }) {
+  const detachable = construction !== 'integral';
+  return { ...defaultsForMode(mode), construction, calculation: detachable ? 'extendedRing' : 'resolved',
     openingMode: 'auto', opticalDiameter: 32, chamferMode: 'auto', slotSizing: 'auto', clampSizing: 'auto', shoulderSizing: 'auto',
-    cartSizing: 'auto', cartDiameter: 35, frontFace: design === 'captured' ? 'flush' : 'measured', visorRimOuter: design === 'captured' ? null : 40,
+    cartSizing: 'auto', cartDiameter: 35, frontFace: construction === 'visor' ? 'flush' : 'measured', visorRimOuter: construction === 'visor' ? null : 40,
     gridStandOff: detachable ? 0.6 : 0, lensRecess: null, ...O_RING_DEFAULTS, ...RIB_DEFAULTS };
 }

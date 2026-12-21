@@ -5,9 +5,11 @@ import { solveCartridge } from './cartridge-solver.js';
 import { O_RING_DEFAULTS, solveORings, supportsORings, withORings } from './o-ring.js';
 import { automaticMark } from './branding.js';
 import { RIB_DEFAULTS, withRibs } from './sleeve-ribs.js';
+import { matrixDefaults, resolveMatrix, upgradeAxes } from './matrix.js';
+import { entryChamfer } from './mount-profile.js';
 export { MODES, CONFIG_DEFAULTS, defaultsForMode } from './legacy-config.js';
 export { DESIGNS, defaultsForDesign, designFor } from './designs.js';
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 const GROUPS = {
   optic: ['shape', 'diameter', 'diameterEnd', 'frontFace', 'visorRimOpening', 'visorRimOuter', 'lensRecess'],
   grid: ['hexSize', 'wall', 'height', 'rim', 'cartridgeRim', 'openingMode', 'opticalDiameter', 'gridStandOff'],
@@ -15,22 +17,83 @@ const GROUPS = {
   fit: ['clearance', 'innerFit', 'outerFit', 'interference', 'cartridgeClearance', 'cartridgeAxialPlay', 'retainerInterference'],
   printing: ['rotation', 'segments', 'perimeterPolicy', 'residualWidth', 'couponLength'],
 };
+function ringFields(p) {
+  if (!withORings(p)) return [];
+  return Object.keys(O_RING_DEFAULTS).filter(key => {
+    if (key === 'oRingSecondPosition') return p.oRingCount === 'two';
+    if (key === 'oRingSecondID') return p.shape === 'cone' && p.oRingCount === 'two';
+    return true;
+  });
+}
 export function serializeConfig(p) {
-  if (p.schemaVersion !== 4) return p;
-  const output = { schemaVersion: 4, design: p.design, calculation: p.calculation };
+  if (![4, 5].includes(p.schemaVersion)) return p;
+  const output = { schemaVersion: p.schemaVersion, calculation: p.calculation };
   for (const [group, keys] of Object.entries(GROUPS)) output[group] = Object.fromEntries(keys.map(key => [key, p[key]]));
+  if (p.schemaVersion === 5) {
+    resolveMatrix(p);
+    output.mount = { position: p.position, surface: p.shape };
+    output.construction = { type: p.construction === 'integral' ? 'integral' : 'cartridge',
+      retainer: { integral: 'none', visor: 'visor', retainer: 'plug' }[p.construction] };
+    const clamp = p.retention === 'slotted';
+    output.retention = { body: clamp ? 'slotted' : 'rigid', clamp,
+      interface: p.oRingCount !== 'none' ? 'rings' : p.retention === 'sleeve' ? 'sleeve' : 'direct' };
+    output.support = { type: p.stop };
+    delete output.optic.shape;
+    delete output.body.stop;
+  } else output.design = p.design;
   if (withRibs(p)) for (const key of Object.keys(RIB_DEFAULTS)) output.body[key] = p[key];
-  if (withORings(p)) {
-    for (const key of Object.keys(O_RING_DEFAULTS)) {
-      if (key === 'oRingSecondPosition' && p.oRingCount !== 'two') continue;
-      if (key === 'oRingSecondID' && (p.shape !== 'cone' || p.oRingCount !== 'two')) continue;
-      output.fit[key] = p[key];
-    }
-  }
+  for (const key of ringFields(p)) output.fit[key] = p[key];
   output.derived = { mark: true, markHeight: p.markHeight, markDepth: p.markDepth };
   return output;
 }
+function decodeMatrix(raw) {
+  // Flat records are used between the editor and its worker. Public files
+  // group dimensions separately from the mounting decisions.
+  const grouped = ['mount', 'support', ...Object.keys(GROUPS)].some(key => Object.hasOwn(raw, key));
+  if (!grouped) return resolveMatrix(raw);
+  const invalid = () => { throw new ParameterError('error.invalidConfig'); };
+  for (const name of ['mount', 'support', 'construction', 'retention', ...Object.keys(GROUPS)])
+    if (!raw[name] || typeof raw[name] !== 'object' || Array.isArray(raw[name])) invalid();
+  const { mount, support, retention: r, construction: build } = raw;
+  if (!Object.hasOwn(raw, 'calculation') || typeof raw.body.sleeveLip !== 'boolean' ||
+      typeof raw.fit.interference !== 'boolean') invalid();
+  const construction = build.type === 'integral' && build.retainer === 'none' ? 'integral'
+    : build.type === 'cartridge' && build.retainer === 'plug' ? 'retainer'
+    : build.type === 'cartridge' && build.retainer === 'visor' ? 'visor' : invalid();
+  if (!['rigid', 'slotted'].includes(r.body) || r.clamp !== (r.body === 'slotted') ||
+      !['direct', 'sleeve', 'rings'].includes(r.interface) || (r.clamp && r.interface === 'sleeve')) invalid();
+  const oRingCount = Object.hasOwn(raw.fit, 'oRingCount') ? raw.fit.oRingCount : 'none';
+  if ((r.interface === 'rings') !== (oRingCount !== 'none')) invalid();
+  const axes = { position: mount.position, shape: mount.surface, construction, stop: support.type,
+    retention: r.clamp ? 'slotted' : r.interface, oRingCount };
+  resolveMatrix(axes);
+  const p = matrixDefaults(axes);
+  p.calculation = raw.calculation;
+  for (const [group, keys] of Object.entries(GROUPS)) {
+    for (const key of keys) {
+      if (key === 'shape' || key === 'stop') continue;
+      if (!Object.hasOwn(raw[group], key)) invalid();
+      p[key] = raw[group][key];
+    }
+  }
+  // Optional blocks, when active, must be complete. An absent size must
+  // never turn into a different groove or rib via a default value.
+  for (const key of ringFields(p)) {
+    if (!Object.hasOwn(raw.fit, key)) invalid();
+    p[key] = raw.fit[key];
+  }
+  if (Object.keys(RIB_DEFAULTS).some(key => Object.hasOwn(raw.body, key))) {
+    if (p.mode !== 'sleeve' || !Number.isSafeInteger(raw.body.ribCount) || raw.body.ribCount <= 0) invalid();
+    for (const key of Object.keys(RIB_DEFAULTS)) {
+      if (!Object.hasOwn(raw.body, key)) invalid();
+      p[key] = raw.body[key];
+    }
+  }
+  return p;
+}
+
 export function migrateConfig(raw) {
+  if (raw?.schemaVersion === 5) return { config: decodeMatrix(raw), migrated: false, notice: { key: 'migration.v5' } };
   if (raw?.schemaVersion !== 4) return migrateLegacy(raw);
   if (!Object.hasOwn(DESIGNS, raw.design)) throw new ParameterError('error.design', ['design']);
   const p = defaultsForDesign(raw.design);
@@ -45,8 +108,10 @@ export function migrateConfig(raw) {
   return { config: p, migrated: false, notice: { key: 'migration.v4' } };
 }
 export function toEditorConfig(raw) {
+  if (raw?.schemaVersion === 5 && !raw.mount) throw new ParameterError('error.invalidConfig');
   const migration = migrateConfig(raw);
-  if (raw.schemaVersion === 4) return migration;
+  if (raw.schemaVersion === 5) return migration;
+  if (raw.schemaVersion === 4) return { config: upgradeAxes(migration.config), migrated: true, notice: { key: 'migration.fromV4' } };
   const old = migration.config, design = designFor(old);
   const p = { ...defaultsForDesign(design), ...old, schemaVersion: 4, design, calculation: 'legacy',
     openingMode: old.opticalDiameter === 0 ? 'auto' : 'custom', chamferMode: 'custom',
@@ -58,13 +123,13 @@ export function toEditorConfig(raw) {
     try { p.cartDiameter = 2 * validateLegacy(old).cartridgeRadius; }
     catch { if (old.opticalDiameter > 0) p.cartDiameter = 2 * (old.opticalDiameter / (2 * Math.cos(Math.PI / old.segments)) + old.cartridgeRim) / Math.cos(Math.PI / old.segments); }
   }
-  return { config: p, migrated: true, notice: { key: 'migration.editor' } };
+  return { config: upgradeAxes(p), migrated: true, notice: { key: 'migration.editor' } };
 }
 function choice(p, key, values) {
   if (!values.includes(p[key])) throw new ParameterError('error.choice', [key], { field: key });
 }
 export function validateConfig(input) {
-  if (input?.schemaVersion !== 4) return validateLegacy(input);
+  if (![4, 5].includes(input?.schemaVersion)) return validateLegacy(input);
   const p = migrateConfig(input).config;
   choice(p, 'oRingCount', supportsORings(p) ? ['none', 'one', 'two'] : ['none']);
   if (!Number.isSafeInteger(p.ribCount) || p.ribCount < 0 || (p.mode !== 'sleeve' && p.ribCount !== 0))
@@ -104,8 +169,7 @@ function solveIntegrated(p) {
   raw.lensKnown = p.calculation === 'legacy' && p.lensRecess !== null;
   const reference = p.stop !== 'none' ? -p.stopPosition : 0;
   raw.lensDistance = p.lensRecess !== null ? p.lensRecess - reference : 15;
-  if (!p.mountLength && p.mode === 'insert') raw.chamfer = 0;
-  else if (p.chamferMode === 'auto') raw.chamfer = p.mountLength ? Math.max(0, Math.min(0.4, p.skirt - 0.25, p.mountLength / 4, ...(p.mode === 'sleeve' ? [p.sleeveThickness - 0.25, (p.mountLength - p.sleeveFrontGap) / 4] : []))) : 0;
+  raw.chamfer = entryChamfer(p);
   if (p.mode === 'slotted') {
     if (p.slotSizing === 'auto') raw.slotLength = p.mountLength - p.bridge;
     if (p.clampSizing === 'auto') raw.clampPosition = (raw.chamfer + raw.slotLength - p.slotWidth / 2 - p.clampWidth) / 2;
@@ -118,7 +182,7 @@ function solveIntegrated(p) {
   }
   try {
     const d = validateLegacy(raw, { sleeveRibs });
-    d.p = { ...p, ...d.p, schemaVersion: 4, design: p.design, calculation: p.calculation,
+    d.p = { ...p, ...d.p, schemaVersion: p.schemaVersion, design: p.design, calculation: p.calculation,
       openingMode: p.openingMode, opticalDiameter: p.opticalDiameter, lensRecess: p.lensRecess,
       lensKnown: p.lensRecess !== null, lensDistance: raw.lensDistance,
       diameterEnd: p.diameterEnd, residualWidth: p.residualWidth };

@@ -6,10 +6,10 @@ import { encodeZIP } from '../src/zip.js';
 import { localizeModel } from '../src/model-text.js';
 import { serializeConfig } from '../src/config.js';
 const wasm = await Module(); wasm.setup();
-const outputDirectory = 'artifacts/examples/v4';
+const outputDirectory = 'artifacts/examples/v5';
 fs.mkdirSync(outputDirectory, { recursive: true });
 const results = [];
-const inputs = ['v2', 'v3', 'v4'].flatMap(version => fs.readdirSync(`examples/${version}`)
+const inputs = ['v2', 'v3', 'v4', 'v5'].flatMap(version => fs.readdirSync(`examples/${version}`)
   .filter(name => name.endsWith('.json')).map(name => ({ path: `examples/${version}/${name}`, stem: version + '_' + name.slice(0, -5) })));
 for (const input of inputs) {
   const parameters = JSON.parse(fs.readFileSync(input.path, 'utf8'));

@@ -1,7 +1,8 @@
 import './palette.css';
 import './styles.css';
 import './brand.css';
-import { defaultsForDesign, DESIGNS, validateConfig, toEditorConfig, serializeConfig } from './config.js';
+import { validateConfig, toEditorConfig, serializeConfig } from './config.js';
+import { createDrafts, matrixDefaults } from './matrix.js';
 import { FIELDS, renderControls, readControls, updateControls, translateControls, switchRingSizing } from './controls.js';
 import { fieldErrorMessage } from './field-text.js';
 import { encodeSTL } from './stl.js';
@@ -23,9 +24,9 @@ setLanguage(readLanguage(languageStorage)); translatePage(); $('language').value
 const analytics = createAnalytics({ production: import.meta.env.PROD, language: getLanguage });
 const form = $('parameters'), loading = $('loading'), status = $('status'), state = $('model-state');
 const exportButtons = [...document.querySelectorAll('[data-export]')];
-const modeBank = new Map();
+const drafts = createDrafts();
 const feedback = createValidationFeedback(form, $('model-feedback'), status, $('error-fields'));
-let activeDesign = 'insert', activeMode = 'insert', viewer, worker, lastModel, displayedModel, requestID = 0, timeout, debounce;
+let current = matrixDefaults(), viewer, worker, lastModel, displayedModel, requestID = 0, timeout, debounce;
 let visibleModel, lastEditedField, currentError, currentNotice;
 let stateKey = 'state.preparing', statusText = { key: 'status.initializing' };
 const fmt = formatNumber;
@@ -33,7 +34,7 @@ function setState(key) { stateKey = key; state.textContent = t(key); }
 function message(key, params) { currentError = null; statusText = { key, params }; feedback.clear(); status.textContent = t(key, params); }
 function showError(error, focus = false) {
   currentError = error;
-  const p = readControls(form), aliases = { mode: ['design'], construction: ['design'], lensDistance: ['lensRecess'],
+  const p = readControls(form), aliases = { mode: ['position'], design: ['construction'], lensDistance: ['lensRecess'],
     visorRimOuter: p.frontFace === 'flush' ? ['diameter', 'frontFace'] : ['visorRimOuter'],
     slotLength: p.slotSizing === 'auto' ? ['mountLength', 'bridge', 'slotWidth', 'slotSizing'] : ['slotLength'],
     clampPosition: p.clampSizing === 'auto' ? ['mountLength', 'clampWidth', 'clampSizing'] : ['clampPosition'],
@@ -111,17 +112,17 @@ function updateSummary(data, { fresh = true, resetOptions = false } = {}) {
 function regenerate({ focusErrors = false, initial = false } = {}) {
   invalidate(); let parameters;
   try { parameters = validateConfig(readControls(form)).p; }
-  catch (error) { setState('state.invalid'); showError(error, focusErrors); analytics.error('configuration', activeMode); return; }
+  catch (error) { setState('state.invalid'); showError(error, focusErrors); analytics.error('configuration', current.mode); return; }
   const id = requestID; setState('state.generating'); loading.hidden = false;
   message('status.calculating');
   let instance;
   try { instance = new Worker(new URL('./generator.worker.js', import.meta.url), { type: 'module' }); worker = instance; }
-  catch { loading.hidden = true; setState('state.unavailable'); showError(new ModelError('error.workerStart'), focusErrors); analytics.error('worker', activeMode); return; }
+  catch { loading.hidden = true; setState('state.unavailable'); showError(new ModelError('error.workerStart'), focusErrors); analytics.error('worker', current.mode); return; }
   const fail = error => {
     if (id !== requestID || worker !== instance) return;
     clearTimeout(timeout); loading.hidden = true; instance.terminate(); worker = null;
     setState('state.failed'); showError(error, focusErrors);
-    analytics.error(error.code === 'error.timeout' ? 'timeout' : error.code === 'error.workerRun' ? 'worker' : 'geometry', activeMode);
+    analytics.error(error.code === 'error.timeout' ? 'timeout' : error.code === 'error.workerRun' ? 'worker' : 'geometry', current.mode);
   };
   instance.onerror = event => { event.preventDefault(); fail(new ModelError('error.workerRun')); };
   instance.onmessage = ({ data }) => {
@@ -138,22 +139,31 @@ function regenerate({ focusErrors = false, initial = false } = {}) {
   timeout = setTimeout(() => fail(new ModelError('error.timeout')), 25000);
   instance.postMessage({ id, parameters });
 }
-renderControls(form, defaultsForDesign(activeDesign));
+function loadDraft(p, notice) {
+  current = p; currentNotice = notice; lastEditedField = undefined;
+  $('import-notice').textContent = notice ? t(notice.key, notice.params) : '';
+  renderControls(form, p);
+}
+loadDraft(current);
 form.addEventListener('input', event => {
-  lastEditedField = event.target.name;
-  if (lastEditedField === 'openingMode') switchRingSizing(form);
-  if (event.target.name === 'design') {
-    const old = { ...readControls(form), design: activeDesign, ...DESIGNS[activeDesign] }; modeBank.set(activeDesign, old);
-    activeDesign = event.target.value; activeMode = DESIGNS[activeDesign].mode;
-    renderControls(form, modeBank.get(activeDesign) || defaultsForDesign(activeDesign));
-  } else updateControls(form, readControls(form));
-  invalidate(); message('status.pending');
+  invalidate();
+  const key = event.target.name;
+  lastEditedField = key;
+  if (key === 'openingMode') switchRingSizing(form);
+  if (['position', 'shape', 'construction', 'retention'].includes(key)) {
+    loadDraft(drafts.change(current, key, event.target.value));
+    form.querySelector('[name="' + key + '"]:checked, select[name="' + key + '"]')?.focus({ preventScroll: true });
+  } else {
+    current = readControls(form);
+    updateControls(form, current);
+  }
+  message('status.pending');
   debounce = setTimeout(regenerate, 550);
 });
 form.addEventListener('submit', event => { event.preventDefault(); regenerate({ focusErrors: true }); });
 form.addEventListener('click', event => {
   if (event.target.id === 'reset-parameters') {
-    lastEditedField = undefined; modeBank.delete(activeDesign); renderControls(form, defaultsForDesign(activeDesign)); regenerate();
+    loadDraft(drafts.reset(current)); regenerate();
   }
 });
 $('language').addEventListener('change', event => {
@@ -212,14 +222,13 @@ $('import-config').addEventListener('change', async event => {
     const raw = await file.text(); if (requestID !== importID) return;
     let input; try { input = JSON.parse(raw); } catch { throw new ModelError('error.invalidConfig'); }
     const { config, notice } = toEditorConfig(input);
-    activeDesign = config.design; activeMode = config.mode; modeBank.set(activeDesign, config); renderControls(form, config);
-    currentNotice = notice; lastEditedField = undefined;
-    $('import-notice').textContent = t(notice.key, notice.params); regenerate({ focusErrors: true });
+    drafts.remember(current);
+    loadDraft(config, notice); regenerate({ focusErrors: true });
   } catch (error) {
     if (requestID !== importID) return;
     setState('state.invalid');
     showError({ code: 'error.import', cause: error.code ? error : new ModelError('error.invalidConfig'), fields: [] }, true);
-    analytics.error('import', activeMode);
+    analytics.error('import', current.mode);
   } finally { event.target.value = ''; }
 });
 window.addEventListener('pagehide', () => { clearTimeout(timeout); clearTimeout(debounce); worker?.terminate(); viewer?.dispose(); });

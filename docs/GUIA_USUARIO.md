@@ -48,12 +48,19 @@ La profundidad de la rejilla y la longitud de acople se definen por separado.
 Un inserto con acople de longitud cero utiliza la propia rejilla como superficie
 de inserción.
 
-Elige uno de los seis modelos e introduce las medidas visibles. El marco es el
-material continuo que rodea al panal; en un cartucho desmontable se denomina aro.
-La falda es el tramo hueco de acople. Un tope axial limita la inserción; no
-equivale a una sujeción contra la extracción. Los desplegables
-agrupan holguras, paredes, posición del panal, retención y ajustes de impresión.
-Sus valores se conservan al plegarlos o cambiar de modelo durante la sesión.
+En **Montaje**, elige las opciones en este orden.
+
+1. **Posición en el visor**. Interior para un inserto y exterior para una falda que rodea el visor. Cada posición conserva sus propias medidas.
+2. **Superficie del visor**. Cilíndrica si el diámetro es constante o cónica si varía a lo largo de L. Sustituye las medidas de ejemplo por las reales.
+3. **Construcción del panal**. Elige panal integrado, cartucho retenido por la cara frontal del visor o cartucho con tapón a presión.
+4. **Sujeción al visor**. Elige cómo sujetar el cuerpo. Un cartucho retenido dentro del cuerpo sigue necesitando que compruebes la sujeción del cuerpo al visor.
+5. **Tope axial del cuerpo**. Cuando hay tramo de acople, puedes limitar la entrada del panal integrado. Si necesitas juntas en un cono, selecciona primero el tope. En el inserto aparece al dar a L un valor positivo.
+
+El número de piezas de la construcción incluye cuerpo, cartucho y tapón según
+corresponda. El casquillo se imprime aparte y suma una pieza. El resumen detalla
+también las juntas y la abrazadera comerciales. Las opciones incompatibles se
+muestran desactivadas. Para pasar de un cartucho al casquillo o a la falda
+ranurada, selecciona primero **Panal integrado**.
 
 El marco radial rodea la rejilla. El marco axial añade un aro frontal sin celdas.
 El paso óptico limita la abertura del marco y las transiciones. En automático
@@ -79,7 +86,7 @@ En el casquillo, los ajustes positivos dejan holgura y los negativos requieren
 activar «Interferencia intencionada». El espesor indicado es el nominal sin
 comprimir. Una pestaña opcional limita su desplazamiento axial.
 
-En **Exterior con casquillo → Sujeción al visor**, deja el número de nervios
+En **Sujeción al visor** elige **Casquillo flexible**. Deja el número de nervios
 en 0 para un interior liso. Con uno o más nervios, ajusta la altura radial
 desde la pared lisa y la anchura axial de la base completa. Los nervios
 redondeados forman parte del casquillo. Se distribuyen a intervalos iguales
@@ -102,8 +109,8 @@ Consulta los rangos y relaciones en [Parámetros](PARAMETROS.md).
 
 ### Rejilla desmontable
 
-Los modelos de cartucho se seleccionan directamente; solo admiten acople
-exterior cilíndrico. La holgura diametral y el juego axial son independientes.
+En **Exterior** y **Cilíndrica**, elige **Sin tope** y selecciona dos o tres
+piezas. La holgura diametral y el juego axial son independientes.
 Un valor cero permite contacto nominal y deja el ajuste expuesto a las desviaciones de impresión. El cuerpo y sus apoyos definen el alojamiento; de él se calcula el cartucho
 con su holgura, antes de dibujar el panal. «Diámetro fijo» permite reutilizar
 una medida existente.
@@ -166,7 +173,7 @@ del material por separado del encaje mecánico.
 **Inserto interior rígido**
 
 Mide el diámetro **interior** del alojamiento. En **Sujeción al visor**,
-elige una o dos juntas exteriores. La holgura diametral se resta al diámetro
+elige **Juntas tóricas** y configura una o dos juntas exteriores. La holgura diametral se resta al diámetro
 del alojamiento para dimensionar el cuerpo rígido.
 
 - Con L = 0, mide la posición desde la trasera del panal hacia el frente.
@@ -190,10 +197,10 @@ introducirlo, especialmente si no hay reborde.
 
 **Exterior ranurado con abrazadera**
 
-En **Sujeción al visor**, deja **Solo abrazadera** o añade una o dos juntas
+En **Juntas auxiliares**, deja **Solo abrazadera** o añade una o dos juntas
 interiores para ayudar a centrar el cuerpo. Mide el Ø exterior del visor en
 la zona de contacto. En un cono, define A1 y A2 y selecciona **Hombro
-interior** en **Ranuras y abrazadera**.
+interior** en **Montaje**.
 
 Las gargantas solo caben entre el final redondeado de las ranuras y la cara
 del hombro o el panal. Mide sus centros desde la boca trasera de la falda.
@@ -214,13 +221,13 @@ revisa el material que queda junto a las puntas de las ranuras.
 **Acople exterior rígido y cartuchos desmontables**
 
 En **Acople exterior** con panal integrado y en los modelos de dos y tres
-piezas, abre **Sujeción al visor**. La falda es lisa por defecto. Puedes
+piezas, selecciona **Juntas tóricas** en **Sujeción al visor**. Puedes
 elegir una o dos juntas comerciales. Cada una encaja en una garganta interior
 de la falda y roza el exterior del visor.
 
 1. En un cilindro mide A sobre el tramo donde apoyará la goma. En un cono
    define A1 y A2 según el esquema y selecciona **Hombro interior** en
-   **Entrada y tope axial**. El hombro fija la profundidad de inserción.
+   **Montaje**. El hombro fija la profundidad de inserción.
 2. Introduce el Ø interior y el Ø del cordón de la junta comercial en reposo.
    En blanco, el Ø interior sigue el diámetro local del visor. En un cilindro
    las dos juntas son iguales. En un cono pueden tener diámetros distintos

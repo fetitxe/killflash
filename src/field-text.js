@@ -120,6 +120,8 @@ export function ribFitText(fit, t) {
 
 export function groupLabel(key, p, language = getLanguage()) {
   const t = createTranslator(language);
+  if (key === 'group.retention' && p.mode === 'sleeve') return t('group.sleeve');
+  if (key === 'group.retention' && p.mode === 'slotted') return t('group.auxiliary');
   if (extendedRing(p) && key === 'group.reference') return t('group.lens');
   if (key === 'group.reference') return t(p.construction === 'integral' ? 'group.optics' : 'group.reference');
   if (key === 'group.mountLength') return t(p.construction === 'visor' ? 'group.bodyEntry' : p.construction === 'retainer' ? 'group.plugMount' : p.mode === 'slotted' ? 'group.slots' : p.mode === 'sleeve' ? 'group.linerEntry' : key);

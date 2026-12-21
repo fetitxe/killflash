@@ -8,10 +8,12 @@ la previsualización y las descargas.
 | --- | --- |
 | `geometry.js` | Patrón hexagonal, recorte, anchura de huecos y validación de mallas. |
 | `i18n.js`, `locales/`, `model-text.js` | Diccionarios ES/EN, formatos y textos del modelo. |
-| `config.js`, `designs.js` | Productos, esquema v4, resolución automática y migración del editor. |
+| `matrix.js` | Compatibilidad entre opciones, valores iniciales y memoria de las selecciones. |
+| `config.js`, `designs.js` | Esquema v5, resolución automática y migración de configuraciones. |
+| `mount-profile.js` | Diámetros de ajuste en ambos extremos, perfil axial y chaflán de entrada. |
 | `legacy-config.js`, `cartridge-config.js` | Cálculo v1–v3 para conservar importaciones y regresiones. |
 | `assembly.js` | Sólidos completos, probetas y secciones. |
-| `cartridge-solver.js`, `cartridge.js` | Resolución v4 del encaje y sólidos de cartuchos desmontables. |
+| `cartridge-solver.js`, `cartridge.js` | Encaje y sólidos de los cartuchos desmontables. |
 | `generator.worker.js` | Carga del kernel y transferencia de buffers. |
 | `branding.js` | Contorno y dimensiones del rebaje lateral del cuerpo. |
 | `controls.js`, `main.js` | Formulario, estado, cálculo y descargas. |
@@ -22,11 +24,30 @@ la previsualización y las descargas.
 | `silhouette.js` | Silueta según la cámara, solo para presentación; conserva intacta la malla exportable. |
 | `stl.js`, `zip.js` | Serialización STL binaria y paquetes ZIP. |
 
+## Matriz de montaje
+
+El formulario consulta `conflict` para cada alternativa. `resolveMatrix` comprueba
+las mismas relaciones al cargar un JSON y antes de generar la malla. A partir
+de los ejes deriva los identificadores internos `mode` y `design` que usan los
+cálculos existentes. Las restricciones entre cotas se comprueban después.
+
+El editor guarda borradores en memoria por posición, forma, construcción y
+sujeción. Cambiar de posición recupera el último borrador de ese lado. Cambiar
+la construcción o la sujeción conserva las medidas comunes del visor y del panal.
+Los perfiles cilíndrico y cónico se guardan por separado. El JSON contiene
+solo la configuración activa.
+
+El panal integrado y los cartuchos usan el mismo perfil de acople. Primero se
+resuelve la superficie de ajuste, luego los apoyos y el paso óptico. Cuando hay
+juntas se calculan las gargantas sobre ese perfil. El recuento de piezas
+impresas procede de los sólidos generados. Cada garganta añade una junta
+comercial y la falda ranurada añade una abrazadera al recuento del conjunto.
+
 ## Referencias de interfaz
 
 A identifica el diámetro de montaje del visor antes de aplicar ajustes; A1/A2,
 los extremos de un tramo cónico L. B/C identifican los límites exterior/interior
-de su cara frontal rígida en dos piezas. Las claves del JSON no cambian.
+de su cara frontal rígida en dos piezas.
 Los esquemas usan los mismos descriptores de campo que las etiquetas y los
 errores; sus dibujos explican dónde medir y no sustituyen la sección real del
 sólido. El resumen distingue origen de panal, cara de apoyo y trasera de asiento,
@@ -82,7 +103,7 @@ cortadores abiertos por la boca y terminaciones semicirculares de 16 segmentos.
 El rebaje de abrazadera usa rampas de hasta min(0,5 mm, anchura/4). El casquillo
 es un sólido independiente.
 
-### Cartuchos desmontables v4
+### Cartuchos desmontables
 
 Se resuelven las superficies mecánicas antes del paso óptico. Sean K=cos(π/N),
 g la holgura diametral cartucho–cuerpo, b el apoyo radial solicitado, r el aro

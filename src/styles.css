@@ -75,7 +75,44 @@ fieldset label:has(input[type=checkbox]){justify-content:flex-start;line-height:
 .advanced-options[open] > summary { margin-bottom: 20px; }
 .advanced-options > fieldset { border: 0; margin: 0; padding: 0; }
 .advanced-options > fieldset > div { margin-bottom: 18px; }
-.design-description { font-size: 12px; line-height: 1.65; color: var(--alpha-muted); margin: 10px 0 0; }
+[data-control-group="group.mode"] fieldset { border: 0; padding: 0; margin: 0; }
+[data-control-group="group.mode"] fieldset legend { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+.matrix-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 4px;
+  background: var(--alpha-mineral);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.matrix-options label { position: relative; display: block; margin: 0; }
+.matrix-options input { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.matrix-options span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--alpha-carbon);
+}
+[data-field="construction"] .matrix-options { grid-template-columns: minmax(0, 1fr); }
+[data-field="construction"] .matrix-options span { justify-content: flex-start; padding-inline: 12px; }
+.matrix-options input:enabled:not(:checked):hover + span { background: var(--alpha-surface); }
+.matrix-options input:checked + span { background: var(--alpha-olive); color: var(--alpha-surface); }
+.matrix-options input:focus-visible + span { outline: 2px solid var(--alpha-oxide); outline-offset: 2px; }
+.matrix-options input:disabled { cursor: not-allowed; }
+.matrix-options input:disabled + span { opacity: .53; font-weight: 400; }
+.matrix-help { color: var(--alpha-muted); font-size: 12px; line-height: 1.5; margin: 0; }
+#parameters, #parameters > fieldset, #parameters select { min-width: 0; max-width: 100%; }
+@media (max-width: 720px) {
+  .matrix-options span { min-height: 44px; }
+  #parameters { grid-template-columns: minmax(0, 1fr); }
+}
 .measurement-guide { margin: 0 0 20px; padding: 10px; background: var(--alpha-mineral); border-radius: 8px; }
 .measurement-guide svg { display: block; width: 100%; max-height: 120px; }
 .measurement-guide[data-shape="cone"] svg { max-height: 180px; }

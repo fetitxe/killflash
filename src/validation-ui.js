@@ -31,7 +31,10 @@ export function createValidationFeedback(form, panel, status, actions) {
     status.textContent = error.message;
     const fields = [...new Set(Array.isArray(error.fields) ? error.fields : [])];
     if (fields.includes(preferredField)) fields.unshift(...fields.splice(fields.indexOf(preferredField), 1));
-    const controls = fields.map(key => form.elements.namedItem(key)).filter(input => input && !input.disabled && !input.closest('[hidden]'));
+    const controls = fields.map(key => {
+      const item = form.elements.namedItem(key);
+      return item && !item.closest ? Array.from(item).find(input => input.checked) : item;
+    }).filter(input => input && !input.disabled && !input.closest('[hidden]'));
     for (const input of controls) {
       const message = document.createElement('p');
       message.id = `error-${input.name}`; message.className = 'field-error'; message.textContent = error.message;

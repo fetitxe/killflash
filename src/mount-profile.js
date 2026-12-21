@@ -1,0 +1,49 @@
+import { dimensions, ParameterError } from './validation.js';
+
+// Resolve the functional surface before sizing either a grid or a cartridge.
+// Both solvers use the same end diameters, polygon convention and Z direction.
+export function mountProfile(p) {
+  const isInsert = p.mode === 'insert', flexible = p.mode === 'sleeve';
+  let sleeveInnerEntrance, sleeveInnerEnd, sleeveOuterEntrance, sleeveOuterEnd;
+  const end = p.shape === 'cone' ? p.diameterEnd : p.diameter;
+  let fitEntrance = isInsert ? p.diameter - p.clearance : p.diameter + p.clearance;
+  let fitEnd = isInsert ? end - p.clearance : end + p.clearance;
+  if (flexible) {
+    dimensions(p, 'sleeveThickness');
+    dimensions(p, 'innerFit outerFit', 'signed');
+    dimensions(p, 'sleeveFrontGap', 'nonnegative');
+    if (p.sleeveFrontGap >= p.mountLength) throw new ParameterError('error.sleeveLength', ['sleeveFrontGap', 'mountLength']);
+    const sleeveLength = p.mountLength - p.sleeveFrontGap + (p.sleeveLip ? p.lipThickness : 0);
+    if (p.chamfer >= p.sleeveThickness || p.chamfer >= sleeveLength) throw new ParameterError('error.sleeveChamfer', ['chamfer', 'sleeveThickness', 'sleeveFrontGap', 'mountLength']);
+    if ((p.innerFit < 0 || p.outerFit < 0) && !p.interference) throw new ParameterError('error.interferenceRequired', ['interference', 'innerFit', 'outerFit']);
+    sleeveInnerEntrance = p.diameter + p.innerFit; sleeveInnerEnd = end + p.innerFit;
+    sleeveOuterEntrance = sleeveInnerEntrance + 2 * p.sleeveThickness;
+    sleeveOuterEnd = sleeveInnerEnd + 2 * p.sleeveThickness;
+    fitEntrance = sleeveOuterEntrance + p.outerFit; fitEnd = sleeveOuterEnd + p.outerFit;
+    if (Math.min(sleeveInnerEntrance, sleeveInnerEnd, fitEntrance, fitEnd) <= 0) throw new ParameterError('error.fitDiameter', ['innerFit', 'outerFit', 'diameter', 'diameterEnd']);
+    if (p.outerFit <= -2 * p.sleeveThickness) throw new ParameterError('error.sleeveWall', ['outerFit', 'sleeveThickness']);
+    if (p.sleeveLip) {
+      dimensions(p, 'lipWidth lipThickness');
+      if (p.lipWidth <= p.outerFit / (2 * Math.cos(Math.PI / p.segments)) + p.chamfer) throw new ParameterError('error.lipReach', ['lipWidth', 'outerFit', 'chamfer']);
+    }
+  }
+  // New exterior bores are specified across flats; insert OD remains at vertices,
+  // preserving v1 exactly. See architecture for polygon tolerances.
+  const cos = Math.cos(Math.PI / p.segments);
+  const fitAt = z => {
+    const u = p.mountLength ? Math.max(0, Math.min(1, (z + p.mountLength) / p.mountLength)) : 1;
+    return isInsert ? fitEnd + (fitEntrance - fitEnd) * u : fitEntrance + (fitEnd - fitEntrance) * u;
+  };
+  const innerAt = z => isInsert ? fitAt(z) / 2 * cos - p.skirt : fitAt(z) / (2 * cos);
+  const outerAt = z => isInsert ? fitAt(z) / 2 : (innerAt(z) + p.skirt) / cos;
+  return { cos, fitEntrance, fitEnd, fitAt, innerAt, outerAt,
+    sleeveInnerEntrance, sleeveInnerEnd, sleeveOuterEntrance, sleeveOuterEnd };
+}
+
+export function entryChamfer(p) {
+  if (!p.mountLength && p.mode === 'insert') return 0;
+  if (p.chamferMode !== 'auto') return p.chamfer;
+  const limits = [0.4, p.skirt - 0.25, p.mountLength / 4];
+  if (p.mode === 'sleeve') limits.push(p.sleeveThickness - 0.25, (p.mountLength - p.sleeveFrontGap) / 4);
+  return Math.max(0, Math.min(...limits));
+}

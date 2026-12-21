@@ -7,10 +7,11 @@ inserto interior, un acople exterior, un casquillo independiente o una falda
 ranurada, sobre superficies cilíndricas o cónicas. Incluye previsualización 3D,
 probetas de ajuste y exportación STL en milímetros.
 
-El selector ofrece seis modelos: los cuatro montajes anteriores y dos cartuchos
-desmontables para acople exterior cilíndrico, retenidos por el visor o por un
-tapón a presión. Las medidas habituales están a la vista; los desplegables
-conservan ajustes exactos y opciones automáticas. Los JSON v1–v3 siguen siendo compatibles.
+El configurador separa la posición, la superficie del visor, la construcción del
+panal, la sujeción del cuerpo y el tope axial. En un acople exterior cilíndrico
+puedes elegir un cartucho desmontable retenido por el visor o por un tapón a
+presión. El resumen distingue las piezas que se imprimen de las juntas y la
+abrazadera que se compran aparte. El editor guarda JSON v5 e importa v1–v5.
 
 El inserto admite una o dos juntas tóricas exteriores en la prolongación
 hueca o en el aro del panal. El acople exterior rígido, los dos modelos
@@ -44,7 +45,7 @@ npm run dev
 | `npm test` | Ejecuta las pruebas geométricas y de exportación. |
 | `npm run build` | Compila la aplicación en `dist/`. |
 | `npm run preview:subpath` | Sirve el build en `http://127.0.0.1:4175/hexa/`. |
-| `npm run examples` | Genera STL y ZIP de los ejemplos en `artifacts/examples/v4/`. |
+| `npm run examples` | Genera STL y ZIP de los ejemplos en `artifacts/examples/v5/`. |
 
 `src/` contiene la aplicación; `tests/`, las pruebas y mallas de referencia.
 La geometría se calcula en el navegador mediante Manifold WASM y se visualiza con

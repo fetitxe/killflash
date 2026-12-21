@@ -48,7 +48,8 @@ export const GROUPS = [
     number('ribCount', 'field.ribCount', 1, '', sleeve),
     number('ribHeight', 'field.ribHeight', 0.05, '', withRibs),
     number('ribWidth', 'field.ribWidth', 0.1, '', withRibs),
-    check('interference', 'field.interference', 'hint.interference', p => sleeve(p) && (p.innerFit < 0 || p.outerFit < 0 || p.interference || (withRibs(p) && crestFit(p) < 0))),
+    check('interference', 'field.interference', 'hint.interference', p => sleeve(p) && (p.innerFit < 0 || p.outerFit < 0 || p.interference ||
+      (detachable(p) && p.shape === 'cone' && p.diameterEnd > p.diameter) || (withRibs(p) && crestFit(p) < 0))),
   ], true],
   ['group.fits', [
     number('clearance', 'field.clearance', 0.05, 'hint.clearance', p => !sleeve(p)),
@@ -62,7 +63,7 @@ export const GROUPS = [
     number('skirt', 'field.skirt', 0.1, 'hint.skirt', mounted),
     number('frameDepth', 'field.frameDepth', 0.1, 'hint.frameDepth', p => !plug(p)),
     number('cartridgeOverlap', 'field.cartridgeOverlap', 0.1, 'hint.cartridgeOverlap', detachable),
-    number('cartridgeBodyWall', 'field.cartridgeBodyWall', 0.1, 'hint.cartridgeBodyWall', detachable),
+    number('cartridgeBodyWall', 'field.cartridgeBodyWall', 0.1, 'hint.cartridgeBodyWall', p => detachable(p) && !(visor(p) && p.mode === 'insert')),
   ], true],
   ['group.reference', [
     sizing('openingMode', 'field.openingMode', 'hint.openingMode'),
@@ -79,7 +80,7 @@ export const GROUPS = [
     number('stopThickness', 'field.stopThickness', 0.1, '', p => mounted(p) && p.stop !== 'none'),
     sizing('shoulderSizing', 'field.shoulderSizing', 'hint.shoulderSizing', p => p.stop === 'shoulder'),
     number('stopOpening', 'field.stopOpening', 0.1, '', p => p.stop === 'shoulder' && p.shoulderSizing === 'custom'),
-    number('flangeWidth', 'field.flangeWidth', 0.1, '', p => p.stop === 'flange'),
+    number('flangeWidth', 'field.flangeWidth', 0.1, '', p => p.stop === 'flange' || (p.mode === 'insert' && plug(p))),
     number('sleeveFrontGap', 'field.sleeveFrontGap', 0.1, 'hint.sleeveFrontGap', sleeve),
     check('sleeveLip', 'field.sleeveLip', 'hint.sleeveLip', sleeve),
     number('lipWidth', 'field.lipWidth', 0.1, '', p => sleeve(p) && p.sleeveLip),
@@ -215,18 +216,21 @@ function updateMatrix(form, p) {
       const candidate = { ...p, [field]: option.value };
       if (field === 'construction' && !detachable(p)) candidate.calculation = 'extendedRing';
       if (field === 'retention' && candidate.retention === 'slotted' && !slots(p)) candidate.oRingCount = 'none';
-      const reason = conflict(candidate);
+      let reason = conflict(candidate);
+      if (reason && field === 'construction' && option.value === 'integral' && detachable(p) && withORings(p))
+        reason = slots(p) ? 'hint.toIntegralClamped' : 'hint.toIntegral';
       option.disabled = !!reason && option.value !== p[field];
       option.title = option.disabled ? t(reason) : '';
-      if (option.disabled && reason !== 'error.noThreads') notes.add(field === 'stop' ? 'hint.removeRings' : reason);
+      if (option.disabled && reason !== 'error.noThreads' && !(reason === 'error.cartridgeAxes' && needsRingStop({ ...p, stop: 'none' }) && withORings(p)))
+        notes.add(field === 'stop' ? 'hint.removeRings' : reason);
     }
   }
   const help = form.querySelector('#matrix-help');
   if (p.position === 'internal') {
-    notes.delete('error.cartridgeAxes');
     notes.delete('error.externalOnly');
-    notes.add('hint.externalOptions');
+    notes.add(visor(p) ? 'hint.insertCaptured' : plug(p) ? 'hint.insertPlug' : 'hint.externalOptions');
   }
+  if (p.position === 'external' && p.shape === 'cone' && detachable(p)) notes.add('hint.cartCone');
   if (p.retention === 'sleeve') notes.add(visor(p) ? 'hint.extraSleeveVisor' : plug(p) ? 'hint.extraSleevePlug' : 'hint.separateSleeve');
   help.textContent = [...notes].map(key => t(key)).join(' ');
   help.hidden = !notes.size;
@@ -251,6 +255,8 @@ export function updateControls(form, p) {
     if (option.value === 'none') option.textContent = t(slots(p) ? 'option.clampOnly' : insert ? 'option.noInsertRing' : 'option.noRing');
     if (option.value === 'two') option.textContent = t(p.shape === 'cone' ? 'option.twoConeRings' : 'option.twoRings');
   }
+  const flush = form.elements.frontFace.options[0];
+  flush.textContent = t(p.shape === 'cone' ? 'option.frontFaceFlushCone' : 'option.frontFaceFlush');
   updateMeasurementGuide(form.querySelector('#measurement-guide'), p);
 }
 export function translateControls(form) {

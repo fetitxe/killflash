@@ -35,7 +35,7 @@ function message(key, params) { currentError = null; statusText = { key, params 
 function showError(error, focus = false) {
   currentError = error;
   const p = readControls(form), aliases = { mode: ['position'], design: ['construction'], lensDistance: ['lensRecess'],
-    visorRimOuter: p.frontFace === 'flush' ? ['diameter', 'frontFace'] : ['visorRimOuter'],
+    visorRimOuter: p.frontFace === 'flush' ? [p.shape === 'cone' ? 'diameterEnd' : 'diameter', 'frontFace'] : ['visorRimOuter'],
     slotLength: p.slotSizing === 'auto' ? ['mountLength', 'bridge', 'slotWidth', 'slotSizing'] : ['slotLength'],
     clampPosition: p.clampSizing === 'auto' ? ['mountLength', 'clampWidth', 'clampSizing'] : ['clampPosition'],
     stopOpening: p.shoulderSizing === 'auto' ? ['shoulderSizing', 'stopPosition', 'opticalDiameter'] : ['stopOpening'] };
@@ -97,7 +97,10 @@ function updateSummary(data, { fresh = true, resetOptions = false } = {}) {
   $('oring-controls').hidden = !data.dimensions.oRings || $('wireframe').disabled;
   const rings = data.dimensions.oRings;
   const sectionHelp = p.mode === 'slotted' ? 'ui.sectionSlottedRings' : rings?.external ? 'ui.sectionInsertRings' : p.construction === 'integral' ? 'ui.sectionIntegratedRings' : 'ui.sectionRings';
-  const cartSection = p.construction !== 'integral' && { sleeve: 'ui.sectionCartridgeSleeve', slotted: 'ui.sectionCartSlots' }[p.mode];
+  const cartSection = p.construction !== 'integral' && {
+    sleeve: 'ui.sectionCartridgeSleeve', slotted: 'ui.sectionCartSlots',
+    insert: p.construction === 'visor' ? 'ui.sectionRecess' : 'ui.sectionInsertPlug',
+  }[p.mode];
   document.querySelector('[data-i18n="ui.sectionHelp"]').textContent = t(cartSection || (rings ? sectionHelp : 'ui.sectionHelp'));
   if (fresh && rings) {
     const [first, second] = rings.grooves;

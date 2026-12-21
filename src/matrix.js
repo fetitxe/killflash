@@ -16,11 +16,12 @@ export function conflict(p) {
   const internal = p.position === 'internal', cartridge = p.construction !== 'integral';
   const adapter = p.retention === 'sleeve' || p.retention === 'slotted';
   if (p.retention === 'threaded') return 'error.noThreads';
-  if (cartridge && (internal || p.shape !== 'cylinder' || p.stop !== 'none')) return 'error.cartridgeAxes';
+  if (cartridge && p.stop !== 'none') return 'error.cartridgeAxes';
+  if (cartridge && (internal || p.shape === 'cone') && p.calculation && p.calculation !== 'extendedRing') return 'error.surfaceLegacy';
   if (cartridge && adapter && p.calculation && p.calculation !== 'extendedRing') return 'error.adapterLegacy';
   if (internal && adapter) return 'error.externalOnly';
   if (p.stop !== 'none' && p.stop !== (internal ? 'flange' : 'shoulder')) return 'error.stopMode';
-  if (p.shape === 'cone' && p.stop === 'none' &&
+  if (!cartridge && p.shape === 'cone' && p.stop === 'none' &&
       (p.retention === 'rings' || (p.retention === 'slotted' && p.oRingCount !== 'none')))
     return internal ? 'error.ringFlange' : adapter ? 'error.slotRingShoulder' : 'error.ringShoulder';
   return null;
@@ -53,7 +54,8 @@ export function matrixDefaults({ position = 'internal', shape = 'cylinder', cons
   const axes = resolveMatrix({ position, shape, construction, retention, stop, oRingCount });
   const p = { ...baseParameters(axes), ...axes, schemaVersion: 5 };
   if (shape === 'cone') p.diameterEnd = 38;
-  if (position === 'internal' && (shape === 'cone' || stop !== 'none')) p.mountLength = 14;
+  if (position === 'internal' && (construction !== 'integral' || shape === 'cone' || stop !== 'none')) p.mountLength = 14;
+  if (position === 'internal' && construction === 'visor') p.frameDepth = 1;
   if (stop === 'shoulder' && retention === 'sleeve') p.sleeveFrontGap = p.stopPosition;
   if (stop === 'shoulder' && retention === 'slotted') p.bridge += p.stopPosition;
   if (retention === 'slotted' && oRingCount === 'two') p.bridge += 2;
@@ -101,7 +103,7 @@ export function createDrafts() {
     const previous = drafts.get(bankKey(target));
     if (field === 'retention') {
       target.oRingCount = value === 'rings' ? previous?.oRingCount ?? 'one'
-        : value === 'slotted' && (p.shape === 'cylinder' || p.stop !== 'none') ? previous?.oRingCount ?? 'none' : 'none';
+        : value === 'slotted' && (p.construction !== 'integral' || p.shape === 'cylinder' || p.stop !== 'none') ? previous?.oRingCount ?? 'none' : 'none';
     }
     const next = { ...(previous ?? matrixDefaults(target)) };
     if (field === 'shape') {
@@ -114,6 +116,12 @@ export function createDrafts() {
     copyFields(next, p, shared);
     if (p.mode !== 'sleeve' && next.mode !== 'sleeve') next.clearance = p.clearance;
     if (field === 'construction') {
+      // L is a measured shoulder depth for a captured insert, a chosen
+      // engagement for a plug, and can be zero only for an integrated grid.
+      if (p.position === 'internal') {
+        if (previous) next.mountLength = previous.mountLength;
+        else if (p.mountLength === 0 && value !== 'integral') next.mountLength = matrixDefaults(target).mountLength;
+      }
       if (['rings', 'slotted'].includes(p.retention)) copyFields(next, p, Object.keys(O_RING_DEFAULTS));
       if (['sleeve', 'slotted'].includes(p.retention)) {
         const key = p.retention === 'slotted' ? 'bridge' : 'sleeveFrontGap';

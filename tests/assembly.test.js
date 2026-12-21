@@ -10,6 +10,7 @@ import { encodeSTL } from '../src/stl.js';
 import { encodeZIP } from '../src/zip.js';
 import { MANADA_OUTLINE, MANADA_ASPECT } from '../src/branding.js';
 import { FIELDS } from '../src/controls.js';
+import { rayX } from './ray.js';
 const wasm = await Module(); wasm.setup();
 const config = (mode, changes = {}) => ({ ...defaultsForMode(mode), ...changes });
 const near = (actual, expected, tolerance = 3e-4) => assert.ok(Math.abs(actual - expected) < tolerance, `${actual} ≠ ${expected}`);
@@ -25,23 +26,6 @@ function allValid(model) {
     }
   }
 }
-/** Independent ray through the final float32 triangles, not parameter metadata. */
-function rayX(piece, z, y = 0, angle = 0) {
-  const hits = [];
-  for (let t = 0; t < piece.indices.length; t += 3) {
-    const v = [0, 1, 2].map(k => {
-      const [x, y, z] = piece.positions.subarray(piece.indices[t + k] * 3, piece.indices[t + k] * 3 + 3);
-      return [x * Math.cos(angle) + y * Math.sin(angle), -x * Math.sin(angle) + y * Math.cos(angle), z];
-    });
-    const a = v[1].map((n, k) => n - v[0][k]), b = v[2].map((n, k) => n - v[0][k]);
-    const det = a[1] * b[2] - b[1] * a[2]; if (Math.abs(det) < 1e-10) continue;
-    const u = ((y - v[0][1]) * b[2] - b[1] * (z - v[0][2])) / det;
-    const w = (a[1] * (z - v[0][2]) - (y - v[0][1]) * a[2]) / det;
-    if (u >= -1e-7 && w >= -1e-7 && u + w <= 1 + 1e-7) hits.push(v[0][0] + u * a[0] + w * b[0]);
-  }
-  return hits.filter(x => x > 0).sort((a, b) => a - b).filter((x, i, a) => !i || x - a[i - 1] > 1e-4);
-}
-
 test('Manada engraving uses the exact approved SVG contour', () => {
   const svg = fs.readFileSync(new URL('../public/brand/manada.svg', import.meta.url), 'utf8');
   const points = [...svg.matchAll(/(?:M|L)\s*([\d.]+),([\d.]+)/g)].map(([, x, y]) => [Number(x), Number(y)]);

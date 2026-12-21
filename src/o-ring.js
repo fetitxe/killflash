@@ -6,7 +6,7 @@ export const O_RING_DEFAULTS = Object.freeze({
 });
 export const supportsORings = p => ['outer', 'insert', 'slotted'].includes(p.mode);
 export const withORings = p => supportsORings(p) && ['one', 'two'].includes(p.oRingCount);
-export const needsRingStop = p => supportsORings(p) && p.shape === 'cone'
+export const needsRingStop = p => supportsORings(p) && p.shape === 'cone' && p.construction === 'integral'
   && p.stop !== (p.mode === 'insert' ? 'flange' : 'shoulder');
 export const ringStopError = p => p.mode === 'insert' ? 'error.ringFlange'
   : p.mode === 'slotted' ? 'error.slotRingShoulder' : 'error.ringShoulder';
@@ -167,7 +167,7 @@ export function solveORings({ p, cos: c, innerAt, outerAt, openingRadius, minZ =
   const passage = external ? null : Math.min(...grooves.map(g => g.passage));
   return { count, grooves, slope, lower, span, lands, external, onRim, h: grooves[0].h, depth: grooves[0].depth, passage,
     wall: Math.min(...grooves.map(g => g.wall)),
-    cartridgeFirst: p.construction === 'visor' && passage <= 2 * cartridgeRadius };
+    cartridgeFirst: !external && p.construction === 'visor' && passage <= 2 * cartridgeRadius };
 }
 
 // Rear to front. Reverse the points when traversing the bore towards the entry.

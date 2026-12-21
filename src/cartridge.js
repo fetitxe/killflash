@@ -7,6 +7,24 @@ import { ModelError } from './validation.js';
 import { buildSleeve, sleeveDimensions, sleeveNote, linerColor } from './sleeve.js';
 import { clampBand, cutSlots } from './slotted.js';
 
+function insertProfile(d) {
+  const { p, minZ, outerAt, innerAt, bodyRadius, pocketRadius, supportRadius, maxZ, lipZ } = d;
+  const outside = [[outerAt(minZ) - p.chamfer, minZ]];
+  if (p.chamfer) outside.push([outerAt(minZ + p.chamfer), minZ + p.chamfer]);
+  outside.push(...grooveProfile(d.oRings), [outerAt(0), 0]);
+  if (p.construction === 'visor') {
+    // A deep seat may leave an open tube in front of the retaining lip.
+    const lipEnd = lipZ + p.frameDepth;
+    if (maxZ > 0) outside.push([bodyRadius, maxZ]);
+    if (lipEnd < maxZ) outside.push([pocketRadius, maxZ], [pocketRadius, lipEnd]);
+    return [...outside, [supportRadius, lipEnd], [supportRadius, lipZ],
+      [pocketRadius, lipZ], [pocketRadius, minZ]];
+  }
+  return [...outside, [bodyRadius, 0], [bodyRadius, d.bodyFront],
+    [pocketRadius, d.bodyFront], [pocketRadius, d.seatTop], [supportRadius, d.seatTop],
+    [supportRadius, 0], [innerAt(0), 0], [innerAt(minZ), minZ]];
+}
+
 /** Separate printable solids, all in their nominal assembled coordinates. */
 export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, exportPiece }) {
   const { p } = d, visor = p.construction === 'visor';
@@ -21,12 +39,14 @@ export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, e
   })]));
   const couponCartridge = at(own(annulus.extrude(p.height + standOff)), ringStart);
   if (standOff) cartridge = own(cartridge.add(at(own(annulus.extrude(standOff)), ringStart)));
-  const rin = d.innerAt(0), rout = d.outerAt(0), z0 = d.minZ, zb = d.supportZ;
-  const entry = p.chamfer ? [[rin, z0 + p.chamfer], [rin + p.chamfer, z0]] : [[rin, z0]];
+  const insert = p.mode === 'insert', recessed = insert && visor;
+  const rin = d.innerAt(0), rout = d.bodyRadius, z0 = d.minZ, zb = d.supportZ;
+  const entry = p.chamfer ? [[d.innerAt(z0 + p.chamfer), z0 + p.chamfer], [d.innerAt(z0) + p.chamfer, z0]] : [[d.innerAt(z0), z0]];
   const skirt = [[rin, zb], ...grooveProfile(d.oRings).reverse(), ...entry];
   const slotted = p.mode === 'slotted', band = clampBand(p);
-  const outside = [[rout, z0], ...band.nodes.map(z => [rout - band.depth(z), z])];
-  const profile = visor ? [
+  const outside = [[d.outerAt(z0), z0], ...band.nodes.map(z => [d.outerAt(z) - band.depth(z), z])];
+  if (p.shape === 'cone') outside.push([rout, 0]);
+  const profile = insert ? insertProfile(d) : visor ? [
     ...outside, [rout, d.maxZ], [d.supportRadius, d.maxZ], [d.supportRadius, d.lipZ],
     [d.pocketRadius, d.lipZ], [d.pocketRadius, zb], ...skirt,
   ] : [
@@ -43,8 +63,15 @@ export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, e
   ]);
   const couponBody = body;
   const mark = cross([manadaSection(p.markHeight)]);
-  const prism = own(own(own(mark.extrude(d.bodyRadius + 1)).rotate([90, 0, 0])).translate([0, 0, gridStart + p.height / 2]));
-  const shell = ring(gridStart, gridStart + p.height, d.bodyRadius - p.markDepth, d.bodyRadius - p.markDepth, d.bodyRadius + 1, d.bodyRadius + 1);
+  const markZ = d.markZ ?? gridStart + p.height / 2;
+  // Extend the cutting shell beyond both tips of the stencil to avoid
+  // coincident cap edges after conversion to Float32. The mark uses ≤65% of its band.
+  const a = recessed ? markZ - p.markHeight * 0.65 : gridStart;
+  const b = recessed ? markZ + p.markHeight * 0.65 : gridStart + p.height;
+  const ra = recessed ? d.outerAt(a) : rout, rb = recessed ? d.outerAt(b) : rout;
+  const reach = Math.max(ra, rb) + 1;
+  const prism = own(own(own(mark.extrude(reach)).rotate([90, 0, 0])).translate([0, 0, markZ]));
+  const shell = ring(a, b, ra - p.markDepth, rb - p.markDepth, reach, reach);
   const engraving = own(prism.intersect(shell));
   if (engraving.isEmpty()) throw new ModelError('error.markIntersection');
   body = subtract(body, engraving);
@@ -61,18 +88,23 @@ export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, e
     components.push(exportPiece(retainer, 'retainer', 'piece.retainer', PALETTE.oxide));
     coupons.push(exportPiece(retainer, 'retainer', 'piece.couponRetainer', PALETTE.oxide));
   }
-  const notes = [{ key: visor ? (sleeve ? 'note.visorSleeve' : d.oRings || slotted ? 'note.visorRings' : 'note.cartridgeVisor') : 'note.cartridgeRetainer' }];
+  const notes = [{ key: recessed ? 'note.recessed' : visor ? (sleeve ? 'note.visorSleeve' : d.oRings || slotted ? 'note.visorRings' : 'note.cartridgeVisor') : 'note.cartridgeRetainer' }];
+  if (insert && !visor) notes.push({ key: 'note.insertPlug' });
+  if (insert && !visor && p.lensKnown && p.lensRecess <= p.mountLength)
+    notes.push({ key: 'note.tipAtLens' });
+  if (!insert && p.shape === 'cone') notes.push({ key: 'note.cartCone' });
   if (slotted) notes.push({ key: 'note.clampCartridge' });
   if (sleeve) {
     components.push(exportPiece(sleeve, 'sleeve', 'piece.sleeve', linerColor));
     coupons.push(exportPiece(sleeve, 'sleeve', 'piece.couponSleeve', linerColor));
     notes.push(sleeveNote(d), { key: 'note.sleevePlay' });
+    if (d.sleeveTransit > 1e-8) notes.push({ key: 'note.sleeveTransit', params: { amount: d.sleeveTransit } });
   }
   if (d.oRings) {
     const r = d.oRings;
-    notes.push({ key: slotted ? 'note.slottedRings' : 'note.oRings' });
-    if (visor) notes.push({ key: r.cartridgeFirst ? 'note.ringBlocked' : 'note.ringPassage', params: { passage: r.passage } });
-  } else if (!sleeve && !slotted) notes.push({ key: 'note.outer' });
+    notes.push({ key: insert ? 'note.insertRings' : slotted ? 'note.slottedRings' : 'note.oRings' });
+    if (visor && !insert) notes.push({ key: r.cartridgeFirst ? 'note.ringBlocked' : 'note.ringPassage', params: { passage: r.passage } });
+  } else if (!sleeve && !slotted) notes.push({ key: insert ? 'note.insert' : 'note.outer' });
   notes.push({ key: 'note.cartridgeProcess' }, { key: 'note.nominal' });
   if (!p.lensKnown) notes.push({ key: 'note.lensUnknown' });
   const flushContact = visor && standOff === 0 && d.openingRadius + (d.shift ?? d.drift) >= p.visorRimOpening / 2;
@@ -88,12 +120,13 @@ export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, e
       triangles: components.reduce((sum, c) => sum + c.triangles, 0) },
     dimensions: { mode: 'mode.' + p.mode, fitEntrance: d.fitEntrance, fitEnd: d.fitEnd, oRings: d.oRings,
       ...sleeveDimensions(d), sleevePlay: d.sleevePlay,
-      opticalFree: d.opticalFree, skirtOuterEntrance: 2 * rout, skirtOuterEnd: 2 * rout,
+      opticalFree: d.opticalFree, skirtOuterEntrance: 2 * d.outerAt(z0), skirtOuterEnd: 2 * d.outerAt(0),
       cartridgeDiameter: 2 * d.cartridgeRadius, pocketDiameter: 2 * d.pocketRadius * d.cos,
       flushContact, frameActual: d.frameActual, gridDiameter: d.gridDiameter, gridStart, ringStart,
       supportZ: zb, shiftedOpticalFree: d.shiftedOpticalFree,
       plugDiameter: visor ? undefined : 2 * d.plugRadius * d.cos,
       seatBearing: d.seatBearing, tipBearing: d.tipBearing,
-      bodyFront: visor ? undefined : d.bodyFront, taperDegrees: 0 },
+      bodyFront: visor ? undefined : d.bodyFront,
+      taperDegrees: p.shape === 'cone' ? Math.atan((p.diameterEnd - p.diameter) / (2 * p.mountLength)) * 180 / Math.PI : 0 },
     notes, couponDescription: { key: sleeve ? 'coupon.cartridgeSleeve' : slotted ? 'coupon.cartridgeSlots' : 'coupon.cartridge' } };
 }

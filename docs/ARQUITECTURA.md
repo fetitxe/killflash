@@ -110,9 +110,10 @@ es un sólido independiente.
 Se resuelven las superficies mecánicas antes del paso óptico. Sean K=cos(π/N),
 g la holgura diametral cartucho–cuerpo, b el apoyo radial solicitado, r el aro
 mínimo y q=C/2, donde C es la abertura frontal medida del visor.
-B es el exterior frontal medido o A cuando `frontFace: flush`.
+B es el límite exterior del apoyo rígido. Con `frontFace: flush` se usa A
+en un cilindro y A2 en un cono.
 
-En dos piezas, `extendedRing` y el cálculo anterior `housing` usan
+En dos piezas exteriores, `extendedRing` y el cálculo anterior `housing` usan
 
 `Rp = min(I, O·K−cartridgeBodyWall, B/2−b)`.
 
@@ -122,7 +123,7 @@ hacia dentro de C y se limitaba el paso óptico para cumplir `Rc·K−q−δ ≥
 Los archivos anteriores `calculation: resolved` conservan k=2K²−1 y su método:
 `Rp = max(q+r, (q+b+g·K)/k, (q/K+b+g·K)/k)`.
 
-En tres piezas, `Rp=min(I, O·K−cartridgeBodyWall)`. Un cartucho de diámetro
+En tres piezas exteriores, `Rp=min(I, O·K−cartridgeBodyWall)`. Un cartucho de diámetro
 fijo Dc sustituye ambos cálculos por `Rp=(Dc/2+g/2)/K`.
 El radio exterior del cartucho es `Rc=Rp·K−g/2`: diámetro mínimo del alojamiento
 menos diámetro máximo del cartucho igual a g, para cualquier fase poligonal.
@@ -130,7 +131,7 @@ Una cota conservadora de excentricidad es `δ=Rp−Rc·K`; no representa un
 recorrido disponible en todas las direcciones.
 
 Con casquillo y tapón, el cálculo automático sustituye I en la fórmula de Rp
-por A/(2K). Así, añadir espesor al casquillo ensancha la falda sin arrastrar
+por A/(2K) o A2/(2K) en cono. Así, añadir espesor al casquillo ensancha la falda sin arrastrar
 el tamaño del panal. Con retención por el visor se conserva el límite B/2−b.
 En ambos casos se suma a δ el desplazamiento radial estimado por holguras
 `u=(max(0, innerFit)+max(0, outerFit))/(2K)`. La interferencia de una cara
@@ -172,7 +173,7 @@ El taladro del aro circunscribe el recorte (R/K); el límite de paso conserva el
 espesor mínimo incluso en esta transición. No se sueldan vértices ni se reducen
 las comprobaciones de malla para resolver coincidencias de contornos.
 
-En dos piezas nuevas, Z=0 es la cara rígida de apoyo del visor. En tres piezas,
+En dos piezas exteriores, Z=0 es la cara rígida de apoyo del visor. En tres piezas,
 es la cara trasera del asiento del cuerpo, cuya posición respecto al visor debe
 establecerse al montar. La falda ocupa [−L,0] y la lente medida está en
 Z=−lensRecess. Con juego axial j y espesor de asiento T:
@@ -182,6 +183,33 @@ Z=−lensRecess. Con juego axial j y espesor de asiento T:
 - Tres piezas: asiento [0,T]; aro desde T; panal desde T+E hasta T+E+H.
   La punta del tapón queda en T+E+H+j; su inserción termina tras retainerLength,
   en la cara del cuerpo. La cabeza añade retainerThickness y hace de tope.
+
+**Inserto interior con cartucho**
+
+Z=0 es la boca del alojamiento del visor y la punta está en −L. Sean
+`M=min(O(−L), O(0))·K−skirt` y a el chaflán. El montaje de dos piezas usa
+un escalón a Z=−L. El alojamiento cilíndrico se carga por la punta y tiene
+radio automático `Rp=min(M, B/2−b, (O(−L)−a)·K−b)`. La pared varía en un
+cono. El cálculo de las gargantas toma como límite interior el radio Rp.
+El aro, el panal y el labio siguen las cotas anteriores desplazadas −L.
+La longitud total es `max(L, E+H+j+F)`. Si el labio termina dentro del
+alojamiento, el tubo abierto continúa hasta la boca. La lente se sitúa
+en `−L−lensRecess`. El escalón solo se dibuja como referencia.
+
+Con tapón, el frente se ensancha a `Rf=O(0)+flangeWidth`. Debe cumplir
+`Rf·K>A1/2` (A en cilindro). El alojamiento automático tiene radio
+`min(M, Rf·K−cartridgeBodyWall)`. La lente se mide desde Z=0. En ambos
+insertos las gargantas quedan en el exterior entre el chaflán y Z=0.
+
+**Recorrido de entrada en un cono**
+
+Los perfiles varían linealmente entre chaflán y apoyo. Para un inserto
+el diámetro que debe atravesar A1 se comprueba en la punta achaflanada y
+al terminar el chaflán. En exterior se comprueba el paso del frente A2 por
+la boca y el final del chaflán. Las ranuras y las juntas no se utilizan
+para justificar el paso de un diámetro rígido incompatible. Si A2 es mayor
+que A1, el casquillo también se comprueba durante la entrada, incluyendo
+los nervios. Una interferencia requiere aceptación explícita.
 
 El plano de apoyo no se mueve al cambiar j, H o E. Las configuraciones antiguas
 importadas mantienen el origen original mediante `calculation: legacy`.

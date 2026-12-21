@@ -36,6 +36,8 @@ export function partsList(model, t) {
 export function summaryLines(model, language) {
   const t = createTranslator(language), fmt = (n, digits = 2) => formatNumber(n, digits, language);
   const { stats: s, dimensions: d, parameters: p } = model;
+  const inside = p.mode === 'insert' && p.construction !== 'integral';
+  const recessed = inside && p.construction === 'visor';
   const fitKind = t(p.mode === 'insert' ? 'summary.insertFit' : p.mode === 'sleeve' ? 'summary.sleeveFit' : 'summary.outerFit');
   const header = p.schemaVersion === 5 ? [
     [t('option.position.' + p.position), t('option.shape.' + p.shape),
@@ -44,8 +46,8 @@ export function summaryLines(model, language) {
   ] : [p.schemaVersion === 4 ? t('design.' + p.design) : d.mode];
   const lines = [...header,
     p.shape === 'cone' ? t('summary.fit', { kind: fitKind, entrance: fmt(d.fitEntrance), end: fmt(d.fitEnd) }) : t('summary.fitCylinder', { kind: fitKind, value: fmt(d.fitEntrance) }),
-    t('summary.length', { mount: fmt(s.mountLength), height: fmt(s.height), total: fmt(s.totalLength) }),
-    ...(p.mountLength ? [t('summary.skirt', { entrance: fmt(d.skirtOuterEntrance), end: fmt(d.skirtOuterEnd) })] : []),
+    t(recessed ? 'summary.recessLength' : 'summary.length', { mount: fmt(s.mountLength), height: fmt(s.height), total: fmt(s.totalLength) }),
+    ...(p.mountLength && !inside ? [t('summary.skirt', { entrance: fmt(d.skirtOuterEntrance), end: fmt(d.skirtOuterEnd) })] : []),
     extendedRing(p)
       ? t(p.construction === 'visor' ? 'summary.ringOptics' : 'summary.plugOptics', {
         grid: fmt(d.gridDiameter), optic: p.construction === 'visor' ? fmt(p.visorRimOpening) : '', opening: fmt(d.opticalFree), closed: s.closedResiduals,
@@ -53,7 +55,8 @@ export function summaryLines(model, language) {
       : t('summary.optical', { opening: fmt(d.opticalFree), closed: s.closedResiduals }),
     ...partsList(model, t)];
   const detached = p.construction !== 'integral';
-  lines.push(t(!detached ? 'summary.originGrid' : p.schemaVersion < 4 || p.calculation === 'legacy' ? 'summary.originLegacy' : p.construction === 'visor' ? 'summary.originCaptured' : 'summary.originPlug', { start: fmt(d.gridStart || 0), support: fmt(d.supportZ || 0) }));
+  lines.push(t(inside ? (recessed ? 'summary.originRecess' : 'summary.originInsertPlug')
+    : !detached ? 'summary.originGrid' : p.schemaVersion < 4 || p.calculation === 'legacy' ? 'summary.originLegacy' : p.construction === 'visor' ? 'summary.originCaptured' : 'summary.originPlug', { start: fmt(d.gridStart || 0), support: fmt(d.supportZ || 0) }));
   if (p.shape === 'cone') lines.push(t('summary.taper', { angle: fmt(d.taperDegrees) }));
   if (p.stop !== 'none') lines.push(t('summary.stop', { position: fmt(p.stopPosition), thickness: fmt(p.stopThickness), length: fmt(p.mountLength - p.stopPosition) }));
   if (p.stop !== 'none' && p.shape === 'cone') {
@@ -64,13 +67,15 @@ export function summaryLines(model, language) {
     length: fmt(p.slotLength), band: fmt(p.mountLength - p.slotLength), start: fmt(p.clampPosition),
     clamp: fmt(p.clampWidth), depth: fmt(p.clampRecess) }));
   if (p.mode === 'sleeve') lines.push(detached
-    ? t('summary.sleeveCart', { gap: fmt(p.sleeveFrontGap), inner: fmt(d.sleeveInnerEntrance),
-      outer: fmt(d.sleeveOuterEntrance), play: fmt(d.sleevePlay, 4) })
+    ? t(p.shape === 'cone' ? 'summary.sleeveCartCone' : 'summary.sleeveCart', { gap: fmt(p.sleeveFrontGap), inner: fmt(d.sleeveInnerEntrance),
+      outer: fmt(d.sleeveOuterEntrance), innerEnd: fmt(d.sleeveInnerEnd), outerEnd: fmt(d.sleeveOuterEnd), play: fmt(d.sleevePlay, 4) })
     : t('summary.sleeve', { gap: fmt(p.sleeveFrontGap), innerEntrance: fmt(d.sleeveInnerEntrance), innerEnd: fmt(d.sleeveInnerEnd), outerEntrance: fmt(d.sleeveOuterEntrance), outerEnd: fmt(d.sleeveOuterEnd) }));
   if (p.lensKnown) lines.push(t(p.schemaVersion >= 4 ? (p.lensRecess < 0 ? 'summary.lensSigned' : p.construction === 'retainer' ? 'summary.lensSeatReference' : detached || p.stop !== 'none' ? 'summary.lensReference' : 'summary.lensNominal') : 'summary.lens', { distance: fmt(p.schemaVersion >= 4 ? p.lensRecess : p.lensDistance) }));
   if (p.construction !== 'integral') {
     if (p.schemaVersion < 4) lines.push(t(p.construction === 'visor' ? 'option.constructionVisor' : 'option.constructionRetainer'));
-    if (p.construction === 'visor') lines.push(t(p.frontFace === 'flush' ? 'summary.visorReferenceFlush' : 'summary.visorReference'));
+    if (p.construction === 'visor') lines.push(t(recessed ? 'summary.recessReference'
+      : p.frontFace === 'flush' ? (p.shape === 'cone' ? 'summary.visorReferenceCone' : 'summary.visorReferenceFlush') : 'summary.visorReference',
+      { outer: fmt(p.visorRimOuter), inner: fmt(p.visorRimOpening) }));
     lines.push(t('summary.cartridge', { diameter: fmt(d.cartridgeDiameter), pocket: fmt(d.pocketDiameter), clearance: fmt(p.cartridgeClearance), axial: fmt(p.cartridgeAxialPlay) }));
     lines.push(t(p.construction === 'visor' ? 'summary.cartridgeSupport' : 'summary.plugSupport', { z: fmt(d.supportZ), opening: fmt(d.shiftedOpticalFree) }));
     if (p.lensKnown) lines.push(t('summary.lensGap', { gap: fmt((d.gridStart || 0) + p.lensDistance - (p.construction === 'visor' ? p.cartridgeAxialPlay / 2 : 0)) }));

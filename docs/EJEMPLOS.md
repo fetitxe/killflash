@@ -32,6 +32,12 @@ longitud solicitada.
 | [Tapón y casquillo](../examples/v5/cartridge-sleeve-retainer.json) | Casquillo con pestaña y tres nervios. Cuatro piezas impresas. |
 | [Retención por el visor y abrazadera](../examples/v5/cartridge-slotted-visor.json) | Seis ranuras, rebaje de 0,35 mm y una junta auxiliar. |
 | [Tapón y abrazadera](../examples/v5/cartridge-slotted-retainer.json) | Seis ranuras, rebaje de 0,35 mm y dos juntas auxiliares. |
+| [Inserto de dos piezas](../examples/v5/insert-visor.json) | Boca de 40 mm, escalón a 8 mm y abertura C de 33 mm. El frente sobresale 1,8 mm. |
+| [Inserto con tapón](../examples/v5/insert-plug.json) | Boca de 40 mm, inserción de 8 mm y una junta exterior. |
+| [Inserto cónico de dos piezas](../examples/v5/insert-cone-visor.json) | A1/A2 de 40/38 mm, escalón a 14 mm, B/C de 37,5/32 mm y dos juntas. |
+| [Inserto cónico con tapón](../examples/v5/insert-cone-plug.json) | A1/A2 de 40/38 mm, L de 14 mm y dos juntas exteriores. |
+| [Exterior cónico de dos piezas con casquillo](../examples/v5/outer-cone-visor.json) | A1/A2 de 40/38 mm, C de 33 mm y un casquillo con tres nervios. |
+| [Exterior cónico con tapón y abrazadera](../examples/v5/outer-cone-plug.json) | A1/A2 de 40/38 mm, rebaje de 0,35 mm y dos juntas auxiliares. |
 
 ## Ejemplos v4
 

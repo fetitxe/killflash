@@ -139,13 +139,26 @@ export function validateConfig(input) {
   choice(p, 'calculation', p.construction !== 'integral' ? ['legacy', 'resolved', 'housing', 'extendedRing'] : ['legacy', 'resolved', 'housing']);
   choice(p, 'openingMode', ['auto', 'custom']);
   choice(p, 'frontFace', ['flush', 'measured']);
-  if (p.construction === 'visor' && p.frontFace === 'flush') p.visorRimOuter = p.diameter;
+  if (p.construction === 'visor' && p.frontFace === 'flush')
+    p.visorRimOuter = p.shape === 'cone' ? p.diameterEnd : p.diameter;
   choice(p, 'chamferMode', ['auto', 'custom']); choice(p, 'slotSizing', ['auto', 'custom']);
   choice(p, 'clampSizing', ['auto', 'custom']); choice(p, 'shoulderSizing', ['auto', 'custom']);
   if (p.openingMode === 'custom') check(p, 'opticalDiameter');
   if (p.lensRecess !== null) check(p, 'lensRecess', p.calculation === 'legacy' ? 'signed' : 'nonnegative');
   const d = p.construction !== 'integral' ? solveCartridge(p) : solveIntegrated(p);
   d.oRings = solveORings(d);
+  if (p.mode === 'insert' && p.construction === 'visor') {
+    // The cartridge is inside the insertion length. Keep engraving off
+    // the entry bevel, the O-ring seats and the change of slope at Z=0.
+    const limits = [d.minZ + p.chamfer, ...(d.oRings?.grooves ?? []).flatMap(g => [g.start, g.end]), 0, 0, d.maxZ];
+    let span = 0;
+    for (let i = 0; i < limits.length; i += 2) {
+      const length = limits[i + 1] - limits[i];
+      if (length > span) { span = length; d.markZ = limits[i] + length / 2; }
+    }
+    const radius = Math.min(d.outerAt(d.markZ - span / 2), d.outerAt(d.markZ + span / 2));
+    Object.assign(d.p, automaticMark({ height: span, radius, openingRadius: d.pocketRadius, cos: d.cos }));
+  }
   if (d.oRings?.onRim) {
     // Keep the engraving on the widest uncut band, clear of the ring seats.
     const bands = d.oRings.grooves.flatMap(g => [g.start, g.end]);

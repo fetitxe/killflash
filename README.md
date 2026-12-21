@@ -8,12 +8,13 @@ ranurada, sobre superficies cilíndricas o cónicas. Incluye previsualización 3
 probetas de ajuste y exportación STL en milímetros.
 
 El configurador separa la posición, la superficie del visor, la construcción del
-panal, la sujeción del cuerpo y el tope axial. En un acople exterior cilíndrico
-puedes elegir un cartucho desmontable retenido por el visor o por un tapón a
-presión. Ambas construcciones admiten ajuste directo, juntas interiores,
-casquillo flexible o falda ranurada con abrazadera. El resumen distingue
-las piezas que se imprimen de las juntas y la
-abrazadera que se compran aparte. El editor guarda JSON v5 e importa v1–v5.
+panal, la sujeción del cuerpo y el tope axial. En cilindros y conos puedes
+montar un cartucho desmontable retenido por el visor o por un tapón a presión.
+En un inserto de dos piezas, el visor debe tener un escalón rígido interior.
+Con tapón, el reborde del cuerpo apoya en la boca. En el montaje exterior
+también puedes elegir casquillo flexible o falda ranurada con abrazadera.
+El resumen distingue las piezas impresas de los accesorios comerciales.
+El editor guarda JSON v5 e importa v1–v5.
 
 El inserto admite una o dos juntas tóricas exteriores en la prolongación
 hueca o en el aro del panal. El acople exterior rígido, los dos modelos

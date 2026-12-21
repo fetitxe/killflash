@@ -5,10 +5,12 @@ export { MEASUREMENT_SYMBOLS, measurementSymbols } from './field-text.js';
 export function updateMeasurementGuide(figure, p) {
   const data = measurementGuideData(p), cone = p.shape === 'cone';
   const front = p.construction === 'visor', inside = p.mode === 'insert';
+  const axial = cone || (inside && p.construction !== 'integral');
   figure.dataset.shape = p.shape;
+  figure.dataset.profile = axial ? (front ? 'with-face' : 'axial') : 'end';
   figure.replaceChildren();
   const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', cone ? '0 0 280 175' : '0 0 280 120');
+  svg.setAttribute('viewBox', axial ? (front ? '0 0 280 279' : '0 0 280 175') : '0 0 280 120');
   svg.setAttribute('role', 'img');
   svg.setAttribute('aria-label', [data.caption, data.orientation, ...data.measurements.map(m => m.label)].filter(Boolean).join(' '));
   const add = (tag, attrs, text) => {
@@ -28,8 +30,8 @@ export function updateMeasurementGuide(figure, p) {
     add('path', { d: `M${x1} ${y - 4}v8m0 -4H${x2}m0 -4v8`, stroke: accent, fill: 'none' });
     mark(field, (x1 + x2) / 2, y - 6);
   };
-  if (cone) {
-    const direction = Number.isFinite(p.diameter) && Number.isFinite(p.diameterEnd) ? Math.sign(p.diameterEnd - p.diameter) : 0;
+  if (axial) {
+    const direction = cone && Number.isFinite(p.diameter) && Number.isFinite(p.diameterEnd) ? Math.sign(p.diameterEnd - p.diameter) : 0;
     const start = 45 - 10 * direction, end = 45 + 10 * direction;
     const profile = (u0, u1, dashed = false) => {
       const r0 = start + (end - start) * u0, r1 = start + (end - start) * u1;
@@ -42,7 +44,17 @@ export function updateMeasurementGuide(figure, p) {
       add('path', { d: `M${140-r-5} ${y}H${140+r+5}M65 ${origin}V${y}M61 ${origin}H69M61 ${y}H69`, stroke: accent, fill: 'none', 'stroke-width': 0.8 });
       mark('stopPosition', 52, (origin + y) / 2 + 4);
     } else profile(0, 1);
-    dimension(140-start, 140+start, 27, 'diameter', 42); dimension(140-end, 140+end, 153, 'diameterEnd', 130);
+    dimension(140-start, 140+start, 27, 'diameter', 42);
+    if (cone) dimension(140-end, 140+end, 153, 'diameterEnd', 130);
+    if (front) {
+      const measured = p.frontFace === 'measured';
+      const rim = measured ? 35 : 44;
+      add('path', { d: `M${140-end} 130H119M161 130H${140+end}`, stroke: ink, 'stroke-width': 2 });
+      for (const r of [44, 21, ...(measured ? [rim] : [])])
+        add('circle', { cx: 140, cy: 227, r, stroke: ink, fill: 'none', 'stroke-width': 1.5 });
+      if (measured) dimension(140-rim, 140+rim, 186, 'visorRimOuter', 227);
+      dimension(119, 161, 236, 'visorRimOpening', 227);
+    }
     add('path', { d: 'M200 42H235M200 130H235M225 42V130M221 42H229M221 130H229', stroke: accent, fill: 'none', 'stroke-width': 0.8 });
     mark('mountLength', 242, 90);
   } else if (front && p.frontFace === 'flush') {

@@ -13,14 +13,14 @@ Elige el montaje según la superficie que recibirá la pieza:
 | Acople exterior rígido | Diámetro exterior del visor | El diámetro interior de la falda es la medida más la holgura diametral. |
 | Exterior con casquillo flexible | Diámetro exterior del visor | El casquillo tiene ajustes interior y exterior independientes. Se fabrica aparte. |
 | Falda ranurada y abrazadera | Diámetro exterior del visor y anchura de abrazadera | Raíz continua y ranuras redondeadas. Abrazadera aparte. |
-| Cartucho retenido por el visor, dos piezas | Exterior de montaje y diámetros exterior e interior de su cara frontal rígida | El cuerpo y el cartucho apoyan en zonas distintas del reborde. |
-| Cartucho con tapón a presión, tres piezas | Diámetro exterior del visor | Asiento y tapón del propio cuerpo retienen el cartucho. |
+| Cartucho retenido por el visor, dos piezas | Diámetro de montaje y límites de la superficie de apoyo | El cuerpo y el aro apoyan en zonas distintas de la cara frontal exterior o del escalón interior. |
+| Cartucho con tapón a presión, tres piezas | Diámetro del alojamiento interior o de la superficie exterior | Asiento y tapón del propio cuerpo retienen el cartucho. |
 
 Las referencias del esquema se repiten en las etiquetas del formulario:
 **A**, diámetro de montaje del visor: interior del alojamiento para inserto,
 exterior del visor para acople exterior. **B** y **C** son, respectivamente, los
-límites exterior e interior de su cara frontal rígida; se utilizan en dos piezas.
-Si el frente llega hasta A, elige esa opción: no se repite el campo B. Si un bisel
+límites exterior e interior de la cara rígida de apoyo en dos piezas.
+Si el apoyo llega hasta A (A2 en cono), elige esa opción. Si un bisel
 o escalón reduce la cara plana, define B por separado. C requiere una medida
 real; su valor inicial de 33 mm es un ejemplo para mostrar un conjunto válido.
 Son medidas del visor antes de aplicar ajustes, no diámetros de las piezas impresas.
@@ -34,7 +34,7 @@ qué parte de L estará realmente en contacto con el visor. Con tope, las cotas
 se identifican como nominales y el tramo prolongado aparece discontinuo: no
 introduzcas sin más el diámetro de la cara frontal como A1 o A2. El resumen
 calcula el diámetro del perfil en el plano del tope P para contrastarlo con el visor.
-En el inserto, la entrada del alojamiento corresponde al lado de la rejilla;
+En el inserto, la entrada del alojamiento es la boca del visor.
 en los acoples exteriores, la entrada es el extremo libre de la falda.
 La misma holgura diametral se aplica en ambos extremos.
 
@@ -54,7 +54,7 @@ En **Montaje**, elige las opciones en este orden.
 2. **Superficie del visor**. Cilíndrica si el diámetro es constante o cónica si varía a lo largo de L. Sustituye las medidas de ejemplo por las reales.
 3. **Construcción del panal**. Elige panal integrado, cartucho retenido por la cara frontal del visor o cartucho con tapón a presión.
 4. **Sujeción al visor**. Elige cómo sujetar el cuerpo. Un cartucho retenido dentro del cuerpo sigue necesitando que compruebes la sujeción del cuerpo al visor.
-5. **Tope axial del cuerpo**. Cuando hay tramo de acople, puedes limitar la entrada del panal integrado. Si necesitas juntas en un cono, selecciona primero el tope. En el inserto aparece al dar a L un valor positivo.
+5. **Tope axial del cuerpo**. Cuando hay tramo de acople, puedes limitar la entrada del panal integrado. Con panal integrado y juntas en un cono, selecciona primero el tope. Los cartuchos ya tienen apoyo propio.
 
 El número de piezas de la construcción incluye cuerpo, cartucho y tapón según
 corresponda. El casquillo se imprime aparte y suma una pieza. El resumen detalla
@@ -68,8 +68,8 @@ El paso óptico limita la abertura del marco y las transiciones. En automático
 se usa el mayor compatible; en personalizado se introduce un diámetro concreto.
 No equivale a la superficie abierta del panal ni garantiza ausencia de viñeteo.
 La lente es opcional: deja el campo vacío si no has medido su referencia axial.
-En dos piezas, se mide hacia atrás desde la cara frontal rígida de apoyo del
-visor. En tres piezas, se toma como referencia la cara trasera del asiento del
+En dos piezas, se mide hacia atrás desde la cara de apoyo del visor, ya sea
+el escalón del fondo o la cara frontal exterior. Con tapón se mide desde la cara trasera del asiento del
 cuerpo: su posición respecto al visor debe establecerse al montar. En los
 montajes integrales se mide desde la cara del tope orientada al visor, o desde
 el plano trasero del panal si no hay tope. La ayuda del campo identifica la
@@ -110,13 +110,38 @@ Consulta los rangos y relaciones en [Parámetros](PARAMETROS.md).
 
 ### Rejilla desmontable
 
-En **Exterior** y **Cilíndrica**, elige **Sin tope** y selecciona dos o tres
-piezas. La holgura diametral y el juego axial son independientes.
+Selecciona dos o tres piezas. Si ya hay un tope adicional en el panal
+integrado, quítalo antes de cambiar. La holgura diametral y el juego axial son independientes.
 Un valor cero permite contacto nominal y deja el ajuste expuesto a las desviaciones de impresión. El cuerpo y sus apoyos definen el alojamiento; de él se calcula el cartucho
 con su holgura, antes de dibujar el panal. «Diámetro fijo» permite reutilizar
 una medida existente.
 
-Ambos cartuchos admiten las mismas opciones de **Sujeción al visor**.
+**Inserto interior**
+
+- **Dos piezas**. Necesitas un escalón plano, rígido y anular dentro del
+  alojamiento. Mide L desde la boca hasta él y C en su abertura. Comprueba
+  que haya apoyo para el aro y para el cuerpo. Si la pared termina en un
+  bisel, mide B sobre la superficie plana. Introduce el cartucho por detrás
+  del cuerpo y lleva el conjunto hasta el escalón. El panal queda dentro de
+  L total o parcialmente. Una vez retirado el cuerpo, el cartucho queda libre.
+  Sin escalón o sin acceso para extraer el conjunto, descarta este montaje.
+- **Tres piezas**. Mide la longitud L que puede entrar sin alcanzar la lente.
+  El reborde del cuerpo apoya en la boca. Comprueba el espacio exterior para
+  ese reborde. El cartucho y el tapón se introducen por delante.
+- En ambos casos mide el diámetro interior en la boca. Si es cónico, toma A1
+  allí y A2 a profundidad L. Puedes usar una o dos juntas exteriores.
+  La probeta conserva el tramo de inserción y los apoyos.
+
+**Acople exterior**
+
+En un cono mide A1 en la posición de la boca trasera de la falda y A2
+en el frente del visor, separados por L. En dos piezas, B y C se miden
+en ese frente. Con tapón, comprueba que la cara rígida del visor llega
+al asiento. Si A2 supera A1, verifica el recorrido completo con la probeta.
+Un casquillo puede necesitar deformación durante la entrada incluso si
+queda holgura al final.
+
+Ambos cartuchos exteriores admiten las mismas opciones de **Sujeción al visor**.
 El nombre de la construcción cuenta solo el cuerpo, el cartucho y, si lo
 hay, el tapón.
 
@@ -200,7 +225,7 @@ del alojamiento para dimensionar el cuerpo rígido.
 - Con L > 0, mide desde la punta que entra primero. Las juntas se alojan en la
   prolongación hueca, después del chaflán y antes del reborde o del panal.
   La probeta incluye toda la prolongación y el reborde si lo hay.
-- En un cono, selecciona **Reborde exterior**. A2 corresponde a la punta
+- En un cono con panal integrado, selecciona **Reborde exterior**. A2 corresponde a la punta
   y A1 al plano trasero del panal. El resumen calcula el diámetro de la boca
   en el plano del reborde, a P del panal.
 
@@ -217,11 +242,11 @@ introducirlo, especialmente si no hay reborde.
 
 En **Juntas auxiliares**, deja **Solo abrazadera** o añade una o dos juntas
 interiores para ayudar a centrar el cuerpo. Mide el Ø exterior del visor en
-la zona de contacto. En un cono, define A1 y A2 y selecciona **Hombro
-interior** en **Montaje**.
+la zona de contacto. En un cono, define A1 y A2. Solo con panal integrado
+se necesita seleccionar **Hombro interior** para añadir juntas.
 
 Las gargantas solo caben entre el final redondeado de las ranuras y la cara
-del hombro o el panal. Mide sus centros desde la boca trasera de la falda.
+del hombro, del asiento o del panal. Mide sus centros desde la boca trasera de la falda.
 Con los centros en blanco, una junta queda a mitad del espacio disponible y
 dos juntas a un cuarto y tres cuartos. Para ganar espacio:
 
@@ -244,8 +269,8 @@ elegir una o dos juntas comerciales. Cada una encaja en una garganta interior
 de la falda y roza el exterior del visor.
 
 1. En un cilindro mide A sobre el tramo donde apoyará la goma. En un cono
-   define A1 y A2 según el esquema y selecciona **Hombro interior** en
-   **Montaje**. El hombro fija la profundidad de inserción.
+   define A1 y A2 según el esquema. Con panal integrado selecciona **Hombro
+   interior**. Con cartucho, el cuerpo hace tope en el frente del visor.
 2. Introduce el Ø interior y el Ø del cordón de la junta comercial en reposo.
    En blanco, el Ø interior sigue el diámetro local del visor. En un cilindro
    las dos juntas son iguales. En un cono pueden tener diámetros distintos

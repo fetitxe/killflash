@@ -20,7 +20,8 @@ están en mm y la rotación en grados.
 | --- | --- | --- |
 | Interior integrado | Sin retención adicional o juntas exteriores | Reborde |
 | Exterior integrado | Sin retención adicional, juntas interiores, casquillo o falda ranurada con abrazadera | Hombro |
-| Exterior con cartucho, solo cilíndrico | Sin retención adicional, juntas interiores, casquillo o falda ranurada con abrazadera | Apoyos propios del cartucho |
+| Exterior con cartucho | Sin retención adicional, juntas interiores, casquillo o falda ranurada con abrazadera | Apoyo propio en el frente del visor |
+| Interior con cartucho | Sin retención adicional o juntas exteriores | Escalón interior del visor en dos piezas o reborde del cuerpo en tres |
 
 En un cono las juntas requieren el tope correspondiente. La falda ranurada
 admite juntas auxiliares en la zona continua. En ese caso combina `slotted`,
@@ -52,14 +53,14 @@ pueden impedir generar geometrías extremas.
 | `opticalDiameter` | > 0 | Con `openingMode: custom` define el diámetro del panal entre caras en `extendedRing` y el paso óptico en los demás modelos. |
 | `rotation` | Ángulo finito | Rotación del patrón de celdas. |
 | `segments` | 96, 192, 384 | Segmentos del contorno circular. |
-| `mountLength` | ≥ 0 | Longitud de acople vacío, L. Solo admite cero el inserto cilíndrico sin tope. |
-| `skirt` | > 0 | Espesor radial de la falda. |
+| `mountLength` | ≥ 0 | Longitud de acople L. En el inserto de dos piezas incluye el cartucho y se mide hasta el escalón. Solo admite cero el inserto cilíndrico integrado sin tope. |
+| `skirt` | > 0 | Pared radial del acople antes de rebajes. Mínimo en el inserto con cartucho retenido por el visor. |
 | `chamfer` | ≥ 0 | Alivio radial y longitud axial de entrada. |
 | `stop` | `none`, `flange`, `shoulder` | Sin apoyo, reborde de inserto u hombro de exterior. |
 | `stopPosition` | 0 < P < L | Distancia desde Z=0 hacia la cara trasera del apoyo. |
 | `stopThickness` | 0 < espesor ≤ P | Espesor axial del apoyo; ≤`stopPosition`. |
 | `stopOpening` | > 0 | Paso libre del hombro. |
-| `flangeWidth` | > 0 | Proyección radial del reborde. |
+| `flangeWidth` | > 0 | Proyección radial del reborde. En el inserto con tapón controla el ensanche del cuerpo en la boca. |
 | `sleeveThickness` | > 0 | Espesor nominal del casquillo. |
 | `ribCount` | Entero ≥ 0 | Número de nervios interiores del casquillo. 0 o ausente conserva el interior liso. |
 | `ribHeight` | > 0 | Altura radial desde la pared lisa. Valor inicial 0,1 mm. |
@@ -90,9 +91,10 @@ El modelo liso los omite. La probeta con nervios ignora `couponLength`.
 
 ### Construcción desmontable
 
-`captured` genera cuerpo y cartucho, retenido por el reborde rígido del visor.
-`plug` añade un tapón anular a presión. Solo admiten superficie exterior
-cilíndrica; sus apoyos forman parte de la construcción y no llevan tope adicional.
+En JSON v5, `construction.type: cartridge` admite `retainer: visor` o
+`retainer: plug`. Ambos usan `support.type: none` porque su apoyo ya está
+incluido. En superficies interiores o cónicas requieren `calculation: extendedRing`.
+El alojamiento del cartucho es cilíndrico incluso en un acople cónico.
 El aro del cartucho usa `cartridgeRim`, no `rim`.
 
 | Clave | Valor o rango | Significado |
@@ -101,14 +103,14 @@ El aro del cartucho usa `cartridgeRim`, no `rim`.
 | `cartridgeClearance` | ≥ 0 | Ø mínimo del alojamiento menos Ø máximo del cartucho. |
 | `cartridgeAxialPlay` | ≥ 0 | Juego axial adicional entre sus apoyos. |
 | `cartridgeOverlap` | > 0 | Apoyo radial mínimo sobre el aro con todo el juego radial. |
-| `cartridgeBodyWall` | > 0 | Reserva radial mínima del alojamiento frontal antes de rebajes locales. |
-| `frontFace` | `flush`, `measured` | Frente hasta A o B medido por separado. En `flush`, B se deriva de A. |
-| `visorRimOpening` | 0 < C < B | C: límite interior de la cara frontal rígida del visor; menor que B. |
-| `visorRimOuter` | C < B ≤ A | B: límite exterior de esa cara; en esta construcción no mayor que A. |
+| `cartridgeBodyWall` | > 0 | Reserva radial del alojamiento frontal. En el inserto de dos piezas se utiliza `skirt` en su lugar. |
+| `frontFace` | `flush`, `measured` | En `flush`, B se deriva de A en cilindro y A2 en cono. En `measured`, B se mide por separado. |
+| `visorRimOpening` | 0 < C < B | Abertura de la cara frontal exterior o del escalón interior del visor. |
+| `visorRimOuter` | C < B ≤ A o A2 | Diámetro exterior útil del mismo apoyo. |
 | `cartSizing` | `auto`, `fixed` | Diámetro derivado del encaje o fijado por el usuario. |
 | `cartDiameter` | > 0 | Diámetro exterior máximo del cartucho en modo fijo. |
 | `gridStandOff` | ≥ 0 | Prolongación del aro por detrás del panal. Cero deja aro y tabiques enrasados. |
-| `frameDepth` | > 0 | En `captured`, espesor axial del labio que retiene el cartucho por delante. No se usa en `plug`. |
+| `frameDepth` | > 0 | Con `retainer: visor`, espesor axial del labio que retiene el cartucho por delante. No se usa en `plug`. |
 | `cartridgeSeat` | > 0 | En `plug`, espesor axial del asiento trasero. |
 | `retainerThickness` | > 0 | Espesor axial de la cabeza del tapón. |
 | `retainerLength` | > 0 | Longitud del tramo insertado en el cuerpo. |
@@ -138,11 +140,12 @@ aro; `couponLength` no interviene en las construcciones desmontables.
 
 ### Juntas tóricas
 
-Opcionales en `insert` (exteriores) y en `outer`, `captured`, `plug` y `slotted` (interiores).
+Las juntas van por fuera del inserto y por dentro de la falda rígida o ranurada.
 Se guardan en `fit` cuando están activadas. Los JSON v4 que omiten estas claves
 conservan el montaje sin juntas. Los cilindros admiten juntas con o sin tope.
-En un cono se exige `stop: flange` para el inserto y `stop: shoulder` para el
-acople exterior. Con juntas se ignora `couponLength`.
+En un cono con panal integrado se exige reborde para el inserto y hombro para el
+acople exterior. Con cartucho, el apoyo propio fija la profundidad de montaje.
+Con juntas se ignora `couponLength`.
 
 | Clave | Valor | Significado |
 | --- | --- | --- |

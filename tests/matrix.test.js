@@ -25,7 +25,7 @@ test('v5: accept exactly the supported assemblies, surfaces, stops and ring coun
     const integral = (stop === 'none' || stop === (outer ? 'shoulder' : 'flange')) &&
       (!rings || shape === 'cylinder' || stop !== 'none') &&
       (plain || (outer && (retention === 'slotted' || (retention === 'sleeve' && !rings))));
-    const removable = (plain || (retention === 'sleeve' && !rings) || retention === 'slotted') && outer && shape === 'cylinder' && stop === 'none';
+    const removable = stop === 'none' && (plain || (outer && ((retention === 'sleeve' && !rings) || retention === 'slotted')));
     if (!(construction === 'integral' ? integral : removable)) {
       assert.throws(() => resolveMatrix(axes), e => e.code?.startsWith('error.'), JSON.stringify(axes));
       continue;
@@ -39,7 +39,7 @@ test('v5: accept exactly the supported assemblies, surfaces, stops and ring coun
     for (const [k, v] of Object.entries(axes)) assert.equal(loaded[k], v);
     assert.deepEqual(roundTrip(validateConfig(loaded).p), json);
   }
-  assert.equal(valid, 48);
+  assert.equal(valid, 74);
 });
 
 test('all supported presets produce the expected printable solids and fit samples after JSON import', () => {
@@ -68,8 +68,8 @@ test('all supported presets produce the expected printable solids and fit sample
     }
     presets++;
   }
-  assert.equal(presets, 48);
-  assert.equal(files, 150);
+  assert.equal(presets, 74);
+  assert.equal(files, 284);
 });
 
 test('every selectable single change from an example produces a valid starting point', () => {
@@ -142,7 +142,8 @@ test('v5: malformed or incompatible files cannot silently select another assembl
   for (const change of [
     f => { delete f.mount; }, f => { delete f.grid; }, f => { delete f.optic.diameter; },
     f => { f.fit.interference = 'false'; }, f => { f.body.ribCount = 1; },
-    f => { f.mount.surface = 'cone'; }, f => { f.mount.position = 'internal'; },
+    f => { f.mount.surface = 'invalid'; }, f => { f.mount.position = 'invalid'; },
+    f => { f.mount.surface = 'cone'; delete f.fit.oRingSecondID; },
     f => { f.construction.type = 'integral'; }, f => { f.retention.body = 'slotted'; },
     f => { f.retention.interface = 'threaded'; }, f => { f.support.type = 'shoulder'; },
     f => { f.retention.interface = 'direct'; }, f => { delete f.fit.oRingSection; },
@@ -217,6 +218,9 @@ test('v4 to v5 preserves the STL bytes for every example, including coupons', ()
 for (const [name, printed, hardware] of [['slotted', 1, 2], ['insert-cone', 1, 2], ['plug', 3, 2],
   ['cartridge-sleeve-visor', 3, 0], ['cartridge-sleeve-retainer', 4, 0],
   ['cartridge-slotted-visor', 2, 2], ['cartridge-slotted-retainer', 3, 3],
+  ['insert-visor', 2, 0], ['insert-plug', 3, 1],
+  ['insert-cone-visor', 2, 2], ['insert-cone-plug', 3, 2],
+  ['outer-cone-visor', 3, 0], ['outer-cone-plug', 3, 3],
   ['captured', 2, 1], ['sleeve', 2, 0]]) {
   test('v5: ' + name + ' parts, hardware, ES/EN and regenerated STL', () => {
     const input = file('examples/v5/' + name + '.json');

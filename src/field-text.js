@@ -24,6 +24,7 @@ export const fieldUnit = key => LINEAR_FIELDS.has(key) ? 'mm'
 export function fieldPresentation(field, p, language = getLanguage()) {
   const t = createTranslator(language), integral = p.construction === 'integral';
   const insert = p.mode === 'insert';
+  const recessed = insert && p.construction === 'visor';
   let labelKey = field.label, hintKey = field.hint;
   switch (field.key) {
     case 'innerFit':
@@ -112,6 +113,39 @@ export function fieldPresentation(field, p, language = getLanguage()) {
         break;
       case 'visorRimOpening': hintKey = 'hint.ringOpening'; break;
     }
+    if (p.shape === 'cone') {
+      if (field.key === 'frontFace') hintKey = 'hint.faceA2';
+      if (field.key === 'cartSizing' && p.mode === 'sleeve' && p.construction === 'retainer') hintKey = 'hint.plugConeSizing';
+      if (field.key === 'diameterEnd' && !insert) hintKey = 'hint.outerCartEnd';
+    }
+    if (insert) {
+      if (field.key === 'diameter') hintKey = 'hint.insertCartBore';
+      if (field.key === 'diameterEnd') hintKey = recessed ? 'hint.insertBottom' : 'hint.insertTip';
+      if (field.key === 'mountLength') {
+        labelKey = recessed ? 'field.recessLength' : 'field.insertionLength';
+        hintKey = recessed ? 'hint.recessLength' : 'hint.insertionLength';
+      }
+      if (field.key === 'flangeWidth') hintKey = 'hint.plugFlange';
+      if (field.key === 'lensRecess') {
+        labelKey = recessed ? 'field.recessLens' : 'field.mouthLens';
+        hintKey = recessed ? 'hint.recessLens' : 'hint.mouthLens';
+      }
+      if (field.key === 'oRingCount') hintKey = 'hint.insertCartRings';
+      if (field.key === 'oRingPosition') hintKey = 'hint.cartRingPosition';
+      if (field.key === 'skirt') labelKey = 'field.insertWall';
+      if (field.key === 'cartSizing') hintKey = recessed ? 'hint.recessSizing' : 'hint.insertPlugSizing';
+    }
+    if (recessed) {
+      if (field.key === 'frontFace') {
+        labelKey = 'field.bottomSeat';
+        hintKey = p.shape === 'cone' ? 'hint.bottomFaceA2' : 'hint.bottomFace';
+      }
+      if (field.key === 'visorRimOuter') { labelKey = 'field.bottomOuter'; hintKey = 'hint.bottomOuter'; }
+      if (field.key === 'visorRimOpening') { labelKey = 'field.bottomOpening'; hintKey = 'hint.bottomOpening'; }
+      if (field.key === 'skirt') hintKey = 'hint.recessWall';
+      if (field.key === 'gridStandOff') hintKey = 'hint.bottomExtension';
+      if (field.key === 'frameDepth') hintKey = 'hint.bottomLip';
+    }
   }
   const symbol = measurementSymbols(p)[field.key], unit = fieldUnit(field.key);
   const name = t(labelKey) + (unit ? ` (${t('unit.' + unit)})` : '');
@@ -141,11 +175,17 @@ export function groupLabel(key, p, language = getLanguage()) {
 
 export function measurementGuideData(p, language = getLanguage()) {
   const t = createTranslator(language);
-  const fields = p.shape === 'cone' ? ['diameter', 'diameterEnd', 'mountLength'] : p.construction === 'visor' ? (p.frontFace === 'flush' ? ['diameter', 'visorRimOpening'] : ['diameter', 'visorRimOuter', 'visorRimOpening']) : ['diameter'];
+  const inside = p.mode === 'insert' && p.construction !== 'integral';
+  const fields = p.shape === 'cone' ? ['diameter', 'diameterEnd', 'mountLength'] : inside ? ['diameter', 'mountLength'] : ['diameter'];
+  if (p.construction === 'visor') {
+    if (p.frontFace !== 'flush') fields.push('visorRimOuter');
+    fields.push('visorRimOpening');
+  }
   if (p.shape === 'cone' && p.stop !== 'none') fields.push('stopPosition');
   return { measurements: fields.map(key => fieldPresentation({ key, label: 'field.' + key }, p, language)),
-    caption: t(p.shape === 'cone' ? (p.stop !== 'none' ? 'guide.coneWithStop' : 'guide.cone') : p.construction === 'visor' && p.frontFace === 'flush' ? 'guide.flushFace' : 'guide.measured'),
-    orientation: p.shape === 'cone' ? t(p.mode === 'insert' ? 'guide.coneInsert' : 'guide.coneOuter') : '' };
+    caption: inside ? t(p.construction === 'visor' ? 'guide.recess' : 'guide.insertPlug')
+      : t(p.shape === 'cone' ? (p.stop !== 'none' ? 'guide.coneWithStop' : 'guide.cone') : p.construction === 'visor' && p.frontFace === 'flush' ? 'guide.flushFace' : 'guide.measured'),
+    orientation: p.shape === 'cone' ? t(inside ? 'guide.boreEnds' : p.mode === 'insert' ? 'guide.coneInsert' : p.construction === 'visor' ? 'guide.outerFace' : 'guide.coneOuter') : '' };
 }
 
 export function fieldErrorMessage(error, p, fields, language = getLanguage()) {
@@ -153,7 +193,7 @@ export function fieldErrorMessage(error, p, fields, language = getLanguage()) {
   const calculated = { slotLength: p.slotSizing === 'auto', clampPosition: p.clampSizing === 'auto', chamfer: p.chamferMode === 'auto', stopOpening: p.shoulderSizing === 'auto' };
   const describe = issue => ({ ...issue,
     ...(['error.numeric', 'error.positive', 'error.nonnegative'].includes(issue?.code) && calculated[issue?.params?.field] ? { code: 'error.computedDimension' } : {}),
-    ...(issue?.code === 'error.bearingSpace' && p.construction === 'visor' ? { code: p.frontFace === 'flush' ? 'error.flushBearingSpace' : 'error.frontBearingSpace' } : {}),
+    ...(issue?.code === 'error.bearingSpace' && p.construction === 'visor' ? { code: p.mode === 'insert' ? 'error.recessWall' : p.frontFace === 'flush' ? (p.shape === 'cone' ? 'error.coneBearing' : 'error.flushBearingSpace') : 'error.frontBearingSpace' } : {}),
     ...(issue?.code === 'error.frontSurface' && p.frontFace === 'flush' ? { code: 'error.frontSurfaceFlush' } : {}),
     params: { ...issue?.params, ...(issue?.params?.field ? { field: labels[issue.params.field] || issue.params.field } : {}) },
     ...(issue?.cause ? { cause: describe(issue.cause) } : {}) });

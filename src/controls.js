@@ -92,6 +92,8 @@ export const GROUPS = [
     sizing('clampSizing', 'field.clampSizing', 'hint.clampSizing', slots),
     number('clampPosition', 'field.clampPosition', 0.1, '', p => slots(p) && p.clampSizing === 'custom'),
     number('clampRecess', 'field.clampRecess', 0.1, 'hint.clampRecess', slots),
+  ], true],
+  ['group.plugMount', [
     number('cartridgeSeat', 'field.cartridgeSeat', 0.1, 'hint.cartridgeSeat', plug),
     number('retainerThickness', 'field.retainerThickness', 0.1, 'hint.retainerThickness', plug),
     number('retainerLength', 'field.retainerLength', 0.1, 'hint.retainerLength', plug),
@@ -211,6 +213,7 @@ function updateMatrix(form, p) {
     const choices = form.querySelectorAll('[data-field="' + field + '"] input, [data-field="' + field + '"] option');
     for (const option of choices) {
       const candidate = { ...p, [field]: option.value };
+      if (field === 'construction' && !detachable(p)) candidate.calculation = 'extendedRing';
       if (field === 'retention' && candidate.retention === 'slotted' && !slots(p)) candidate.oRingCount = 'none';
       const reason = conflict(candidate);
       option.disabled = !!reason && option.value !== p[field];
@@ -224,7 +227,7 @@ function updateMatrix(form, p) {
     notes.delete('error.externalOnly');
     notes.add('hint.externalOptions');
   }
-  if (p.retention === 'sleeve') notes.add('hint.separateSleeve');
+  if (p.retention === 'sleeve') notes.add(visor(p) ? 'hint.extraSleeveVisor' : plug(p) ? 'hint.extraSleevePlug' : 'hint.separateSleeve');
   help.textContent = [...notes].map(key => t(key)).join(' ');
   help.hidden = !notes.size;
 }

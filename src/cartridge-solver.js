@@ -4,10 +4,12 @@ import { automaticMark } from './branding.js';
 import { extendedRing } from './designs.js';
 import { plugBearings } from './cartridge-config.js';
 import { entryChamfer, mountProfile } from './mount-profile.js';
+import { solveSleeveRibs, withRibs } from './sleeve-ribs.js';
+import { sizeSlots, validateSlots } from './slotted.js';
 
 // The rear bore circumscribes the grid clipping polygon. Its apothem is R.
 // Measure the actual ring wall between parallel flats of the two polygons.
-function solveExtendedRing(p, c, pocketRadius, cartridgeRadius, drift, fail) {
+function solveExtendedRing(p, c, pocketRadius, cartridgeRadius, drift, sleevePlay, fail) {
   const outerFlat = cartridgeRadius * c, custom = p.openingMode === 'custom';
   const sizing = custom ? 'opticalDiameter' : 'cartridgeRim';
   const R = custom ? p.opticalDiameter / (2 * c) : outerFlat - p.cartridgeRim;
@@ -16,7 +18,7 @@ function solveExtendedRing(p, c, pocketRadius, cartridgeRadius, drift, fail) {
     fail('error.ringSize', [sizing, 'cartDiameter', 'diameter', ...(p.construction === 'visor' ? ['visorRimOuter'] : [])]);
   if (custom) p.cartridgeRim = thickness;
   else p.opticalDiameter = 2 * R * c;
-  if (p.construction === 'retainer') return { openingRadius: R, frame: p.cartridgeRim, shift: drift };
+  if (p.construction === 'retainer') return { openingRadius: R, frame: p.cartridgeRim, shift: drift + sleevePlay };
 
   const width = p.cartridgeOverlap;
   const checkBearing = (available, code, fields) => {
@@ -31,30 +33,46 @@ function solveExtendedRing(p, c, pocketRadius, cartridgeRadius, drift, fail) {
 
   // The optic may also move in the skirt. Its cylindrical face must still
   // reach the body stop. Reserve a bearing band even with a flush frame.
-  const opticDrift = p.clearance / (2 * c);
+  const opticDrift = p.mode === 'sleeve' ? sleevePlay : p.clearance / (2 * c);
+  const fits = p.mode === 'sleeve' ? ['innerFit', 'outerFit'] : ['clearance'];
   if (p.visorRimOuter / 2 - opticDrift <= pocketRadius)
-    fail('error.bodyStopPlay', ['clearance', 'cartridgeOverlap', 'visorRimOuter', 'cartDiameter']);
+    fail('error.bodyStopPlay', [...fits, 'cartridgeOverlap', 'visorRimOuter', 'cartDiameter']);
   const shift = drift + opticDrift;
   const rear = outerFlat - Math.max(R / c, p.visorRimOpening / 2 + shift);
   checkBearing(rear, 'error.cartridgeBearingWidth',
-    ['visorRimOpening', 'cartridgeOverlap', 'cartridgeClearance', 'clearance', 'visorRimOuter', 'cartDiameter', sizing]);
+    ['visorRimOpening', 'cartridgeOverlap', 'cartridgeClearance', ...fits, 'visorRimOuter', 'cartDiameter', sizing]);
   return { openingRadius: R, frame: p.cartridgeRim, shift };
 }
 
-/** v4: resolve physical fits first, then the grid inside the fixed cartridge. */
+/** Resolve physical fits first, then the grid inside the fixed cartridge. */
 export function solveCartridge(p) {
   const fail = (code, fields, params) => { throw new ParameterError(code, fields, params); };
   const visor = p.construction === 'visor', extended = extendedRing(p);
-  if (p.shape !== 'cylinder' || p.mode !== 'outer' || p.stop !== 'none') fail('error.cartridgeMode', ['design', 'shape', 'stop']);
+  const sleeve = p.mode === 'sleeve', slotted = p.mode === 'slotted';
+  if (p.shape !== 'cylinder' || (!sleeve && !slotted && p.mode !== 'outer') || p.stop !== 'none') fail('error.cartridgeMode', ['design', 'shape', 'stop']);
+  if ((sleeve || slotted) && (!extended || p.schemaVersion !== 5)) fail('error.adapterLegacy', ['retention']);
   check(p, 'diameter hexSize wall height mountLength skirt cartridgeOverlap cartridgeBodyWall');
-  check(p, 'clearance gridStandOff cartridgeClearance cartridgeAxialPlay', 'nonnegative');
+  if (!sleeve) check(p, 'clearance', 'nonnegative');
+  check(p, 'gridStandOff cartridgeClearance cartridgeAxialPlay', 'nonnegative');
   if (!extended || p.openingMode === 'auto') check(p, 'cartridgeRim');
   if (![96, 192, 384].includes(p.segments)) fail('error.segments', ['segments']);
   if (!['clip', 'close'].includes(p.perimeterPolicy)) fail('error.perimeter', ['perimeterPolicy']);
   if (p.perimeterPolicy === 'close') check(p, 'residualWidth', 'nonnegative');
   if (!['auto', 'fixed'].includes(p.cartSizing)) fail('error.choice', ['cartSizing'], { field: 'cartSizing' });
+  p.chamfer = entryChamfer(p);
+  check(p, 'chamfer', 'nonnegative');
   const profile = mountProfile(p);
+  if (slotted) {
+    sizeSlots(p);
+    validateSlots(p, profile);
+  }
   const c = profile.cos, inner = profile.innerAt(0), outer = profile.outerAt(0);
+  const ribs = withRibs(p) ? solveSleeveRibs(p, p, c, profile.sleeveInnerEntrance, profile.sleeveInnerEnd) : null;
+  // Only free diametral gaps contribute to the nominal radial offset.
+  // Do not assume that ribs centre the optic or that interference cancels play.
+  const sleevePlay = sleeve ? (Math.max(0, p.innerFit) + Math.max(0, p.outerFit)) / (2 * c) : 0;
+  if (sleeve && profile.fitEntrance <= p.diameter)
+    fail('error.sleeveRigidBore', ['sleeveThickness', 'innerFit', 'outerFit']);
   const gap = p.cartridgeClearance, bearing = p.cartridgeOverlap;
   let pocketRadius;
   if (visor) {
@@ -67,7 +85,8 @@ export function solveCartridge(p) {
       : Math.max(r + p.cartridgeRim, (r + bearing + gap * c) / k, (r / c + bearing + gap * c) / k);
   } else {
     check(p, 'cartridgeSeat retainerThickness retainerLength retainerInterference retainerChamfer');
-    pocketRadius = Math.min(inner, outer * c - p.cartridgeBodyWall);
+    // Keep the front pocket independent of the thickness of the rear liner.
+    pocketRadius = Math.min(sleeve ? p.diameter / (2 * c) : inner, outer * c - p.cartridgeBodyWall);
   }
   if (p.cartSizing === 'fixed') { check(p, 'cartDiameter'); pocketRadius = (p.cartDiameter / 2 + gap / 2) / c; }
   if (pocketRadius + p.cartridgeBodyWall > outer * c + 1e-8
@@ -75,7 +94,7 @@ export function solveCartridge(p) {
   const cartridgeRadius = pocketRadius * c - gap / 2, drift = pocketRadius - cartridgeRadius * c;
   let openingRadius, frame, shift = drift;
   if (extended) {
-    ({ openingRadius, frame, shift } = solveExtendedRing(p, c, pocketRadius, cartridgeRadius, drift, fail));
+    ({ openingRadius, frame, shift } = solveExtendedRing(p, c, pocketRadius, cartridgeRadius, drift, sleevePlay, fail));
   } else {
     const maximum = Math.min((cartridgeRadius * c - p.cartridgeRim) * (p.gridStandOff ? c : 1), inner * c - drift,
       (cartridgeRadius * c - drift - bearing) * c - drift, ...(visor ? [p.visorRimOpening / 2 - drift] : []));
@@ -86,12 +105,11 @@ export function solveCartridge(p) {
     frame = cartridgeRadius * c - openingRadius;
   }
   const supportRadius = (openingRadius + drift) / c;
-  const gridInput = { ...p, diameter: 2 * cartridgeRadius + p.clearance, rim: frame, openingRadius };
+  const clearance = sleeve ? 0 : p.clearance;
+  const gridInput = { ...p, clearance, diameter: 2 * cartridgeRadius + clearance, rim: frame, openingRadius };
   try { validateParameters(gridInput); }
   catch (error) { if (error.fields) error.fields = error.fields.map(k => k === 'rim' ? 'cartridgeRim' : k); throw error; }
   if (p.hexSize / Math.sqrt(3) > openingRadius * c) fail('error.centralCell', ['hexSize', 'opticalDiameter', 'cartridgeRim']);
-  p.chamfer = entryChamfer(p);
-  check(p, 'chamfer', 'nonnegative');
   if (p.chamfer >= p.skirt) fail('error.chamferWall', ['chamfer', 'skirt']);
   if (p.chamfer >= p.mountLength) fail('error.chamferLength', ['chamfer', 'mountLength']);
   const plugRadius = visor ? undefined : pocketRadius + p.retainerInterference / (2 * c);
@@ -111,7 +129,16 @@ export function solveCartridge(p) {
   Object.assign(p, automaticMark({ height: p.height, radius: outer, openingRadius: pocketRadius, cos: c }));
   const gridDiameter = 2 * openingRadius * c;
   const opticalFree = extended && visor ? Math.min(gridDiameter, p.visorRimOpening) : gridDiameter;
-  return { p, ...profile, gridInput, openingRadius, gridDiameter, opticalFree,
+  if (sleeve) {
+    const bore = ribs?.dimensions.minimum ?? profile.sleeveInnerEntrance;
+    if (bore * c < opticalFree - 1e-7)
+      fail(ribs ? 'error.ribOptical' : 'error.sleeveOptical',
+        ['innerFit', 'ribHeight', 'cartridgeRim', 'opticalDiameter', 'cartDiameter'], { limit: bore * c });
+    // If the liner reaches Z=0, it must clear the full rear loading pocket.
+    if (visor && p.sleeveFrontGap === 0 && profile.sleeveInnerEntrance / 2 <= pocketRadius + Math.max(0, p.outerFit) / (2 * c))
+      fail('error.sleeveCartridgeContact', ['sleeveFrontGap', 'innerFit', 'outerFit', 'cartridgeOverlap']);
+  }
+  return { p, ...profile, ribs, sleevePlay, gridInput, openingRadius, gridDiameter, opticalFree,
     shiftedOpticalFree: Math.max(0, Math.min(opticalFree, gridDiameter - 2 * shift)), cartridgeRadius, pocketRadius, drift, shift, supportRadius, plugRadius,
     ...bearings, bodyRadius: outer, supportZ, minZ: supportZ - p.mountLength, maxZ, seatTop, ringStart, gridStart, lipZ, retainerZ, bodyFront, frameActual: frame };
 }

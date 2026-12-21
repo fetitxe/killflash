@@ -39,7 +39,7 @@ export function summaryLines(model, language) {
   const fitKind = t(p.mode === 'insert' ? 'summary.insertFit' : p.mode === 'sleeve' ? 'summary.sleeveFit' : 'summary.outerFit');
   const header = p.schemaVersion === 5 ? [
     [t('option.position.' + p.position), t('option.shape.' + p.shape),
-      t(p.construction === 'integral' ? 'summary.integral' : 'option.construction.' + p.construction)].join(' · '),
+      t(p.construction === 'integral' ? 'summary.integral' : p.construction === 'visor' ? 'summary.visor' : 'summary.cartWithPlug')].join(' · '),
     [t('option.retention.' + p.retention), p.stop !== 'none' && t('option.stop.' + p.stop)].filter(Boolean).join(' · '),
   ] : [p.schemaVersion === 4 ? t('design.' + p.design) : d.mode];
   const lines = [...header,
@@ -60,7 +60,13 @@ export function summaryLines(model, language) {
     const u = p.mode === 'insert' ? p.stopPosition / p.mountLength : 1 - p.stopPosition / p.mountLength;
     lines.push(t('summary.coneStopDiameter', { diameter: fmt(p.diameter + (p.diameterEnd - p.diameter) * u) }));
   }
-  if (p.mode === 'sleeve') lines.push(t('summary.sleeve', { gap: fmt(p.sleeveFrontGap), innerEntrance: fmt(d.sleeveInnerEntrance), innerEnd: fmt(d.sleeveInnerEnd), outerEntrance: fmt(d.sleeveOuterEntrance), outerEnd: fmt(d.sleeveOuterEnd) }));
+  if (p.mode === 'slotted') lines.push(t('summary.slots', { count: p.slotCount, width: fmt(p.slotWidth),
+    length: fmt(p.slotLength), band: fmt(p.mountLength - p.slotLength), start: fmt(p.clampPosition),
+    clamp: fmt(p.clampWidth), depth: fmt(p.clampRecess) }));
+  if (p.mode === 'sleeve') lines.push(detached
+    ? t('summary.sleeveCart', { gap: fmt(p.sleeveFrontGap), inner: fmt(d.sleeveInnerEntrance),
+      outer: fmt(d.sleeveOuterEntrance), play: fmt(d.sleevePlay, 4) })
+    : t('summary.sleeve', { gap: fmt(p.sleeveFrontGap), innerEntrance: fmt(d.sleeveInnerEntrance), innerEnd: fmt(d.sleeveInnerEnd), outerEntrance: fmt(d.sleeveOuterEntrance), outerEnd: fmt(d.sleeveOuterEnd) }));
   if (p.lensKnown) lines.push(t(p.schemaVersion >= 4 ? (p.lensRecess < 0 ? 'summary.lensSigned' : p.construction === 'retainer' ? 'summary.lensSeatReference' : detached || p.stop !== 'none' ? 'summary.lensReference' : 'summary.lensNominal') : 'summary.lens', { distance: fmt(p.schemaVersion >= 4 ? p.lensRecess : p.lensDistance) }));
   if (p.construction !== 'integral') {
     if (p.schemaVersion < 4) lines.push(t(p.construction === 'visor' ? 'option.constructionVisor' : 'option.constructionRetainer'));

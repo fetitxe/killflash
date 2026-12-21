@@ -1,3 +1,4 @@
+import { sizeSlots } from './slotted.js';
 import { dimensions as check, ParameterError } from './validation.js';
 import { migrateConfig as migrateLegacy, validateConfig as validateLegacy } from './legacy-config.js';
 import { DESIGNS, defaultsForDesign, designFor } from './designs.js';
@@ -69,6 +70,7 @@ function decodeMatrix(raw) {
   resolveMatrix(axes);
   const p = matrixDefaults(axes);
   p.calculation = raw.calculation;
+  resolveMatrix(p);
   for (const [group, keys] of Object.entries(GROUPS)) {
     for (const key of keys) {
       if (key === 'shape' || key === 'stop') continue;
@@ -170,10 +172,7 @@ function solveIntegrated(p) {
   const reference = p.stop !== 'none' ? -p.stopPosition : 0;
   raw.lensDistance = p.lensRecess !== null ? p.lensRecess - reference : 15;
   raw.chamfer = entryChamfer(p);
-  if (p.mode === 'slotted') {
-    if (p.slotSizing === 'auto') raw.slotLength = p.mountLength - p.bridge;
-    if (p.clampSizing === 'auto') raw.clampPosition = (raw.chamfer + raw.slotLength - p.slotWidth / 2 - p.clampWidth) / 2;
-  }
+  if (p.mode === 'slotted') sizeSlots(raw);
   if (p.stop === 'shoulder' && p.shoulderSizing === 'auto') {
     check(p, 'stopPosition stopThickness');
     const base = validateLegacy({ ...raw, stop: 'none', lensKnown: false, opticalDiameter: 0 });

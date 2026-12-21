@@ -4,6 +4,8 @@ import { createSection } from './geometry.js';
 import { manadaSection } from './branding.js';
 import { PALETTE } from './palette.js';
 import { ModelError } from './validation.js';
+import { buildSleeve, sleeveDimensions, sleeveNote, linerColor } from './sleeve.js';
+import { clampBand, cutSlots } from './slotted.js';
 
 /** Separate printable solids, all in their nominal assembled coordinates. */
 export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, exportPiece }) {
@@ -22,15 +24,18 @@ export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, e
   const rin = d.innerAt(0), rout = d.outerAt(0), z0 = d.minZ, zb = d.supportZ;
   const entry = p.chamfer ? [[rin, z0 + p.chamfer], [rin + p.chamfer, z0]] : [[rin, z0]];
   const skirt = [[rin, zb], ...grooveProfile(d.oRings).reverse(), ...entry];
+  const slotted = p.mode === 'slotted', band = clampBand(p);
+  const outside = [[rout, z0], ...band.nodes.map(z => [rout - band.depth(z), z])];
   const profile = visor ? [
-    [rout, z0], [rout, d.maxZ], [d.supportRadius, d.maxZ], [d.supportRadius, d.lipZ],
+    ...outside, [rout, d.maxZ], [d.supportRadius, d.maxZ], [d.supportRadius, d.lipZ],
     [d.pocketRadius, d.lipZ], [d.pocketRadius, zb], ...skirt,
   ] : [
-    [rout, z0], [rout, d.bodyFront],
+    ...outside, [rout, d.bodyFront],
     [d.pocketRadius, d.bodyFront], [d.pocketRadius, d.seatTop || 0], [d.supportRadius, d.seatTop || 0],
     [d.supportRadius, zb], ...skirt,
   ];
   let body = revolve(profile);
+  if (slotted) [body] = cutSlots(d, [body], { own, cross, subtract });
   const retainer = visor ? null : revolve([
     [d.supportRadius, d.retainerZ], [d.plugRadius - p.retainerChamfer, d.retainerZ],
     [d.plugRadius, d.retainerZ + p.retainerChamfer], [d.plugRadius, d.bodyFront],
@@ -43,33 +48,46 @@ export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, e
   const engraving = own(prism.intersect(shell));
   if (engraving.isEmpty()) throw new ModelError('error.markIntersection');
   body = subtract(body, engraving);
-  // Fit interference belongs only to plug/socket. The honeycomb must stay free.
+  const sleeve = buildSleeve(d, revolve);
+  // Neither intentional plug interference nor sleeve compression may load the grid.
   if (own(body.intersect(cartridge)).volume() > 1e-6
+    || (sleeve && own(sleeve.intersect(cartridge)).volume() > 1e-6)
     || (retainer && own(retainer.intersect(cartridge)).volume() > 1e-6)) throw new ModelError('error.cartridgeCollision');
+  if (sleeve && p.outerFit >= 0 && own(body.intersect(sleeve)).volume() > 1e-6)
+    throw new ModelError('error.sleeveCollision');
   const components = [exportPiece(body, 'body', 'piece.body', PALETTE.mineral), exportPiece(cartridge, 'cartridge', 'piece.cartridge', PALETTE.olive)];
   const coupons = [exportPiece(couponBody, 'body', 'piece.couponBody', PALETTE.mineral), exportPiece(couponCartridge, 'cartridge', 'piece.couponCartridge', PALETTE.olive)];
   if (retainer) {
     components.push(exportPiece(retainer, 'retainer', 'piece.retainer', PALETTE.oxide));
     coupons.push(exportPiece(retainer, 'retainer', 'piece.couponRetainer', PALETTE.oxide));
   }
-  const notes = [{ key: visor ? (d.oRings ? 'note.visorRings' : 'note.cartridgeVisor') : 'note.cartridgeRetainer' }];
+  const notes = [{ key: visor ? (sleeve ? 'note.visorSleeve' : d.oRings || slotted ? 'note.visorRings' : 'note.cartridgeVisor') : 'note.cartridgeRetainer' }];
+  if (slotted) notes.push({ key: 'note.clampCartridge' });
+  if (sleeve) {
+    components.push(exportPiece(sleeve, 'sleeve', 'piece.sleeve', linerColor));
+    coupons.push(exportPiece(sleeve, 'sleeve', 'piece.couponSleeve', linerColor));
+    notes.push(sleeveNote(d), { key: 'note.sleevePlay' });
+  }
   if (d.oRings) {
     const r = d.oRings;
-    notes.push({ key: 'note.oRings' });
+    notes.push({ key: slotted ? 'note.slottedRings' : 'note.oRings' });
     if (visor) notes.push({ key: r.cartridgeFirst ? 'note.ringBlocked' : 'note.ringPassage', params: { passage: r.passage } });
-  } else notes.push({ key: 'note.outer' });
+  } else if (!sleeve && !slotted) notes.push({ key: 'note.outer' });
   notes.push({ key: 'note.cartridgeProcess' }, { key: 'note.nominal' });
   if (!p.lensKnown) notes.push({ key: 'note.lensUnknown' });
   const flushContact = visor && standOff === 0 && d.openingRadius + (d.shift ?? d.drift) >= p.visorRimOpening / 2;
   if (flushContact) notes.push({ key: 'note.flushGrid' });
   if (p.cartridgeClearance === 0 || p.cartridgeAxialPlay === 0) notes.push({ key: 'note.zeroPlay' });
   const reference = visor ? { z: zb, innerRadius: p.visorRimOpening / 2, outerRadius: (p.visorRimOuter || p.diameter) / 2 } : null;
+  const minZ = sleeve && p.sleeveLip ? d.minZ - p.lipThickness : d.minZ;
+  const diameter = Math.max(2 * d.bodyRadius, ...components.map(c => c.bounds.max[0] - c.bounds.min[0]));
   return { parameters: p, components, coupons, reference,
-    stats: { diameter: 2 * d.bodyRadius, height: p.height, mountLength: p.mountLength,
-      totalLength: d.maxZ - d.minZ, minZ: d.minZ, maxZ: d.maxZ, cells: section.holes.length,
+    stats: { diameter, height: p.height, mountLength: p.mountLength,
+      totalLength: d.maxZ - minZ, minZ, maxZ: d.maxZ, cells: section.holes.length,
       closedResiduals: section.closedResiduals, volume: components.reduce((sum, c) => sum + c.volume, 0),
       triangles: components.reduce((sum, c) => sum + c.triangles, 0) },
-    dimensions: { mode: 'mode.outer', fitEntrance: d.fitEntrance, fitEnd: d.fitEnd, oRings: d.oRings,
+    dimensions: { mode: 'mode.' + p.mode, fitEntrance: d.fitEntrance, fitEnd: d.fitEnd, oRings: d.oRings,
+      ...sleeveDimensions(d), sleevePlay: d.sleevePlay,
       opticalFree: d.opticalFree, skirtOuterEntrance: 2 * rout, skirtOuterEnd: 2 * rout,
       cartridgeDiameter: 2 * d.cartridgeRadius, pocketDiameter: 2 * d.pocketRadius * d.cos,
       flushContact, frameActual: d.frameActual, gridDiameter: d.gridDiameter, gridStart, ringStart,
@@ -77,5 +95,5 @@ export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, e
       plugDiameter: visor ? undefined : 2 * d.plugRadius * d.cos,
       seatBearing: d.seatBearing, tipBearing: d.tipBearing,
       bodyFront: visor ? undefined : d.bodyFront, taperDegrees: 0 },
-    notes, couponDescription: { key: 'coupon.cartridge' } };
+    notes, couponDescription: { key: sleeve ? 'coupon.cartridgeSleeve' : slotted ? 'coupon.cartridgeSlots' : 'coupon.cartridge' } };
 }

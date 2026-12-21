@@ -96,13 +96,20 @@ export function fieldPresentation(field, p, language = getLanguage()) {
   }
   if (extendedRing(p)) {
     switch (field.key) {
+      case 'bridge': hintKey = 'hint.cartBridge'; break;
+      case 'oRingCount': if (p.mode === 'slotted') hintKey = 'hint.cartAuxiliary'; break;
+      case 'oRingSecondPosition': if (p.mode === 'slotted') hintKey = 'hint.cartSecondRing'; break;
       case 'height': hintKey = 'hint.cartridgeDepth'; break;
       case 'openingMode': labelKey = 'field.ringSizing'; hintKey = 'hint.ringSizing'; break;
       case 'cartridgeRim': labelKey = 'field.cartridgeRim'; hintKey = 'hint.effectiveRing'; break;
       case 'opticalDiameter': labelKey = 'field.gridDiameter'; hintKey = 'hint.gridDiameter'; break;
       case 'gridStandOff': labelKey = 'field.ringExtension'; hintKey = p.construction === 'visor' ? 'hint.ringExtension' : 'hint.plugExtension'; break;
       case 'cartridgeOverlap': labelKey = 'field.ringSupport'; hintKey = p.construction === 'visor' ? 'hint.ringSupport' : 'hint.plugBearing'; break;
-      case 'cartSizing': hintKey = 'hint.extendedSizing'; break;
+      case 'cartSizing': hintKey = p.mode === 'sleeve' && p.construction === 'retainer' ? 'hint.sleevePlugSizing' : 'hint.extendedSizing'; break;
+      case 'sleeveFrontGap':
+        labelKey = p.construction === 'visor' ? 'field.sleeveVisorGap' : 'field.sleeveSeatGap';
+        hintKey = p.construction === 'visor' ? 'hint.sleeveVisorGap' : 'hint.sleeveSeatGap';
+        break;
       case 'visorRimOpening': hintKey = 'hint.ringOpening'; break;
     }
   }
@@ -122,9 +129,13 @@ export function groupLabel(key, p, language = getLanguage()) {
   const t = createTranslator(language);
   if (key === 'group.retention' && p.mode === 'sleeve') return t('group.sleeve');
   if (key === 'group.retention' && p.mode === 'slotted') return t('group.auxiliary');
+  if (key === 'group.mountLength') {
+    if (p.mode === 'slotted') return t('group.slots');
+    if (p.mode === 'sleeve') return t('group.linerEntry');
+    if (p.construction !== 'integral') return t('group.bodyEntry');
+  }
   if (extendedRing(p) && key === 'group.reference') return t('group.lens');
   if (key === 'group.reference') return t(p.construction === 'integral' ? 'group.optics' : 'group.reference');
-  if (key === 'group.mountLength') return t(p.construction === 'visor' ? 'group.bodyEntry' : p.construction === 'retainer' ? 'group.plugMount' : p.mode === 'slotted' ? 'group.slots' : p.mode === 'sleeve' ? 'group.linerEntry' : key);
   return t(key);
 }
 

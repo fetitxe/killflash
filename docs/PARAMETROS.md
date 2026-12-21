@@ -20,12 +20,18 @@ están en mm y la rotación en grados.
 | --- | --- | --- |
 | Interior integrado | Sin retención adicional o juntas exteriores | Reborde |
 | Exterior integrado | Sin retención adicional, juntas interiores, casquillo o falda ranurada con abrazadera | Hombro |
-| Exterior con cartucho, solo cilíndrico | Sin retención adicional o juntas interiores | Apoyos propios del cartucho |
+| Exterior con cartucho, solo cilíndrico | Sin retención adicional, juntas interiores, casquillo o falda ranurada con abrazadera | Apoyos propios del cartucho |
 
 En un cono las juntas requieren el tope correspondiente. La falda ranurada
 admite juntas auxiliares en la zona continua. En ese caso combina `slotted`,
 `clamp: true` y `rings`. La interfaz `rings` exige `fit.oRingCount` igual a
 `one` o `two`. Los nervios son parte del casquillo y se definen en `body`.
+
+En cartuchos, el casquillo y la falda ranurada requieren `calculation: extendedRing`
+y `support.type: none`. Los archivos antiguos conservan su cálculo original.
+Para cambiar al aro de espesor efectivo, restablece el modelo y vuelve a
+introducir las medidas. El casquillo sustituye la holgura rígida por sus dos
+ajustes. Las juntas auxiliares solo se combinan con la falda ranurada.
 
 Las tablas indican la condición individual de cada cota. Una medida también
 debe ser compatible con las demás. Los valores automáticos son puntos de
@@ -61,7 +67,7 @@ pueden impedir generar geometrías extremas.
 | `innerFit` | Con signo | Ajuste interior: Ø casquillo = Ø visor + ajuste. |
 | `outerFit` | Con signo | Ajuste exterior: Ø interior falda = Ø exterior casquillo + ajuste. |
 | `interference` | Booleano | Habilita ajustes negativos del casquillo, incluido el de las crestas (`innerFit − 2·ribHeight`). |
-| `sleeveFrontGap` | 0 ≤ separación < L | Separación axial entre casquillo y rejilla. |
+| `sleeveFrontGap` | 0 ≤ separación < L | Distancia axial del extremo delantero del casquillo a Z=0, plano trasero del panal integrado o plano de apoyo del cuerpo en los cartuchos. |
 | `sleeveLip` | Booleano | Activa la pestaña trasera del casquillo. |
 | `lipWidth` | > 0 | Proyección radial de la pestaña. |
 | `lipThickness` | > 0 | Espesor axial de la pestaña. |

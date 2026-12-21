@@ -28,6 +28,10 @@ longitud solicitada.
 | [Casquillo flexible](../examples/v5/sleeve.json) | Pestaña y tres nervios de 0,1 mm de altura y 1,2 mm de anchura. |
 | [Cartucho retenido por el visor](../examples/v5/captured.json) | A de 40 mm, frente enrasado, C de 33 mm y una junta interior. |
 | [Cartucho con tapón](../examples/v5/plug.json) | A de 40 mm, L de 14 mm y dos juntas interiores. |
+| [Retención por el visor y casquillo](../examples/v5/cartridge-sleeve-visor.json) | Casquillo con pestaña y tres nervios. Tres piezas impresas. |
+| [Tapón y casquillo](../examples/v5/cartridge-sleeve-retainer.json) | Casquillo con pestaña y tres nervios. Cuatro piezas impresas. |
+| [Retención por el visor y abrazadera](../examples/v5/cartridge-slotted-visor.json) | Seis ranuras, rebaje de 0,35 mm y una junta auxiliar. |
+| [Tapón y abrazadera](../examples/v5/cartridge-slotted-retainer.json) | Seis ranuras, rebaje de 0,35 mm y dos juntas auxiliares. |
 
 ## Ejemplos v4
 

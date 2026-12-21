@@ -59,8 +59,9 @@ En **Montaje**, elige las opciones en este orden.
 El número de piezas de la construcción incluye cuerpo, cartucho y tapón según
 corresponda. El casquillo se imprime aparte y suma una pieza. El resumen detalla
 también las juntas y la abrazadera comerciales. Las opciones incompatibles se
-muestran desactivadas. Para pasar de un cartucho al casquillo o a la falda
-ranurada, selecciona primero **Panal integrado**.
+muestran desactivadas. Al cambiar el hombro o el número de juntas se adapta
+el espacio reservado en el ejemplo. Si has escrito esa medida o importado un
+JSON, el editor la conserva y avisa cuando resulta insuficiente.
 
 El marco radial rodea la rejilla. El marco axial añade un aro frontal sin celdas.
 El paso óptico limita la abertura del marco y las transiciones. En automático
@@ -100,8 +101,8 @@ siendo independiente. El contacto con el visor por sí solo no garantiza que
 la falda quede retenida.
 
 Comprueba el paso óptico y la sección longitudinal. La probeta con nervios
-incluye el casquillo entero y la falda completa sin panal. Imprime ambas
-piezas y ensaya el montaje con el material y el proceso previstos.
+incluye el casquillo entero y la falda completa sin panal. Imprime todas las
+piezas de la probeta y ensaya el montaje con el material y el proceso previstos.
 
 «Rellenar residuos pequeños» cierra huecos perimetrales parciales cuya anchura
 mínima sea menor que el umbral indicado. Las celdas completas se conservan.
@@ -114,6 +115,23 @@ piezas. La holgura diametral y el juego axial son independientes.
 Un valor cero permite contacto nominal y deja el ajuste expuesto a las desviaciones de impresión. El cuerpo y sus apoyos definen el alojamiento; de él se calcula el cartucho
 con su holgura, antes de dibujar el panal. «Diámetro fijo» permite reutilizar
 una medida existente.
+
+Ambos cartuchos admiten las mismas opciones de **Sujeción al visor**.
+El nombre de la construcción cuenta solo el cuerpo, el cartucho y, si lo
+hay, el tapón.
+
+- **Casquillo flexible**. Se imprimen tres piezas con retención por el visor
+  o cuatro con tapón. El espesor y los dos ajustes del casquillo dimensionan
+  la falda. La separación del casquillo se mide hasta la cara frontal del
+  visor o la trasera del asiento, según la construcción. En el primer caso
+  introduce el cartucho por detrás antes de colocar el casquillo. Con tapón,
+  el cartucho entra por delante.
+- **Falda ranurada**. Elige la anchura de la abrazadera y reserva una banda
+  continua para las juntas opcionales. Comprueba con la probeta que al cerrar
+  la abrazadera sigue habiendo juego en el alojamiento del cartucho.
+
+La probeta conserva el cuerpo y sustituye el panal por su aro. Incluye el tapón
+y el casquillo cuando corresponden. Las juntas y la abrazadera se compran aparte.
 
 - **Retenida por el visor, dos piezas:** mide los diámetros interior y exterior de la cara
   frontal rígida, además del diámetro exterior de montaje. Excluye biseles y

@@ -1,12 +1,12 @@
 import { dimensions, ParameterError } from './validation.js';
-import { DEFAULTS, MAX_CANDIDATES, validateParameters } from './geometry.js';
+import { DEFAULTS, validateParameters } from './geometry.js';
 import { automaticMark } from './branding.js';
 import { CARTRIDGE_DEFAULTS, validateCartridge } from './cartridge-config.js';
 import { solveSleeveRibs } from './sleeve-ribs.js';
 import { mountProfile } from './mount-profile.js';
+import { validateSlots } from './slotted.js';
 
-export const SLOT_ARC_SEGMENTS = 16;
-const SLOT_PROFILE_POINTS = SLOT_ARC_SEGMENTS + 3;
+export { SLOT_ARC_SEGMENTS } from './slotted.js';
 export const SCHEMA_VERSION = 3;
 export const MODES = { insert: 'mode.insert', outer: 'mode.outer', sleeve: 'mode.sleeve', slotted: 'mode.slotted' };
 export const CONFIG_DEFAULTS = Object.freeze({
@@ -108,24 +108,7 @@ export function validateConfig(input, { sleeveRibs } = {}) {
     } else dimensions(p, 'flangeWidth');
     if (p.lensKnown && p.lensDistance >= p.stopPosition - p.stopThickness && p.lensDistance <= p.stopPosition) throw new ParameterError('error.lensStop', ['lensDistance', 'stopPosition', 'stopThickness']);
   }
-  if (p.mode === 'slotted') {
-    if (!Number.isSafeInteger(p.slotCount) || p.slotCount < 1) throw new ParameterError('error.slotInteger', ['slotCount']);
-    dimensions(p, 'slotWidth bridge clampWidth');
-    dimensions(p, 'clampRecess', 'nonnegative');
-    if (!Number.isFinite(p.slotLength) || p.slotLength <= p.slotWidth / 2)
-      throw new ParameterError('error.slotEnd', ['slotLength', 'slotWidth', 'bridge', 'mountLength']);
-    if (p.slotLength >= p.mountLength || p.slotLength > p.mountLength - p.bridge) throw new ParameterError('error.slotBridge', ['slotLength', 'bridge', 'mountLength']);
-    // Two radial cuts intersect at the inner surface when the half-width reaches
-    // the half chord between their axes. Use the smallest bore along the slots.
-    const radius = Math.min(innerAt(-p.mountLength), innerAt(-p.mountLength + p.slotLength)) * cos;
-    if (p.slotWidth >= 2 * radius * Math.sin(Math.PI / Math.max(2, p.slotCount)))
-      throw new ParameterError('error.slotSector', ['slotWidth', 'slotCount', 'diameter', 'diameterEnd']);
-    if (p.slotCount * SLOT_PROFILE_POINTS > MAX_CANDIDATES)
-      throw new ParameterError('error.slotBudget', ['slotCount'], { limit: MAX_CANDIDATES });
-    if (p.clampRecess >= p.skirt) throw new ParameterError('error.clampWall', ['clampRecess', 'skirt']);
-    if (!Number.isFinite(p.clampPosition) || p.clampPosition < p.chamfer || p.clampPosition + p.clampWidth > p.slotLength - p.slotWidth / 2) throw new ParameterError('error.clampZone', ['clampPosition', 'clampWidth', 'slotLength', 'slotWidth', 'chamfer']);
-    if (p.stop !== 'none' && p.stopPosition > p.mountLength - p.slotLength) throw new ParameterError('error.stopSlots', ['stopPosition', 'slotLength', 'mountLength']);
-  }
+  if (p.mode === 'slotted') validateSlots(p, { innerAt, cos });
   Object.assign(p, automaticMark({ height: p.height, radius, openingRadius, cos }));
   return { p, gridInput, fitEntrance, fitEnd, fitAt, innerAt, outerAt, openingRadius, opticalFree, ribs,
     sleeveInnerEntrance, sleeveInnerEnd, sleeveOuterEntrance, sleeveOuterEnd,

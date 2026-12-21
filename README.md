@@ -10,7 +10,9 @@ probetas de ajuste y exportación STL en milímetros.
 El configurador separa la posición, la superficie del visor, la construcción del
 panal, la sujeción del cuerpo y el tope axial. En un acople exterior cilíndrico
 puedes elegir un cartucho desmontable retenido por el visor o por un tapón a
-presión. El resumen distingue las piezas que se imprimen de las juntas y la
+presión. Ambas construcciones admiten ajuste directo, juntas interiores,
+casquillo flexible o falda ranurada con abrazadera. El resumen distingue
+las piezas que se imprimen de las juntas y la
 abrazadera que se compran aparte. El editor guarda JSON v5 e importa v1–v5.
 
 El inserto admite una o dos juntas tóricas exteriores en la prolongación

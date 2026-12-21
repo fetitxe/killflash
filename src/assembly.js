@@ -1,4 +1,5 @@
-import { SLOT_ARC_SEGMENTS } from './legacy-config.js';
+import { buildSleeve, sleeveDimensions, sleeveNote } from './sleeve.js';
+import { clampBand, cutSlots } from './slotted.js';
 import { ModelError } from './validation.js';
 import { createSection, polygonArea, validateMesh } from './geometry.js';
 import { validateConfig, MODES } from './config.js';
@@ -63,17 +64,13 @@ export function generateAssembly(wasm, input) {
       if (p.chamfer) nodes.add(z0 + p.chamfer);
       const supportA = -p.stopPosition, supportB = supportA + p.stopThickness;
       if (p.stop !== 'none') { nodes.add(supportA); nodes.add(supportB); }
-      let grooveStart, grooveEnd, ramp;
-      if (p.mode === 'slotted' && p.clampRecess > 0) {
-        grooveStart = z0 + p.clampPosition; grooveEnd = grooveStart + p.clampWidth;
-        ramp = Math.min(0.5, p.clampWidth / 4);
-        [grooveStart, grooveStart + ramp, grooveEnd - ramp, grooveEnd].forEach(z => nodes.add(z));
-      }
+      const band = clampBand(p);
+      band.nodes.forEach(z => nodes.add(z));
       const sorted = [...nodes].sort((a, b) => a - b);
       const outside = [], inside = [];
       for (const z of sorted) {
         const bevel = p.chamfer ? Math.max(0, p.chamfer - (z - z0)) : 0;
-        const recess = grooveStart === undefined ? 0 : p.clampRecess * Math.max(0, Math.min(1, (z - grooveStart) / ramp, (grooveEnd - z) / ramp));
+        const recess = band.depth(z);
         const out = d.outerAt(z) - (p.mode === 'insert' ? bevel : 0) - recess;
         const inn = d.innerAt(z) + (p.mode !== 'insert' ? bevel : 0);
         if (d.oRings && z === (p.stop === 'none' ? 0 : supportA)) {
@@ -93,36 +90,9 @@ export function generateAssembly(wasm, input) {
       // grid/skirt seam. Only the hex apertures are subtracted from this blank.
       const blank = revolve([...outside, ...frontProfile, ...inside]);
       body = subtract(blank, own(cross(section.holes).extrude(p.height)));
-      if (p.mode === 'slotted') {
-        const r = p.slotWidth / 2, end = z0 + p.slotLength - r;
-        const profile = [[-r, z0 - 1], [r, z0 - 1]];
-        for (let i = 0; i <= SLOT_ARC_SEGMENTS; i++) {
-          const angle = Math.PI * i / SLOT_ARC_SEGMENTS;
-          profile.push([r * Math.cos(angle), end + r * Math.sin(angle)]);
-        }
-        const radial = own(cross([profile]).extrude(Math.max(d.outerAt(z0), d.outerAt(0)) + 2));
-        const cutter = own(radial.transform([0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1]));
-        for (let i = 0; i < p.slotCount; i++) {
-          const rotated = own(cutter.rotate([0, 0, 360 * i / p.slotCount]));
-          mount = subtract(mount, rotated); body = subtract(body, rotated);
-        }
-      }
+      if (p.mode === 'slotted') [mount, body] = cutSlots(d, [mount, body], { own, cross, subtract });
     }
-    let sleeve;
-    if (p.mode === 'sleeve') {
-      const inner = z => {
-        const u = (z + p.mountLength) / p.mountLength;
-        return (d.sleeveInnerEntrance + (d.sleeveInnerEnd - d.sleeveInnerEntrance) * u) / (2 * cos);
-      };
-      const outer = z => inner(z) + p.sleeveThickness / cos;
-      const a = -p.mountLength, b = -p.sleeveFrontGap;
-      const start = p.sleeveLip ? a - p.lipThickness : a;
-      const outside = [...(p.sleeveLip ? [[outer(a) + p.lipWidth, start], [outer(a) + p.lipWidth, a]] : []), [outer(a), a], [outer(b), b]];
-      const nodes = [...new Set([start, a, Math.min(b, start + p.chamfer), b])].sort((x, y) => x - y);
-      const inside = nodes.map(z => [inner(Math.max(a, z)) + Math.max(0, p.chamfer - (z - start)), z]);
-      if (d.ribs) inside.splice(inside.length - 1, 0, ...d.ribs.profile);
-      sleeve = revolve([...outside, ...inside.reverse()]);
-    }
+    const sleeve = buildSleeve(d, revolve);
     {
       // Mandatory product signature; no UI or imported configuration can skip it.
       // The planar silhouette is projected toward -Y and clipped to a radial
@@ -170,7 +140,7 @@ export function generateAssembly(wasm, input) {
     const couponKey = slottedRings ? 'coupon.slottedRings' : d.oRings?.onRim ? 'coupon.rimRings' : d.oRings?.external ? 'coupon.insertRings' : 'coupon.rings';
     const notes = [{ key: d.oRings ? ringNote : p.mode === 'insert' ? 'note.insert' : 'note.outer' }, { key: 'note.nominal' },
       { key: 'note.mark', params: { height: Number(p.markHeight.toFixed(3)), depth: Number(p.markDepth.toFixed(3)) } }];
-    if (p.mode === 'sleeve') notes.push({ key: p.interference && (p.innerFit < 0 || p.outerFit < 0 || d.ribs?.dimensions.fit < 0) ? 'note.interference' : 'note.sleeve' });
+    if (sleeve) notes.push(sleeveNote(d));
     if (p.mode === 'slotted' && !slottedRings) notes.push({ key: 'note.slotted' });
     const diameter = Math.max(...components.flatMap(c => [c.bounds.max[0] - c.bounds.min[0], c.bounds.max[1] - c.bounds.min[1]]));
     const minZ = Math.min(...components.map(c => c.bounds.min[2])), maxZ = Math.max(...components.map(c => c.bounds.max[2]));
@@ -179,10 +149,7 @@ export function generateAssembly(wasm, input) {
       volume: components.reduce((s, c) => s + c.volume, 0), triangles: components.reduce((s, c) => s + c.triangles, 0) },
       dimensions: { mode: MODES[p.mode], fitEntrance: d.fitEntrance, fitEnd: d.fitEnd, oRings: d.oRings,
         opticalFree: d.opticalFree, skirtOuterEntrance: 2 * d.outerAt(-p.mountLength), skirtOuterEnd: 2 * d.outerAt(0),
-        sleeveInnerEntrance: d.sleeveInnerEntrance, ribs: d.ribs?.dimensions,
-        sleeveInnerEnd: p.mode === 'sleeve' ? d.sleeveInnerEntrance + (d.sleeveInnerEnd - d.sleeveInnerEntrance) * (1 - p.sleeveFrontGap / p.mountLength) : undefined,
-        sleeveOuterEntrance: d.sleeveOuterEntrance,
-        sleeveOuterEnd: p.mode === 'sleeve' ? d.sleeveOuterEntrance + (d.sleeveOuterEnd - d.sleeveOuterEntrance) * (1 - p.sleeveFrontGap / p.mountLength) : undefined,
+        ...sleeveDimensions(d),
         taperDegrees: p.shape === 'cone' ? Math.atan((p.diameterEnd - p.diameter) / (2 * p.mountLength)) * 180 / Math.PI : 0 },
       notes, couponDescription: { key: d.ribs ? 'coupon.ribs' : d.oRings ? couponKey : fullContact ? 'coupon.full' : 'coupon.band', params: { length: couponSpan } } };
   } finally {

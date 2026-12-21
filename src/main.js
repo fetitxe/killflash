@@ -97,7 +97,8 @@ function updateSummary(data, { fresh = true, resetOptions = false } = {}) {
   $('oring-controls').hidden = !data.dimensions.oRings || $('wireframe').disabled;
   const rings = data.dimensions.oRings;
   const sectionHelp = p.mode === 'slotted' ? 'ui.sectionSlottedRings' : rings?.external ? 'ui.sectionInsertRings' : p.construction === 'integral' ? 'ui.sectionIntegratedRings' : 'ui.sectionRings';
-  document.querySelector('[data-i18n="ui.sectionHelp"]').textContent = t(rings ? sectionHelp : 'ui.sectionHelp');
+  const cartSection = p.construction !== 'integral' && { sleeve: 'ui.sectionCartridgeSleeve', slotted: 'ui.sectionCartSlots' }[p.mode];
+  document.querySelector('[data-i18n="ui.sectionHelp"]').textContent = t(cartSection || (rings ? sectionHelp : 'ui.sectionHelp'));
   if (fresh && rings) {
     const [first, second] = rings.grooves;
     $('oRingID').placeholder = formatRingID(first, getLanguage());
@@ -154,6 +155,14 @@ form.addEventListener('input', event => {
     loadDraft(drafts.change(current, key, event.target.value));
     form.querySelector('[name="' + key + '"]:checked, select[name="' + key + '"]')?.focus({ preventScroll: true });
   } else {
+    if (key === 'stop' || key === 'oRingCount') {
+      const next = drafts.change(current, key, event.target.value);
+      for (const field of ['bridge', 'sleeveFrontGap']) {
+        if (!Object.is(current[field], next[field])) form.elements[field].value = next[field];
+      }
+    } else if (['bridge', 'sleeveFrontGap', 'slotSizing', 'slotLength'].includes(key)) {
+      drafts.protect(current);
+    }
     current = readControls(form);
     updateControls(form, current);
   }
@@ -223,6 +232,7 @@ $('import-config').addEventListener('change', async event => {
     let input; try { input = JSON.parse(raw); } catch { throw new ModelError('error.invalidConfig'); }
     const { config, notice } = toEditorConfig(input);
     drafts.remember(current);
+    drafts.protect(config);
     loadDraft(config, notice); regenerate({ focusErrors: true });
   } catch (error) {
     if (requestID !== importID) return;

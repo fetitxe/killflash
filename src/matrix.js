@@ -16,7 +16,8 @@ export function conflict(p) {
   const internal = p.position === 'internal', cartridge = p.construction !== 'integral';
   const adapter = p.retention === 'sleeve' || p.retention === 'slotted';
   if (p.retention === 'threaded') return 'error.noThreads';
-  if (cartridge && (internal || p.shape !== 'cylinder' || p.stop !== 'none' || adapter)) return 'error.cartridgeAxes';
+  if (cartridge && (internal || p.shape !== 'cylinder' || p.stop !== 'none')) return 'error.cartridgeAxes';
+  if (cartridge && adapter && p.calculation && p.calculation !== 'extendedRing') return 'error.adapterLegacy';
   if (internal && adapter) return 'error.externalOnly';
   if (p.stop !== 'none' && p.stop !== (internal ? 'flange' : 'shoulder')) return 'error.stopMode';
   if (p.shape === 'cone' && p.stop === 'none' &&
@@ -68,6 +69,10 @@ const integrated = ['stop', 'stopPosition', 'stopThickness', 'stopOpening', 'sho
   'rim', 'frameDepth', 'openingMode', 'opticalDiameter', 'lensRecess', 'couponLength'];
 const cartridge = ['cartridgeRim', 'cartridgeAxialPlay', 'cartridgeClearance', 'gridStandOff',
   'cartridgeBodyWall', 'cartridgeOverlap', 'openingMode', 'opticalDiameter'];
+const liner = ['sleeveThickness', 'sleeveLip', 'lipWidth', 'lipThickness', 'sleeveFrontGap',
+  'innerFit', 'outerFit', 'interference', 'ribCount', 'ribHeight', 'ribWidth'];
+const slots = ['slotCount', 'slotWidth', 'slotLength', 'slotSizing', 'bridge', 'clampPosition',
+  'clampWidth', 'clampRecess', 'clampSizing'];
 
 function copyFields(to, from, fields) {
   for (const key of fields) to[key] = from[key];
@@ -75,6 +80,15 @@ function copyFields(to, from, fields) {
 
 export function createDrafts() {
   const drafts = new Map(), positions = new Map();
+  // Only untouched example dimensions may follow a change of stop or ring count.
+  // An explicit edit is significant even if it equals the example value.
+  const protectedSizes = new Set();
+  function protect(p) { protectedSizes.add(bankKey(p)); }
+  function updateExample(from, to) {
+    const key = to.retention === 'slotted' ? 'bridge' : to.retention === 'sleeve' ? 'sleeveFrontGap' : null;
+    if (!key || protectedSizes.has(bankKey(from)) || from[key] !== matrixDefaults(from)[key]) return to;
+    return { ...to, [key]: matrixDefaults(to)[key] };
+  }
   function remember(p) {
     drafts.set(bankKey(p), p);
     positions.set(p.position, p);
@@ -83,6 +97,7 @@ export function createDrafts() {
     remember(p);
     if (field === 'position') return positions.get(value) ?? matrixDefaults({ position: value });
     const target = { ...p, [field]: value };
+    if (field === 'stop' || field === 'oRingCount') return updateExample(p, target);
     const previous = drafts.get(bankKey(target));
     if (field === 'retention') {
       target.oRingCount = value === 'rings' ? previous?.oRingCount ?? 'one'
@@ -92,29 +107,53 @@ export function createDrafts() {
     if (field === 'shape') {
       // The second measurement and axial reference belong to this surface.
       if (previous) return next;
+      if (protectedSizes.has(bankKey(p))) protect(target);
       return { ...target, diameterEnd: p.diameter === next.diameter ? next.diameterEnd : p.diameter,
         mountLength: p.mountLength === 0 && value === 'cone' ? next.mountLength : p.mountLength };
     }
     copyFields(next, p, shared);
     if (p.mode !== 'sleeve' && next.mode !== 'sleeve') next.clearance = p.clearance;
     if (field === 'construction') {
-      if (p.retention === 'rings') copyFields(next, p, Object.keys(O_RING_DEFAULTS));
+      if (['rings', 'slotted'].includes(p.retention)) copyFields(next, p, Object.keys(O_RING_DEFAULTS));
+      if (['sleeve', 'slotted'].includes(p.retention)) {
+        const key = p.retention === 'slotted' ? 'bridge' : 'sleeveFrontGap';
+        copyFields(next, p, p.retention === 'sleeve' ? liner : slots);
+        if (protectedSizes.has(bankKey(p))) protect(next);
+        else if (previous && protectedSizes.has(bankKey(previous))) {
+          next[key] = previous[key];
+          return next;
+        }
+        // A stored integrated body can restore a shoulder absent on the cartridge.
+        if (next.stop !== p.stop) return updateExample(p, next);
+      }
       if (!previous && p.calculation === 'extendedRing' && next.calculation === 'extendedRing')
         copyFields(next, p, cartridge);
     } else if (field === 'retention') {
       // Changing direct contact to rings only changes the grooves. Preserve
       // custom cartridge fits, imported references and all other dimensions.
-      if (['direct', 'rings'].includes(value) && ['direct', 'rings'].includes(p.retention))
-        return { ...p, retention: value, oRingCount: target.oRingCount };
+      if (['direct', 'rings'].includes(value) && ['direct', 'rings'].includes(p.retention)) {
+        const result = { ...p, retention: value, oRingCount: target.oRingCount };
+        if (value === 'rings' && previous) copyFields(result, previous, Object.keys(O_RING_DEFAULTS));
+        return result;
+      }
+      if (p.construction !== 'integral') {
+        const result = { ...p, mode: next.mode, retention: value, oRingCount: target.oRingCount };
+        copyFields(result, next, liner);
+        if (value === 'slotted') copyFields(result, next, slots);
+        copyFields(result, next, Object.keys(O_RING_DEFAULTS));
+        return result;
+      }
       copyFields(next, p, integrated);
       next.oRingCount = target.oRingCount;
+      if (previous) return updateExample(previous, next);
     }
     return next;
   }
   function reset(p) {
     const fresh = matrixDefaults(p);
+    protectedSizes.delete(bankKey(p));
     remember(fresh);
     return fresh;
   }
-  return { change, remember, reset };
+  return { change, remember, reset, protect };
 }

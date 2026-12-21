@@ -11,6 +11,8 @@ la previsualización y las descargas.
 | `matrix.js` | Compatibilidad entre opciones, valores iniciales y memoria de las selecciones. |
 | `config.js`, `designs.js` | Esquema v5, resolución automática y migración de configuraciones. |
 | `mount-profile.js` | Diámetros de ajuste en ambos extremos, perfil axial y chaflán de entrada. |
+| `sleeve.js`, `sleeve-ribs.js` | Perfil del casquillo, nervios, pestaña y sólido independiente. |
+| `slotted.js` | Dimensiones de las ranuras, banda de abrazadera y cortadores compartidos. |
 | `legacy-config.js`, `cartridge-config.js` | Cálculo v1–v3 para conservar importaciones y regresiones. |
 | `assembly.js` | Sólidos completos, probetas y secciones. |
 | `cartridge-solver.js`, `cartridge.js` | Encaje y sólidos de los cartuchos desmontables. |
@@ -126,6 +128,19 @@ El radio exterior del cartucho es `Rc=Rp·K−g/2`: diámetro mínimo del alojam
 menos diámetro máximo del cartucho igual a g, para cualquier fase poligonal.
 Una cota conservadora de excentricidad es `δ=Rp−Rc·K`; no representa un
 recorrido disponible en todas las direcciones.
+
+Con casquillo y tapón, el cálculo automático sustituye I en la fórmula de Rp
+por A/(2K). Así, añadir espesor al casquillo ensancha la falda sin arrastrar
+el tamaño del panal. Con retención por el visor se conserva el límite B/2−b.
+En ambos casos se suma a δ el desplazamiento radial estimado por holguras
+`u=(max(0, innerFit)+max(0, outerFit))/(2K)`. La interferencia de una cara
+no cancela la holgura de la otra. Se comprueba el paso en las crestas y, si
+el casquillo llega a Z=0 con retención por el visor, debe quedar libre la
+entrada del cartucho.
+
+En los cartuchos ranurados, las ranuras parten de −L y terminan en
+`−L+slotLength`. Las gargantas auxiliares quedan entre ese extremo y Z=0.
+El cuerpo de la probeta conserva ranuras, rebaje, gargantas y apoyos.
 
 En `extendedRing`, el espesor efectivo e se mide entre caras paralelas de la
 prolongación trasera. El radio de recorte del panal es `R=Rc·K−e`. Si se fija

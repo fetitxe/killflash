@@ -1,0 +1,57 @@
+import { MAX_CANDIDATES } from './geometry.js';
+import { dimensions, ParameterError } from './validation.js';
+
+export const SLOT_ARC_SEGMENTS = 16;
+const SLOT_PROFILE_POINTS = SLOT_ARC_SEGMENTS + 3;
+
+export function sizeSlots(p) {
+  if (p.slotSizing === 'auto') p.slotLength = p.mountLength - p.bridge;
+  if (p.clampSizing === 'auto') p.clampPosition = (p.chamfer + p.slotLength - p.slotWidth / 2 - p.clampWidth) / 2;
+}
+
+export function validateSlots(p, { innerAt, cos }) {
+  if (!Number.isSafeInteger(p.slotCount) || p.slotCount < 1) throw new ParameterError('error.slotInteger', ['slotCount']);
+  dimensions(p, 'slotWidth bridge clampWidth');
+  dimensions(p, 'clampRecess', 'nonnegative');
+  if (!Number.isFinite(p.slotLength) || p.slotLength <= p.slotWidth / 2)
+    throw new ParameterError('error.slotEnd', ['slotLength', 'slotWidth', 'bridge', 'mountLength']);
+  if (p.slotLength >= p.mountLength || p.slotLength > p.mountLength - p.bridge) throw new ParameterError('error.slotBridge', ['slotLength', 'bridge', 'mountLength']);
+  // Two radial cuts intersect at the inner surface when the half-width reaches
+  // the half chord between their axes. Use the smallest bore along the slots.
+  const radius = Math.min(innerAt(-p.mountLength), innerAt(-p.mountLength + p.slotLength)) * cos;
+  if (p.slotWidth >= 2 * radius * Math.sin(Math.PI / Math.max(2, p.slotCount)))
+    throw new ParameterError('error.slotSector', ['slotWidth', 'slotCount', 'diameter', 'diameterEnd']);
+  if (p.slotCount * SLOT_PROFILE_POINTS > MAX_CANDIDATES)
+    throw new ParameterError('error.slotBudget', ['slotCount'], { limit: MAX_CANDIDATES });
+  if (p.clampRecess >= p.skirt) throw new ParameterError('error.clampWall', ['clampRecess', 'skirt']);
+  if (!Number.isFinite(p.clampPosition) || p.clampPosition < p.chamfer || p.clampPosition + p.clampWidth > p.slotLength - p.slotWidth / 2) throw new ParameterError('error.clampZone', ['clampPosition', 'clampWidth', 'slotLength', 'slotWidth', 'chamfer']);
+  if (p.stop !== 'none' && p.stopPosition > p.mountLength - p.slotLength) throw new ParameterError('error.stopSlots', ['stopPosition', 'slotLength', 'mountLength']);
+}
+
+export function clampBand(p) {
+  if (p.mode !== 'slotted' || !p.clampRecess) return { nodes: [], depth: () => 0 };
+  const start = -p.mountLength + p.clampPosition, end = start + p.clampWidth;
+  const ramp = Math.min(0.5, p.clampWidth / 4);
+  return {
+    nodes: [start, start + ramp, end - ramp, end],
+    depth: z => p.clampRecess * Math.max(0, Math.min(1, (z - start) / ramp, (end - z) / ramp)),
+  };
+}
+
+// Apply the same rounded openings to the body and its full-length fit sample.
+export function cutSlots(d, solids, { own, cross, subtract }) {
+  const { p } = d, z0 = -p.mountLength;
+  const r = p.slotWidth / 2, end = z0 + p.slotLength - r;
+  const profile = [[-r, z0 - 1], [r, z0 - 1]];
+  for (let i = 0; i <= SLOT_ARC_SEGMENTS; i++) {
+    const angle = Math.PI * i / SLOT_ARC_SEGMENTS;
+    profile.push([r * Math.cos(angle), end + r * Math.sin(angle)]);
+  }
+  const radial = own(cross([profile]).extrude(Math.max(d.outerAt(z0), d.outerAt(0)) + 2));
+  const cutter = own(radial.transform([0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1]));
+  for (let i = 0; i < p.slotCount; i++) {
+    const rotated = own(cutter.rotate([0, 0, 360 * i / p.slotCount]));
+    solids = solids.map(solid => subtract(solid, rotated));
+  }
+  return solids;
+}

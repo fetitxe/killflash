@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import Module from 'manifold-3d';
-import { AXES, createDrafts, matrixDefaults, resolveMatrix } from '../src/matrix.js';
+import { AXES, conflict, createDrafts, matrixDefaults, resolveMatrix } from '../src/matrix.js';
 import { serializeConfig, validateConfig, toEditorConfig } from '../src/config.js';
 import { generateAssembly } from '../src/assembly.js';
 import { encodeSTL } from '../src/stl.js';
@@ -25,7 +25,7 @@ test('v5: accept exactly the supported assemblies, surfaces, stops and ring coun
     const integral = (stop === 'none' || stop === (outer ? 'shoulder' : 'flange')) &&
       (!rings || shape === 'cylinder' || stop !== 'none') &&
       (plain || (outer && (retention === 'slotted' || (retention === 'sleeve' && !rings))));
-    const removable = plain && outer && shape === 'cylinder' && stop === 'none';
+    const removable = (plain || (retention === 'sleeve' && !rings) || retention === 'slotted') && outer && shape === 'cylinder' && stop === 'none';
     if (!(construction === 'integral' ? integral : removable)) {
       assert.throws(() => resolveMatrix(axes), e => e.code?.startsWith('error.'), JSON.stringify(axes));
       continue;
@@ -39,7 +39,103 @@ test('v5: accept exactly the supported assemblies, surfaces, stops and ring coun
     for (const [k, v] of Object.entries(axes)) assert.equal(loaded[k], v);
     assert.deepEqual(roundTrip(validateConfig(loaded).p), json);
   }
-  assert.equal(valid, 40);
+  assert.equal(valid, 48);
+});
+
+test('all supported presets produce the expected printable solids and fit samples after JSON import', () => {
+  let presets = 0, files = 0;
+  for (const axes of combinations) {
+    let resolved;
+    try { resolved = resolveMatrix(axes); }
+    catch (error) {
+      if (!error.code?.startsWith('error.')) throw error;
+      continue;
+    }
+    const example = roundTrip(matrixDefaults(resolved));
+    const model = generateAssembly(wasm, toEditorConfig(example).config);
+    const ids = ['body'];
+    if (axes.construction !== 'integral') ids.push('cartridge');
+    if (axes.construction === 'retainer') ids.push('retainer');
+    if (axes.retention === 'sleeve') ids.push('sleeve');
+    for (const pieces of [model.components, model.coupons]) {
+      assert.deepEqual(pieces.map(piece => piece.id), ids, JSON.stringify(axes));
+      for (const piece of pieces) {
+        assert.ok(piece.volume > 0);
+        const binary = encodeSTL(piece.positions, piece.indices);
+        assert.equal(binary.byteLength, 84 + piece.triangles * 50);
+        files++;
+      }
+    }
+    presets++;
+  }
+  assert.equal(presets, 48);
+  assert.equal(files, 150);
+});
+
+test('every selectable single change from an example produces a valid starting point', () => {
+  for (const axes of combinations) {
+    let p;
+    try { p = matrixDefaults(axes); } catch { continue; }
+    for (const [field, values] of Object.entries({ ...AXES, oRingCount: ['none', 'one', 'two'] })) {
+      for (const value of values) {
+        if (p[field] === value) continue;
+        if (field === 'stop' && (!p.mountLength || p.construction !== 'integral')) continue;
+        if (field === 'oRingCount' && p.retention !== 'slotted' && !(p.retention === 'rings' && value !== 'none')) continue;
+        const candidate = { ...p, [field]: value };
+        if (field === 'construction' && p.construction === 'integral') candidate.calculation = 'extendedRing';
+        if (field === 'retention' && value === 'slotted') candidate.oRingCount = 'none';
+        if (field !== 'position' && conflict(candidate)) continue;
+        const next = createDrafts().change(p, field, value);
+        assert.equal(next[field], value);
+        assert.doesNotThrow(() => validateConfig(next), JSON.stringify({ axes, field, value }));
+      }
+    }
+  }
+});
+
+test('returning to a saved shoulder reserves space for the adapter unless explicitly edited', () => {
+  for (const retention of ['slotted', 'sleeve']) {
+    const key = retention === 'slotted' ? 'bridge' : 'sleeveFrontGap';
+    const original = matrixDefaults({ position: 'external', retention, stop: 'shoulder' });
+    for (const custom of [true, false]) {
+      const bank = createDrafts();
+      const direct = bank.change(original, 'retention', 'direct');
+      const cart = bank.change(bank.change(direct, 'stop', 'none'), 'construction', 'visor');
+      const adapter = bank.change(cart, 'retention', retention);
+      if (custom) bank.protect(adapter);
+      const restored = bank.change(adapter, 'construction', 'integral');
+      assert.equal(restored.stop, 'shoulder');
+      assert.equal(restored[key], custom ? adapter[key] : original[key]);
+      if (!custom) validateConfig(restored);
+    }
+  }
+});
+
+test('a detour via direct fit keeps auxiliary and rigid groove positions separate', () => {
+  for (const construction of ['integral', 'visor', 'retainer']) {
+    const bank = createDrafts();
+    const rigid = { ...matrixDefaults({ position: 'external', construction, retention: 'rings' }), oRingPosition: 7 };
+    const slots = { ...bank.change(rigid, 'retention', 'slotted'), oRingCount: 'one', oRingPosition: 13 };
+    const direct = bank.change(slots, 'retention', 'direct');
+    const restored = bank.change(direct, 'retention', 'rings');
+    assert.equal(restored.oRingPosition, 7);
+    assert.equal(bank.change(restored, 'retention', 'slotted').oRingPosition, 13);
+    validateConfig(restored);
+    validateConfig(slots);
+  }
+});
+
+test('explicit and imported sizes stay fixed until reset, even when equal to an example', () => {
+  for (const retention of ['sleeve', 'slotted']) {
+    const p = matrixDefaults({ position: 'external', retention });
+    const drafts = createDrafts(), key = retention === 'slotted' ? 'bridge' : 'sleeveFrontGap';
+    drafts.protect(p);
+    const next = drafts.change(p, 'stop', 'shoulder');
+    assert.equal(next[key], p[key]);
+    assert.ok(drafts.change(drafts.reset(p), 'stop', 'shoulder')[key] > p[key]);
+    const custom = drafts.change({ ...p, [key]: 3.2 }, 'stop', 'shoulder');
+    assert.equal(custom[key], 3.2);
+  }
 });
 
 test('v5: malformed or incompatible files cannot silently select another assembly', () => {
@@ -119,6 +215,8 @@ test('v4 to v5 preserves the STL bytes for every example, including coupons', ()
   }
 });
 for (const [name, printed, hardware] of [['slotted', 1, 2], ['insert-cone', 1, 2], ['plug', 3, 2],
+  ['cartridge-sleeve-visor', 3, 0], ['cartridge-sleeve-retainer', 4, 0],
+  ['cartridge-slotted-visor', 2, 2], ['cartridge-slotted-retainer', 3, 3],
   ['captured', 2, 1], ['sleeve', 2, 0]]) {
   test('v5: ' + name + ' parts, hardware, ES/EN and regenerated STL', () => {
     const input = file('examples/v5/' + name + '.json');

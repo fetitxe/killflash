@@ -19,6 +19,10 @@ ranurada se alojan solo en la zona continua, fuera del alcance de la
 abrazadera. La probeta reproduce las gargantas
 y toda la zona de ajuste. En superficies cónicas se necesita un tope axial.
 
+El casquillo flexible admite nervios anulares interiores integrados, con
+altura radial, anchura axial y cantidad configurables. Su probeta incluye
+la falda sin panal y el casquillo con todos los nervios.
+
 ## Documentación
 
 - [Guía de uso](docs/GUIA_USUARIO.md)

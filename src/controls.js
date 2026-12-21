@@ -4,6 +4,7 @@ import { extendedRing } from './designs.js';
 import { updateMeasurementGuide } from './measurement-guide.js';
 import { fieldPresentation, groupLabel } from './field-text.js';
 import { supportsORings, withORings, needsRingStop } from './o-ring.js';
+import { crestFit, withRibs } from './sleeve-ribs.js';
 const sleeve = p => p.mode === 'sleeve', slots = p => p.mode === 'slotted';
 const detachable = p => p.construction !== 'integral', visor = p => p.construction === 'visor', plug = p => p.construction === 'retainer';
 const mounted = p => p.mountLength > 0;
@@ -36,12 +37,15 @@ export const GROUPS = [
     number('oRingSqueeze', 'field.oRingSqueeze', 1, '', withORings),
     number('oRingPosition', 'field.oRingPosition', 0.1, '', withORings, true),
     number('oRingSecondPosition', 'field.oRingSecondPosition', 0.1, '', p => withORings(p) && p.oRingCount === 'two', true),
+    number('innerFit', 'field.innerFit', 0.05, 'hint.innerFit', sleeve),
+    number('outerFit', 'field.outerFit', 0.05, 'hint.outerFit', sleeve),
+    number('ribCount', 'field.ribCount', 1, '', sleeve),
+    number('ribHeight', 'field.ribHeight', 0.05, '', withRibs),
+    number('ribWidth', 'field.ribWidth', 0.1, '', withRibs),
+    check('interference', 'field.interference', 'hint.interference', p => sleeve(p) && (p.innerFit < 0 || p.outerFit < 0 || p.interference || (withRibs(p) && crestFit(p) < 0))),
   ], true],
   ['group.fits', [
     number('clearance', 'field.clearance', 0.05, 'hint.clearance', p => !sleeve(p)),
-    number('innerFit', 'field.innerFit', 0.05, 'hint.innerFit', sleeve),
-    number('outerFit', 'field.outerFit', 0.05, 'hint.outerFit', sleeve),
-    check('interference', 'field.interference', 'hint.interference', p => sleeve(p) && (p.innerFit < 0 || p.outerFit < 0 || p.interference)),
     number('cartridgeClearance', 'field.cartridgeClearance', 0.05, 'hint.cartridgeClearance', detachable),
     number('cartridgeAxialPlay', 'field.cartridgeAxialPlay', 0.05, 'hint.cartridgeAxialPlay', detachable),
     number('retainerInterference', 'field.retainerInterference', 0.01, 'hint.retainerInterference', plug),
@@ -93,7 +97,7 @@ export const GROUPS = [
     number('residualWidth', 'field.residualWidth', 0.1, 'hint.residualWidth', p => p.perimeterPolicy === 'close'),
     choice('segments', 'field.segments', [[96, 'option.segments.96'], [192, 'option.segments.192'], [384, 'option.segments.384']]),
     number('rotation', 'field.rotation', 1),
-    number('couponLength', 'field.couponLength', 0.1, 'hint.couponLength', p => !detachable(p) && !withORings(p)),
+    number('couponLength', 'field.couponLength', 0.1, 'hint.couponLength', p => !detachable(p) && !withORings(p) && !withRibs(p)),
   ], true],
 ];
 export const FIELDS = GROUPS.flatMap(([, fields]) => fields);
@@ -128,7 +132,7 @@ export function renderControls(form, p) {
   for (const [title, fields, advanced] of groupsFor(p)) {
     const group = document.createElement(advanced ? 'details' : 'fieldset'); group.dataset.controlGroup = title;
     if (advanced) group.className = 'advanced-options';
-    if (title === 'group.cartridge' || (title === 'group.retention' && withORings(p))) group.open = true;
+    if (title === 'group.cartridge' || (title === 'group.retention' && (withORings(p) || withRibs(p)))) group.open = true;
     const heading = document.createElement(advanced ? 'summary' : 'legend'); heading.dataset.groupLabel = title; heading.textContent = groupLabel(title, p); group.append(heading);
     const contents = advanced ? document.createElement('fieldset') : group;
     if (advanced) { contents.setAttribute('aria-label', groupLabel(title, p)); group.append(contents); }

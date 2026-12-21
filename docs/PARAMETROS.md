@@ -46,9 +46,12 @@ pueden impedir generar geometrías extremas.
 | `stopOpening` | > 0 | Paso libre del hombro. |
 | `flangeWidth` | > 0 | Proyección radial del reborde. |
 | `sleeveThickness` | > 0 | Espesor nominal del casquillo. |
+| `ribCount` | Entero ≥ 0 | Número de nervios interiores del casquillo. 0 o ausente conserva el interior liso. |
+| `ribHeight` | > 0 | Altura radial desde la pared lisa. Valor inicial 0,1 mm. |
+| `ribWidth` | > 0 | Anchura axial completa de cada nervio. Valor inicial 1,2 mm. |
 | `innerFit` | Con signo | Ajuste interior: Ø casquillo = Ø visor + ajuste. |
 | `outerFit` | Con signo | Ajuste exterior: Ø interior falda = Ø exterior casquillo + ajuste. |
-| `interference` | Booleano | Habilita ajustes negativos del casquillo. |
+| `interference` | Booleano | Habilita ajustes negativos del casquillo, incluido el de las crestas (`innerFit − 2·ribHeight`). |
 | `sleeveFrontGap` | 0 ≤ separación < L | Separación axial entre casquillo y rejilla. |
 | `sleeveLip` | Booleano | Activa la pestaña trasera del casquillo. |
 | `lipWidth` | > 0 | Proyección radial de la pestaña. |
@@ -64,6 +67,9 @@ pueden impedir generar geometrías extremas.
 | `perimeterPolicy` | `clip`, `close` | Recortar huecos perimetrales o rellenar residuos pequeños. |
 | `residualWidth` | ≥ 0 | Anchura mínima de huecos parciales en modo `close`. |
 | `couponLength` | > 0 | Longitud solicitada para una probeta cilíndrica sencilla. |
+
+Con nervios se guardan los tres campos `rib*` en `body` del JSON v4.
+El modelo liso los omite. La probeta con nervios ignora `couponLength`.
 
 ## Relaciones entre cotas
 

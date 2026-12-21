@@ -1,13 +1,14 @@
 import { createTranslator, getLanguage, errorMessage } from './i18n.js';
 import { needsRingStop, ringStopError } from './o-ring.js';
 import { extendedRing } from './designs.js';
+import { crestFit, withRibs } from './sleeve-ribs.js';
 
 export const MEASUREMENT_SYMBOLS = Object.freeze({ diameter: 'A', diameterEnd: 'A2', visorRimOuter: 'B', visorRimOpening: 'C', mountLength: 'L', stopPosition: 'P' });
 export const measurementSymbols = p => ({ ...MEASUREMENT_SYMBOLS, diameter: p.shape === 'cone' ? 'A1' : 'A' });
 
 const LINEAR_FIELDS = new Set([
   'diameter', 'diameterEnd', 'visorRimOuter', 'visorRimOpening', 'mountLength',
-  'sleeveThickness', 'clampWidth', 'hexSize', 'wall', 'height', 'clearance',
+  'sleeveThickness', 'ribHeight', 'ribWidth', 'clampWidth', 'hexSize', 'wall', 'height', 'clearance',
   'innerFit', 'outerFit', 'cartridgeClearance', 'cartridgeAxialPlay', 'retainerInterference',
   'rim', 'cartridgeRim', 'skirt', 'frameDepth', 'cartridgeOverlap', 'cartridgeBodyWall',
   'opticalDiameter', 'lensRecess', 'cartDiameter', 'gridStandOff', 'chamfer',
@@ -17,7 +18,7 @@ const LINEAR_FIELDS = new Set([
   'residualWidth', 'couponLength', 'oRingID', 'oRingSecondID', 'oRingSection', 'oRingPosition', 'oRingSecondPosition',
 ]);
 export const fieldUnit = key => LINEAR_FIELDS.has(key) ? 'mm'
-  : ({ rotation: 'degrees', slotCount: 'slots', segments: 'segments', oRingSqueeze: 'percent' })[key] || null;
+  : ({ rotation: 'degrees', slotCount: 'slots', ribCount: 'ribs', segments: 'segments', oRingSqueeze: 'percent' })[key] || null;
 
 /** One definition for form labels, measurement drawings and error field names. */
 export function fieldPresentation(field, p, language = getLanguage()) {
@@ -25,6 +26,9 @@ export function fieldPresentation(field, p, language = getLanguage()) {
   const insert = p.mode === 'insert';
   let labelKey = field.label, hintKey = field.hint;
   switch (field.key) {
+    case 'innerFit':
+      if (withRibs(p)) hintKey = 'hint.baseFit';
+      break;
     case 'oRingCount':
       if (insert) labelKey = 'field.insertRingCount';
       if (needsRingStop(p)) hintKey = ringStopError(p);
@@ -105,8 +109,13 @@ export function fieldPresentation(field, p, language = getLanguage()) {
   const symbol = measurementSymbols(p)[field.key], unit = fieldUnit(field.key);
   const name = t(labelKey) + (unit ? ` (${t('unit.' + unit)})` : '');
   let hint = hintKey ? t(hintKey, { diameter: p.diameter }) : '';
+  if (field.key === 'ribHeight' && withRibs(p) && Number.isFinite(crestFit(p))) hint += ' ' + ribFitText(crestFit(p), t);
   if (field.key === 'lensRecess' && p.calculation === 'legacy') hint += ' ' + t('hint.legacyLensDirection');
   return { field: field.key, symbol, unit, labelKey, hintKey, label: symbol ? `${symbol} · ${name}` : name, hint };
+}
+
+export function ribFitText(fit, t) {
+  return t(fit < 0 ? 'summary.ribInterference' : fit > 0 ? 'summary.ribClearance' : 'summary.ribContact', { amount: Math.abs(fit) });
 }
 
 export function groupLabel(key, p, language = getLanguage()) {

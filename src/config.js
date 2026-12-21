@@ -4,6 +4,7 @@ import { DESIGNS, defaultsForDesign, designFor } from './designs.js';
 import { solveCartridge } from './cartridge-solver.js';
 import { O_RING_DEFAULTS, solveORings, supportsORings, withORings } from './o-ring.js';
 import { automaticMark } from './branding.js';
+import { RIB_DEFAULTS, withRibs } from './sleeve-ribs.js';
 export { MODES, CONFIG_DEFAULTS, defaultsForMode } from './legacy-config.js';
 export { DESIGNS, defaultsForDesign, designFor } from './designs.js';
 export const SCHEMA_VERSION = 4;
@@ -18,6 +19,7 @@ export function serializeConfig(p) {
   if (p.schemaVersion !== 4) return p;
   const output = { schemaVersion: 4, design: p.design, calculation: p.calculation };
   for (const [group, keys] of Object.entries(GROUPS)) output[group] = Object.fromEntries(keys.map(key => [key, p[key]]));
+  if (withRibs(p)) for (const key of Object.keys(RIB_DEFAULTS)) output.body[key] = p[key];
   if (withORings(p)) {
     for (const key of Object.keys(O_RING_DEFAULTS)) {
       if (key === 'oRingSecondPosition' && p.oRingCount !== 'two') continue;
@@ -65,6 +67,8 @@ export function validateConfig(input) {
   if (input?.schemaVersion !== 4) return validateLegacy(input);
   const p = migrateConfig(input).config;
   choice(p, 'oRingCount', supportsORings(p) ? ['none', 'one', 'two'] : ['none']);
+  if (!Number.isSafeInteger(p.ribCount) || p.ribCount < 0 || (p.mode !== 'sleeve' && p.ribCount !== 0))
+    throw new ParameterError('error.ribCount', ['ribCount', 'design']);
   choice(p, 'calculation', p.construction !== 'integral' ? ['legacy', 'resolved', 'housing', 'extendedRing'] : ['legacy', 'resolved', 'housing']);
   choice(p, 'openingMode', ['auto', 'custom']);
   choice(p, 'frontFace', ['flush', 'measured']);
@@ -93,7 +97,8 @@ export function validateConfig(input) {
 function solveIntegrated(p) {
   if (p.calculation !== 'legacy' && p.lensRecess === 0) throw new ParameterError('error.lensContact', ['lensRecess']);
   const raw = { ...p, schemaVersion: 3, opticalDiameter: p.openingMode === 'auto' ? 0 : p.opticalDiameter };
-  if (withORings(p) && !(Number.isFinite(raw.couponLength) && raw.couponLength > 0)) raw.couponLength = p.mountLength || p.height;
+  const sleeveRibs = withRibs(p) ? p : null;
+  if ((withORings(p) || sleeveRibs) && !(Number.isFinite(raw.couponLength) && raw.couponLength > 0)) raw.couponLength = p.mountLength || p.height;
   if (p.shape === 'cylinder') raw.diameterEnd = p.diameter;
   if (p.perimeterPolicy === 'clip') raw.residualWidth = 0.8;
   raw.lensKnown = p.calculation === 'legacy' && p.lensRecess !== null;
@@ -112,7 +117,7 @@ function solveIntegrated(p) {
     raw.stopOpening = Math.max(available - 0.6, available / 2, raw.opticalDiameter / base.cos);
   }
   try {
-    const d = validateLegacy(raw);
+    const d = validateLegacy(raw, { sleeveRibs });
     d.p = { ...p, ...d.p, schemaVersion: 4, design: p.design, calculation: p.calculation,
       openingMode: p.openingMode, opticalDiameter: p.opticalDiameter, lensRecess: p.lensRecess,
       lensKnown: p.lensRecess !== null, lensDistance: raw.lensDistance,

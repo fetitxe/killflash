@@ -174,6 +174,27 @@ la validación final. En los montajes integrales, conos, ranuras y apoyos conser
 toda la longitud funcional; solo el acople cilíndrico sencillo admite una banda
 corta. Sin acople se genera un aro de altura min(H, couponLength).
 
+### Nervios interiores del casquillo
+
+`sleeve-ribs.js` mide x desde la boca de la falda, con Z = x − L.
+El tramo útil empieza en max(0, chaflán − espesor axial de pestaña), tomando
+espesor cero si no hay pestaña. Termina en L − `sleeveFrontGap`. Para una
+longitud útil U, n nervios de anchura w dejan n+1 intervalos iguales de
+longitud (U − n·w)/(n+1), estrictamente positiva.
+
+En cada base, u recorre de 0 a 1. El diámetro interior entre caras es
+`D_visor(x) + innerFit − ribHeight·(1 − cos(2πu))`. El perfil de 16 tramos
+por nervio sigue el cilindro o el cono local. Se incorpora al contorno antes
+de la revolución. El exterior del casquillo y los diámetros de falda siguen
+calculándose desde la pared lisa. El mínimo de los diámetros muestreados
+limita el recorte del panal con el mismo criterio conservador que el resto
+del casquillo. La interferencia se mide en las crestas antes de deformación.
+
+Se comprueba la resolución de alturas y separaciones en Float32. El presupuesto
+de los nervios es de 120 000 vértices antes de simplificar (17·n·N), para
+acotar el coste de revolución y validación. La probeta usa los mismos sólidos
+de falda y casquillo, sin recortar los nervios.
+
 ### Gargantas para juntas tóricas
 
 `o-ring.js` resuelve los cinco perfiles antes de la revolución del cuerpo.

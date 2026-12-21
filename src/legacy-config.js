@@ -2,6 +2,7 @@ import { dimensions, ParameterError } from './validation.js';
 import { DEFAULTS, MAX_CANDIDATES, validateParameters } from './geometry.js';
 import { automaticMark } from './branding.js';
 import { CARTRIDGE_DEFAULTS, validateCartridge } from './cartridge-config.js';
+import { solveSleeveRibs } from './sleeve-ribs.js';
 
 export const SLOT_ARC_SEGMENTS = 16;
 const SLOT_PROFILE_POINTS = SLOT_ARC_SEGMENTS + 3;
@@ -43,7 +44,7 @@ export function migrateConfig(raw) {
   return { config: result, migrated: raw.schemaVersion === 2, notice: { key: raw.schemaVersion === 2 ? 'migration.v2' : 'migration.v3' } };
 }
 
-export function validateConfig(input) {
+export function validateConfig(input, { sleeveRibs } = {}) {
   const p = migrateConfig(input).config;
   if (!Object.hasOwn(MODES, p.mode)) throw new ParameterError('error.unknownMode', ['mode']);
   if (!['cylinder', 'cone'].includes(p.shape)) throw new ParameterError('error.invalidShape', ['shape']);
@@ -86,6 +87,7 @@ export function validateConfig(input) {
   // New exterior bores are specified across flats; insert OD remains at vertices,
   // preserving v1 exactly. See architecture for polygon tolerances.
   const cos = Math.cos(Math.PI / p.segments);
+  const ribs = flexible && sleeveRibs ? solveSleeveRibs(p, sleeveRibs, cos, sleeveInnerEntrance, sleeveInnerEnd) : null;
   const fitAt = z => {
     const u = p.mountLength ? Math.max(0, Math.min(1, (z + p.mountLength) / p.mountLength)) : 1;
     return isInsert ? fitEnd + (fitEntrance - fitEnd) * u : fitEntrance + (fitEnd - fitEntrance) * u;
@@ -102,6 +104,12 @@ export function validateConfig(input) {
   // the optical path throughout the cone and avoids coincident cutter edges.
   let autoRadius = p.mountLength ? Math.min(maxOpeningRadius, innerAt(-p.mountLength) * cos, innerAt(0) * cos) : maxOpeningRadius;
   if (flexible) autoRadius = Math.min(autoRadius, Math.min(sleeveInnerEntrance, sleeveInnerEnd) / 2);
+  if (ribs) {
+    const available = ribs.dimensions.minimum;
+    if (p.opticalDiameter > available * cos)
+      throw new ParameterError('error.ribOptical', ['opticalDiameter', 'ribHeight', 'innerFit'], { limit: available * cos });
+    autoRadius = Math.min(autoRadius, available / 2);
+  }
   if (p.stop === 'shoulder') {
     dimensions(p, 'stopOpening');
     autoRadius = Math.min(autoRadius, p.stopOpening / 2);
@@ -148,7 +156,7 @@ export function validateConfig(input) {
     if (p.stop !== 'none' && p.stopPosition > p.mountLength - p.slotLength) throw new ParameterError('error.stopSlots', ['stopPosition', 'slotLength', 'mountLength']);
   }
   Object.assign(p, automaticMark({ height: p.height, radius, openingRadius, cos }));
-  return { p, gridInput, fitEntrance, fitEnd, fitAt, innerAt, outerAt, openingRadius, opticalFree,
+  return { p, gridInput, fitEntrance, fitEnd, fitAt, innerAt, outerAt, openingRadius, opticalFree, ribs,
     sleeveInnerEntrance, sleeveInnerEnd, sleeveOuterEntrance, sleeveOuterEnd,
     totalLength: p.mountLength + p.height + p.frameDepth + (flexible && p.sleeveLip ? p.lipThickness : 0), cos };
 }

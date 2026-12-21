@@ -1,6 +1,7 @@
 import { createTranslator, formatNumber } from './i18n.js';
 import { extendedRing } from './designs.js';
 import { ringIDLimit } from './o-ring.js';
+import { ribFitText } from './field-text.js';
 
 export function formatRingID(groove, language) {
   const max = groove.seat ?? groove.diameter;
@@ -61,9 +62,17 @@ export function summaryLines(model, language) {
     if (p.construction === 'retainer') lines.push(t('summary.retainer', { diameter: fmt(d.plugDiameter), interference: fmt(p.retainerInterference), length: fmt(p.retainerLength), thickness: fmt(p.retainerThickness) }));
   }
   if (d.oRings) lines.push(...ringSummary(model, language));
+  if (d.ribs) lines.push(...ribSummary(model, language));
   if (p.schemaVersion !== 4) lines.push(t('summary.mark', { height: fmt(p.markHeight, 3), depth: fmt(p.markDepth, 3) }));
   else lines.push(t('summary.resolvedChamfer', { value: fmt(p.chamfer) }));
   return lines;
+}
+function ribSummary(model, language) {
+  const { dimensions: { ribs }, parameters: p } = model;
+  if (!ribs) return [];
+  const t = createTranslator(language);
+  return [t('summary.ribs', { count: p.ribCount, height: p.ribHeight, width: p.ribWidth,
+    first: ribs.centers[0], gap: ribs.gap, minimum: ribs.minimum }), ribFitText(ribs.fit, t)];
 }
 function ringSummary(model, language) {
   const r = model.dimensions.oRings, t = createTranslator(language);
@@ -100,5 +109,5 @@ export function packageNotes(model, kind, language) {
   const t = createTranslator(language), localized = localizeModel(model, language);
   const description = kind === 'probeta' ? localized.couponDescription : t('export.assembly');
   return [`Killflash · ALPHA TACTICAL · v${model.parameters.schemaVersion} · ${t(`export.${kind}`)}`, t('export.units'),
-    description, ...ringSummary(model, language), ...localized.notes, t('export.references'), ''].join('\n');
+    description, ...ringSummary(model, language), ...ribSummary(model, language), ...localized.notes, t('export.references'), ''].join('\n');
 }

@@ -210,6 +210,91 @@ test('conical supports and frontal collars form one solid without coincident she
   }
 });
 
+test('integral sleeve ribs have rounded flanks, equal lands and the same STL in the fit sample', () => {
+  const p = { ...defaultsForDesign('sleeve'), ribCount: 2, ribHeight: 0.25, ribWidth: 1.2,
+    interference: true, couponLength: 2 };
+  const m = generateAssembly(wasm, p), c = Math.cos(Math.PI / p.segments);
+  allValid(m);
+  assert.deepEqual(m.components.map(piece => piece.id), ['body', 'sleeve']);
+  assert.deepEqual(m.coupons.map(piece => piece.id), ['body', 'sleeve']);
+  assert.equal(m.coupons[0].bounds.max[2], 0);
+  assert.equal(m.coupons[0].bounds.min[2], -14);
+  assert.equal(m.couponDescription.key, 'coupon.ribs');
+  const sleeve = m.components[1], sample = m.coupons[1];
+  assert.deepEqual(encodeSTL(sleeve.positions, sleeve.indices), encodeSTL(sample.positions, sample.indices));
+  near(m.dimensions.ribs.gap, 3.4);
+  near(m.dimensions.ribs.fit, -0.3);
+  near(m.dimensions.opticalFree, 39.7 * c);
+  for (const center of [4.4, 9]) {
+    for (const [offset, height] of [[-0.6, 0], [-0.3, 0.125], [0, 0.25], [0.3, 0.125], [0.6, 0]]) {
+      const [inside, outside] = rayX(sleeve, center + offset - 14);
+      near(2 * inside * c, 40.2 - 2 * height);
+      near(2 * outside * c, 42.6);
+    }
+  }
+  near(rayX(m.components[0], -5)[0] * 2 * c, 42.8);
+  assert.ok(m.notes.some(n => n.key === 'note.interference'));
+  const json = JSON.parse(JSON.stringify(serializeConfig(m.parameters)));
+  for (const key of ['ribCount', 'ribHeight', 'ribWidth']) assert.equal(json.body[key], p[key]);
+  const restored = generateAssembly(wasm, json);
+  assert.deepEqual(restored.components[1].positions, sleeve.positions);
+  for (const lang of ['es', 'en']) {
+    assert.match(packageNotes(m, 'probeta', lang), /0[.,]3 mm/);
+    assert.match(summaryLines(localizeModel(m, lang), lang).join(' '), /39[.,]7 mm/);
+  }
+});
+
+test('tapered ribs follow the local bore, clear the lip and chamfer and stop before the shoulder', () => {
+  for (const end of [38, 42]) {
+    const p = { ...defaultsForDesign('sleeve'), shape: 'cone', diameterEnd: end,
+      ribCount: 3, ribHeight: 0.1, ribWidth: 2, sleeveFrontGap: 3, sleeveLip: true,
+      lipThickness: 0.2, stop: 'shoulder', stopPosition: 2, couponLength: NaN };
+    const m = generateAssembly(wasm, p), c = Math.cos(Math.PI / p.segments);
+    const sleeve = m.coupons[1];
+    near(sleeve.bounds.min[2], -14.2);
+    near(sleeve.bounds.max[2], -3);
+    near(m.dimensions.ribs.gap, 1.2);
+    for (const x of [2.4, 5.6, 8.8]) {
+      const [inside, outside] = rayX(sleeve, x - 14);
+      const local = 40 + (end - 40) * x / 14;
+      near(2 * inside * c, local);
+      near(2 * outside * c, local + 2.6);
+    }
+    assert.equal(m.dimensions.ribs.fit, 0);
+    assert.ok(m.dimensions.opticalFree <= m.dimensions.ribs.minimum * c);
+  }
+});
+
+test('rib fit, optical clearance, spacing, precision and mesh budget errors identify the controlling fields', () => {
+  const p = { ...defaultsForDesign('sleeve'), ribCount: 2 };
+  for (const [change, code, field] of [
+    [{ ribCount: -1 }, 'ribCount', 'ribCount'], [{ ribCount: 1.5 }, 'ribCount', 'ribCount'],
+    [{ ribCount: 1e7 }, 'ribBudget', 'ribCount'], [{ ribWidth: 0 }, 'positive', 'ribWidth'],
+    [{ ribHeight: NaN }, 'numeric', 'ribHeight'], [{ ribWidth: 6.3 }, 'ribSpace', 'ribWidth'],
+    [{ ribHeight: 21 }, 'ribBore', 'ribHeight'], [{ ribHeight: 1e-10 }, 'ribPrecision', 'ribHeight'],
+    [{ ribHeight: 0.15 }, 'ribInterference', 'interference'],
+    [{ openingMode: 'custom', opticalDiameter: 40.1 }, 'ribOptical', 'opticalDiameter'],
+  ]) assert.throws(() => validateConfig({ ...p, ...change }), e => e.code === 'error.' + code && e.fields.includes(field));
+  assert.throws(() => validateConfig({ ...defaultsForDesign('outer'), ribCount: 1 }), { code: 'error.ribCount' });
+  const d = validateConfig({ ...p, ribCount: 1, ribHeight: 0.05 });
+  near(d.ribs.dimensions.fit, 0.1);
+  near(d.ribs.dimensions.centers[0], 6.7);
+  const visible = (key, params) => FIELDS.find(f => f.key === key).show(params);
+  assert.equal(visible('interference', p), false);
+  assert.equal(visible('interference', { ...p, ribHeight: 0.2 }), true);
+  assert.equal(visible('couponLength', p), false);
+});
+
+test('smooth sleeve JSON keeps the short sample and ignores inactive rib dimensions', () => {
+  const p = { ...defaultsForDesign('sleeve'), ribHeight: NaN, ribWidth: NaN };
+  const json = serializeConfig(p);
+  assert.ok(!Object.hasOwn(json.body, 'ribCount'));
+  const m = generateAssembly(wasm, json);
+  assert.equal(m.parameters.ribCount, 0);
+  near(m.coupons[1].bounds.max[2], -9);
+  assert.deepEqual(m.components[1].positions, generateAssembly(wasm, p).components[1].positions);
+});
+
 test('sleeve entry relief is present at its mouth, including a positioning lip', () => {
   for (const sleeveLip of [false, true]) {
     const p = config('sleeve', { sleeveLip }), d = validateConfig(p), m = generateAssembly(wasm, p);

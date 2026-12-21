@@ -79,6 +79,23 @@ En el casquillo, los ajustes positivos dejan holgura y los negativos requieren
 activar «Interferencia intencionada». El espesor indicado es el nominal sin
 comprimir. Una pestaña opcional limita su desplazamiento axial.
 
+En **Exterior con casquillo → Sujeción al visor**, deja el número de nervios
+en 0 para un interior liso. Con uno o más nervios, ajusta la altura radial
+desde la pared lisa y la anchura axial de la base completa. Los nervios
+redondeados forman parte del casquillo. Se distribuyen a intervalos iguales
+fuera del chaflán y de la pestaña.
+
+El ajuste interior corresponde a la pared lisa. Resta dos veces la altura
+para obtener el ajuste diametral en las crestas. Con un ajuste de +0,2 mm y
+una altura de 0,1 mm hay contacto nominal. Con 0,15 mm de altura hay 0,1 mm
+de interferencia diametral y debes autorizarla. La holgura exterior sigue
+siendo independiente. El contacto con el visor por sí solo no garantiza que
+la falda quede retenida.
+
+Comprueba el paso óptico y la sección longitudinal. La probeta con nervios
+incluye el casquillo entero y la falda completa sin panal. Imprime ambas
+piezas y ensaya el montaje con el material y el proceso previstos.
+
 «Rellenar residuos pequeños» cierra huecos perimetrales parciales cuya anchura
 mínima sea menor que el umbral indicado. Las celdas completas se conservan.
 Consulta los rangos y relaciones en [Parámetros](PARAMETROS.md).

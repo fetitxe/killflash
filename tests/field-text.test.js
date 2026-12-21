@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import Module from 'manifold-3d';
 import { FIELDS } from '../src/controls.js';
+import { matrixDefaults } from '../src/matrix.js';
 import { defaultsForDesign, DESIGNS, validateConfig, toEditorConfig } from '../src/config.js';
 import { fieldPresentation, fieldUnit, measurementGuideData, fieldErrorMessage } from '../src/field-text.js';
 import { dictionaries } from '../src/i18n.js';
@@ -27,7 +28,7 @@ test('every numeric field identifies its unit, including angles and counts, in E
  for(const f of FIELDS)for(const lang of ['es','en']){
   const numeric=!f.checkbox&&!f.options, unit=fieldUnit(f.key),text=fieldPresentation(f,p,lang);
   if(numeric||f.key==='segments'){
-   const expected=f.key==='rotation'?'degrees':f.key==='slotCount'?'slots':f.key==='ribCount'?'ribs':f.key==='segments'?'segments':f.key==='oRingSqueeze'?'percent':'mm';
+   const expected=['rotation','threadAngle'].includes(f.key)?'degrees':f.key==='threadStarts'?'starts':f.key==='slotCount'?'slots':f.key==='ribCount'?'ribs':f.key==='segments'?'segments':f.key==='oRingSqueeze'?'percent':'mm';
    assert.equal(unit,expected,f.key);
    assert.ok(text.label.endsWith(`(${dictionaries[lang]['unit.'+expected]})`),text.label);
   }else assert.equal(unit,null,f.key);
@@ -52,6 +53,15 @@ test('all applicable field names and descriptions resolve in both languages for 
    const input=fieldPresentation(field(m.field),p,lang);
    assert.equal(m.label,input.label);assert.ok(input.label.startsWith(m.symbol+' · '));
   }
+ }
+ for(const position of ['internal','external'])for(const lang of ['es','en']){
+  const p=matrixDefaults({position,retention:'threaded',construction:'visor'});
+  for(const f of FIELDS.filter(f=>f.show(p))){
+   const text=fieldPresentation(f,p,lang);
+   assert.ok(text.label.trim() && text.hint.trim());
+   covered.add(f.key);
+  }
+  assert.equal(measurementGuideData(p,lang).measurements[0].labelKey,position==='internal'?'field.threadMinor':'field.threadMajor');
  }
  assert.deepEqual([...covered].sort(),FIELDS.map(f=>f.key).sort());
 });

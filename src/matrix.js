@@ -1,5 +1,6 @@
 import { baseParameters, designFor } from './designs.js';
 import { O_RING_DEFAULTS } from './o-ring.js';
+import { THREAD_DEFAULTS, threaded } from './thread.js';
 import { ParameterError } from './validation.js';
 
 // The UI and the file decoder use the same compatibility rules. A disabled
@@ -15,7 +16,7 @@ export const AXES = {
 export function conflict(p) {
   const internal = p.position === 'internal', cartridge = p.construction !== 'integral';
   const adapter = p.retention === 'sleeve' || p.retention === 'slotted';
-  if (p.retention === 'threaded') return 'error.noThreads';
+  if (threaded(p) && cartridge && p.calculation && p.calculation !== 'extendedRing') return 'error.threadLegacy';
   if (cartridge && p.stop !== 'none') return 'error.cartridgeAxes';
   if (cartridge && (internal || p.shape === 'cone') && p.calculation && p.calculation !== 'extendedRing') return 'error.surfaceLegacy';
   if (cartridge && adapter && p.calculation && p.calculation !== 'extendedRing') return 'error.adapterLegacy';
@@ -53,8 +54,9 @@ export function matrixDefaults({ position = 'internal', shape = 'cylinder', cons
   retention = 'direct', stop = 'none', oRingCount = retention === 'rings' ? 'one' : 'none' } = {}) {
   const axes = resolveMatrix({ position, shape, construction, retention, stop, oRingCount });
   const p = { ...baseParameters(axes), ...axes, schemaVersion: 5 };
+  if (threaded(p)) Object.assign(p, THREAD_DEFAULTS);
   if (shape === 'cone') p.diameterEnd = 38;
-  if (position === 'internal' && (construction !== 'integral' || shape === 'cone' || stop !== 'none')) p.mountLength = 14;
+  if (position === 'internal' && (threaded(p) || construction !== 'integral' || shape === 'cone' || stop !== 'none')) p.mountLength = 14;
   if (position === 'internal' && construction === 'visor') p.frameDepth = 1;
   if (stop === 'shoulder' && retention === 'sleeve') p.sleeveFrontGap = p.stopPosition;
   if (stop === 'shoulder' && retention === 'slotted') p.bridge += p.stopPosition;
@@ -122,6 +124,7 @@ export function createDrafts() {
         if (previous) next.mountLength = previous.mountLength;
         else if (p.mountLength === 0 && value !== 'integral') next.mountLength = matrixDefaults(target).mountLength;
       }
+      if (threaded(p)) copyFields(next, p, Object.keys(THREAD_DEFAULTS));
       if (['rings', 'slotted'].includes(p.retention)) copyFields(next, p, Object.keys(O_RING_DEFAULTS));
       if (['sleeve', 'slotted'].includes(p.retention)) {
         const key = p.retention === 'slotted' ? 'bridge' : 'sleeveFrontGap';
@@ -146,12 +149,16 @@ export function createDrafts() {
       }
       if (p.construction !== 'integral') {
         const result = { ...p, mode: next.mode, retention: value, oRingCount: target.oRingCount };
+        if (threaded(next)) copyFields(result, next, Object.keys(THREAD_DEFAULTS));
         copyFields(result, next, liner);
         if (value === 'slotted') copyFields(result, next, slots);
         copyFields(result, next, Object.keys(O_RING_DEFAULTS));
         return result;
       }
       copyFields(next, p, integrated);
+      if (threaded(next) && !p.mountLength) next.mountLength = previous?.mountLength ?? matrixDefaults(target).mountLength;
+      if (threaded(p) && previous && (previous.mountLength || next.stop === 'none'))
+        next.mountLength = previous.mountLength;
       next.oRingCount = target.oRingCount;
       if (previous) return updateExample(previous, next);
     }

@@ -1,3 +1,5 @@
+import { threadedBody } from './thread-mesh.js';
+import { enclosingDiameter } from './thread.js';
 import { buildSleeve, sleeveDimensions, sleeveNote } from './sleeve.js';
 import { clampBand, cutSlots } from './slotted.js';
 import { ModelError } from './validation.js';
@@ -18,6 +20,7 @@ export function generateAssembly(wasm, input) {
     const points = polygonArea(profile) < 0 ? [...profile].reverse() : profile;
     return own(cross([points]).revolve(p.segments));
   };
+  const buildBody = d.thread ? profile => threadedBody(wasm, d, profile, own) : revolve;
   const subtract = (a, b) => own(a.subtract(b));
   const ring = (z0, z1, inner0, inner1, outer0, outer1) => revolve([[inner0, z0], [outer0, z0], [outer1, z1], [inner1, z1]]);
   function exportPiece(solid, id, labelKey, color) {
@@ -36,7 +39,7 @@ export function generateAssembly(wasm, input) {
       bounds: solid.boundingBox(), plan, longitudinal };
   }
   try {
-    if (p.construction !== 'integral') return buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, exportPiece });
+    if (p.construction !== 'integral') return buildCartridge(wasm, d, { own, cross, revolve, buildBody, subtract, ring, exportPiece });
     const section = createSection(d.gridInput);
     const sheet = subtract(cross([section.outer]), cross(section.holes));
     let body = own(sheet.extrude(p.height));
@@ -85,10 +88,10 @@ export function generateAssembly(wasm, input) {
         else if (p.stop === 'shoulder' && z === supportB) inside.push([shoulderRadius, z], ...(z === 0 ? [] : [[inn, z]]));
         else inside.push([p.stop === 'shoulder' && z > supportA && z < supportB ? shoulderRadius : inn, z]);
       }
-      mount = revolve([...outside, ...inside.reverse()]);
+      mount = buildBody([...outside, ...inside.reverse()]);
       // A single revolved blank avoids almost-coincident trig coordinates at the
       // grid/skirt seam. Only the hex apertures are subtracted from this blank.
-      const blank = revolve([...outside, ...frontProfile, ...inside]);
+      const blank = buildBody([...outside, ...frontProfile, ...inside]);
       body = subtract(blank, own(cross(section.holes).extrude(p.height)));
       if (p.mode === 'slotted') [mount, body] = cutSlots(d, [mount, body], { own, cross, subtract });
     }
@@ -113,7 +116,7 @@ export function generateAssembly(wasm, input) {
     // full functional length: shortening them would change contact or connectivity.
     const fullContact = !!d.oRings || p.shape === 'cone' || p.mode === 'slotted' || p.stop !== 'none';
     let couponBody, couponSleeve, couponSpan;
-    if (d.oRings || d.ribs) {
+    if (d.oRings || d.ribs || d.thread) {
       couponBody = mount;
       couponSleeve = sleeve;
       couponSpan = p.mountLength || p.height;
@@ -138,20 +141,21 @@ export function generateAssembly(wasm, input) {
     const slottedRings = p.mode === 'slotted' && d.oRings;
     const ringNote = slottedRings ? 'note.slottedRings' : d.oRings?.external ? 'note.insertRings' : 'note.integratedRings';
     const couponKey = slottedRings ? 'coupon.slottedRings' : d.oRings?.onRim ? 'coupon.rimRings' : d.oRings?.external ? 'coupon.insertRings' : 'coupon.rings';
-    const notes = [{ key: d.oRings ? ringNote : p.mode === 'insert' ? 'note.insert' : 'note.outer' }, { key: 'note.nominal' },
+    const notes = [{ key: d.thread ? 'note.thread' : d.oRings ? ringNote : p.mode === 'insert' ? 'note.insert' : 'note.outer' }, { key: 'note.nominal' },
       { key: 'note.mark', params: { height: Number(p.markHeight.toFixed(3)), depth: Number(p.markDepth.toFixed(3)) } }];
     if (sleeve) notes.push(sleeveNote(d));
     if (p.mode === 'slotted' && !slottedRings) notes.push({ key: 'note.slotted' });
-    const diameter = Math.max(...components.flatMap(c => [c.bounds.max[0] - c.bounds.min[0], c.bounds.max[1] - c.bounds.min[1]]));
+    const diameter = d.thread ? enclosingDiameter(components)
+      : Math.max(...components.flatMap(c => [c.bounds.max[0] - c.bounds.min[0], c.bounds.max[1] - c.bounds.min[1]]));
     const minZ = Math.min(...components.map(c => c.bounds.min[2])), maxZ = Math.max(...components.map(c => c.bounds.max[2]));
     return { parameters: p, components, coupons, stats: { diameter, height: p.height, mountLength: p.mountLength,
       totalLength: maxZ - minZ, minZ, maxZ, cells: section.holes.length, closedResiduals: section.closedResiduals,
       volume: components.reduce((s, c) => s + c.volume, 0), triangles: components.reduce((s, c) => s + c.triangles, 0) },
-      dimensions: { mode: MODES[p.mode], fitEntrance: d.fitEntrance, fitEnd: d.fitEnd, oRings: d.oRings,
+      dimensions: { mode: MODES[p.mode], fitEntrance: d.fitEntrance, fitEnd: d.fitEnd, thread: d.thread, oRings: d.oRings,
         opticalFree: d.opticalFree, skirtOuterEntrance: 2 * d.outerAt(-p.mountLength), skirtOuterEnd: 2 * d.outerAt(0),
         ...sleeveDimensions(d),
         taperDegrees: p.shape === 'cone' ? Math.atan((p.diameterEnd - p.diameter) / (2 * p.mountLength)) * 180 / Math.PI : 0 },
-      notes, couponDescription: { key: d.ribs ? 'coupon.ribs' : d.oRings ? couponKey : fullContact ? 'coupon.full' : 'coupon.band', params: { length: couponSpan } } };
+      notes, couponDescription: { key: d.thread ? 'coupon.thread' : d.ribs ? 'coupon.ribs' : d.oRings ? couponKey : fullContact ? 'coupon.full' : 'coupon.band', params: { length: couponSpan } } };
   } finally {
     for (const object of allocated.reverse()) object.delete();
   }

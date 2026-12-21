@@ -86,6 +86,45 @@ En casquillo: `D_interior = D_visor + innerFit`,
 `D_interior_falda = D_exterior + outerFit`. Cuerpo y casquillo comparten fase
 poligonal. Sus radios de perfil son los diámetros entre caras divididos por 2K.
 
+### Rosca helicoidal
+
+En cada plano de referencia, A mide las crestas del visor. Con altura radial
+h y holgura diametral c, los diámetros nominales de la pieza son los siguientes.
+
+| Pieza | Ø menor | Ø mayor |
+| --- | --- | --- |
+| Inserto macho | A − c | A − c + 2h |
+| Falda hembra | A + c − 2h | A + c |
+
+En un cono se aplica la misma operación a A1 y A2. Se interpola el radio
+de fondo a lo largo de L. El filete crece hacia fuera en el inserto y hacia
+dentro en la falda. En esta última el cálculo del paso libre y de la entrada
+del cartucho usa el radio de cresta. El radio exterior se calcula desde el
+fondo para conservar la pared. El reborde del inserto debe alcanzar la cara
+continua más allá del Ø mayor del visor. En una falda, el hombro debe entrar
+en el Ø menor. El avance sobre un cono inverso se comprueba por la variación
+de diámetro en el recorrido hasta el apoyo y en el extremo del chaflán.
+
+Para un paso p, ángulo α y plano de diámetro mayor F, cada flanco ocupa
+`f = h·tan(α/2)` en el eje. El plano menor mide `p − F − 2f`. Se exige
+anchura positiva en ambos planos. La fase es `Z − s·n·p·θ/(2π)` módulo p,
+con n entradas, θ en radianes y s igual a +1 a derechas o −1 a izquierdas.
+El centro del plano mayor corresponde a fase cero. Las posiciones de inicio
+y fin son `−L + chamfer` y `−P − threadRelief`, con P = 0 sin tope.
+En cada extremo la altura se atenúa hasta cero durante `threadRunout`.
+Si queda menos de una vuelta completa por entrada se indica en el resumen.
+
+`thread-mesh.js` sustituye una sola cara del perfil de revolución. En cada
+meridiano incorpora los cuatro cambios de pendiente por paso y los límites
+de las transiciones. Une meridianos contiguos por orden de fase, incluido el
+cierre en 2π. Los bordes comparten vértices con el cuerpo. Manifold recibe la
+malla indexada para las operaciones restantes y las comprobaciones finales.
+El Ø máximo del conjunto roscado se obtiene del radio máximo de los vértices.
+El cálculo exige cuatro segmentos angulares por entrada como mínimo y limita
+la estimación de vértices de la superficie helicoidal a 100 000 por malla.
+Son límites de discretización y recursos. Las pruebas de malla no caracterizan
+la resistencia ni el par de apriete.
+
 ## Rejilla y sólidos
 
 Para abertura s y pared normal w, el lado del hexágono es s/√3 y el paso normal
@@ -234,8 +273,8 @@ nominales, sin estimar la deformación que produce el ajuste a presión.
 
 Las probetas desmontables mantienen los cuerpos funcionales, sin rebaje lateral,
 y sustituyen el panal por un aro de idéntico exterior y longitud. Cada pieza pasa
-la validación final. En los montajes integrales, conos, ranuras y apoyos conservan
-toda la longitud funcional; solo el acople cilíndrico sencillo admite una banda
+la validación final. En los montajes integrales, conos, roscas, ranuras y apoyos conservan
+toda la longitud funcional. Solo el acople cilíndrico sencillo admite una banda
 corta. Sin acople se genera un aro de altura min(H, couponLength).
 
 ### Nervios interiores del casquillo

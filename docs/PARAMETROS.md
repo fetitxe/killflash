@@ -7,7 +7,8 @@ están en mm y la rotación en grados.
 | --- | --- |
 | `mount` | `position` admite `internal` o `external`. `surface` admite `cylinder` o `cone`. |
 | `construction` | `type` y `retainer` forman las parejas `integral/none`, `cartridge/visor` y `cartridge/plug`. |
-| `retention` | `body` rígido (`rigid`) o ranurado (`slotted`). `clamp` es verdadero solo en el ranurado. `interface` admite `direct`, `rings` o `sleeve`. |
+| `retention` | `body` rígido (`rigid`) o ranurado (`slotted`). `clamp` es verdadero solo en el ranurado. `interface` admite `direct`, `rings`, `sleeve` o `threaded`. |
+| `thread` | Perfil completo, obligatorio exclusivamente con `interface: threaded`. |
 | `support` | `type` admite `none`, `flange` (reborde exterior) o `shoulder` (hombro interior). |
 | `optic` | Diámetros medidos, reborde frontal y referencia de lente. |
 | `grid` | Panal, marco y paso libre. |
@@ -18,17 +19,17 @@ están en mm y la rotación en grados.
 
 | Posición y panal | Sujeción | Tope opcional |
 | --- | --- | --- |
-| Interior integrado | Sin retención adicional o juntas exteriores | Reborde |
-| Exterior integrado | Sin retención adicional, juntas interiores, casquillo o falda ranurada con abrazadera | Hombro |
-| Exterior con cartucho | Sin retención adicional, juntas interiores, casquillo o falda ranurada con abrazadera | Apoyo propio en el frente del visor |
-| Interior con cartucho | Sin retención adicional o juntas exteriores | Escalón interior del visor en dos piezas o reborde del cuerpo en tres |
+| Interior integrado | Sin retención adicional, juntas exteriores o rosca macho | Reborde |
+| Exterior integrado | Sin retención adicional, juntas interiores, casquillo, falda ranurada con abrazadera o rosca hembra | Hombro |
+| Exterior con cartucho | Sin retención adicional, juntas interiores, casquillo, falda ranurada con abrazadera o rosca hembra | Apoyo propio en el frente del visor |
+| Interior con cartucho | Sin retención adicional, juntas exteriores o rosca macho | Escalón interior del visor en dos piezas o reborde del cuerpo en tres |
 
 En un cono las juntas requieren el tope correspondiente. La falda ranurada
 admite juntas auxiliares en la zona continua. En ese caso combina `slotted`,
 `clamp: true` y `rings`. La interfaz `rings` exige `fit.oRingCount` igual a
 `one` o `two`. Los nervios son parte del casquillo y se definen en `body`.
 
-En cartuchos, el casquillo y la falda ranurada requieren `calculation: extendedRing`
+En cartuchos, la rosca, el casquillo y la falda ranurada requieren `calculation: extendedRing`
 y `support.type: none`. Los archivos antiguos conservan su cálculo original.
 Para cambiar al aro de espesor efectivo, restablece el modelo y vuelve a
 introducir las medidas. El casquillo sustituye la holgura rígida por sus dos
@@ -89,6 +90,25 @@ El modelo liso los omite. La probeta con nervios ignora `couponLength`.
 
 ## Relaciones entre cotas
 
+### Rosca del cuerpo rígido
+
+| Clave del grupo `thread` | Medida |
+| --- | --- |
+| `threadPitch` | Paso axial entre crestas consecutivas, positivo en mm. |
+| `threadDepth` | Altura radial positiva h en mm. La holgura diametral c cumple 0 ≤ c < 2h. |
+| `threadAngle` | Ángulo incluido de la V antes de aplicar la conicidad, mayor de 0° y menor de 180°. |
+| `threadFlat` | Ancho axial positivo en mm del plano de diámetro mayor. El plano de diámetro menor también debe conservar anchura positiva. |
+| `threadHand` | `right` a derechas o `left` a izquierdas. |
+| `threadStarts` | Número entero positivo de entradas. El avance por vuelta es el paso multiplicado por las entradas. |
+| `threadRunout` | Transición axial positiva en mm en cada extremo del filete. |
+| `threadRelief` | Longitud lisa en mm entre el final del filete y el tope o Z = 0. Puede ser cero salvo si el inserto de dos piezas queda enrasado y necesita esa superficie para el grabado. |
+
+Con `body: rigid` y `clamp: false`, la rosca ocupa la superficie de ajuste
+sin juntas, casquillo ni ranuras. La probeta conserva el tramo completo.
+La pared `skirt` se mide desde el fondo del filete. En el acople exterior
+de dos piezas el apoyo plano continuo se limita al diámetro menor del visor
+en el frente, igual a A − 2h en cilindro o A2 − 2h en cono.
+
 ### Construcción desmontable
 
 En JSON v5, `construction.type: cartridge` admite `retainer: visor` o
@@ -104,9 +124,9 @@ El aro del cartucho usa `cartridgeRim`, no `rim`.
 | `cartridgeAxialPlay` | ≥ 0 | Juego axial adicional entre sus apoyos. |
 | `cartridgeOverlap` | > 0 | Apoyo radial mínimo sobre el aro con todo el juego radial. |
 | `cartridgeBodyWall` | > 0 | Reserva radial del alojamiento frontal. En el inserto de dos piezas se utiliza `skirt` en su lugar. |
-| `frontFace` | `flush`, `measured` | En `flush`, B se deriva de A en cilindro y A2 en cono. En `measured`, B se mide por separado. |
+| `frontFace` | `flush`, `measured` | En `flush`, B se deriva de A en cilindro y A2 en cono, restando 2h si la falda lleva rosca. En `measured`, B se mide por separado. |
 | `visorRimOpening` | 0 < C < B | Abertura de la cara frontal exterior o del escalón interior del visor. |
-| `visorRimOuter` | C < B ≤ A o A2 | Diámetro exterior útil del mismo apoyo. |
+| `visorRimOuter` | C < B ≤ límite de apoyo | El límite es A o A2. En la falda roscada se resta 2h. |
 | `cartSizing` | `auto`, `fixed` | Diámetro derivado del encaje o fijado por el usuario. |
 | `cartDiameter` | > 0 | Diámetro exterior máximo del cartucho en modo fijo. |
 | `gridStandOff` | ≥ 0 | Prolongación del aro por detrás del panal. Cero deja aro y tabiques enrasados. |
@@ -210,7 +230,7 @@ tres piezas usa asiento 1, tapón de inserción 3 y cabeza de 0,8. Ambos cartuch
 parten de un aro de 1,2 y una prolongación de 0,6. Los
 ejemplos de dos piezas incluyen su cara frontal medida. El formulario de dos
 piezas comienza con A=40 y C=33 mm.
-El exterior de la cara frontal se toma de A
+En el ejemplo liso, el exterior de la cara frontal se toma de A
 sin repetir B. Estos valores permiten generar una referencia visual válida y
 deben sustituirse por las medidas del visor. Si se elige definir B por separado,
 se requiere introducir esa medida.

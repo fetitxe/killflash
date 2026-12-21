@@ -11,6 +11,7 @@ Elige el montaje según la superficie que recibirá la pieza:
 | --- | --- | --- |
 | Inserto interior rígido | Diámetro interior del alojamiento | El diámetro exterior del inserto es la medida menos la holgura diametral. |
 | Acople exterior rígido | Diámetro exterior del visor | El diámetro interior de la falda es la medida más la holgura diametral. |
+| Cuerpo roscado | Diámetro entre crestas del visor y perfil completo del filete | En el inserto se resta la holgura a ambos diámetros de rosca. En la falda se suma a ambos. |
 | Exterior con casquillo flexible | Diámetro exterior del visor | El casquillo tiene ajustes interior y exterior independientes. Se fabrica aparte. |
 | Falda ranurada y abrazadera | Diámetro exterior del visor y anchura de abrazadera | Raíz continua y ranuras redondeadas. Abrazadera aparte. |
 | Cartucho retenido por el visor, dos piezas | Diámetro de montaje y límites de la superficie de apoyo | El cuerpo y el aro apoyan en zonas distintas de la cara frontal exterior o del escalón interior. |
@@ -20,7 +21,8 @@ Las referencias del esquema se repiten en las etiquetas del formulario:
 **A**, diámetro de montaje del visor: interior del alojamiento para inserto,
 exterior del visor para acople exterior. **B** y **C** son, respectivamente, los
 límites exterior e interior de la cara rígida de apoyo en dos piezas.
-Si el apoyo llega hasta A (A2 en cono), elige esa opción. Si un bisel
+Si el apoyo llega hasta A (A2 en cono), elige esa opción. En una falda
+roscada se usa el diámetro menor de la rosca del visor. Si un bisel
 o escalón reduce la cara plana, define B por separado. C requiere una medida
 real; su valor inicial de 33 mm es un ejemplo para mostrar un conjunto válido.
 Son medidas del visor antes de aplicar ajustes, no diámetros de las piezas impresas.
@@ -107,6 +109,37 @@ piezas de la probeta y ensaya el montaje con el material y el proceso previstos.
 «Rellenar residuos pequeños» cierra huecos perimetrales parciales cuya anchura
 mínima sea menor que el umbral indicado. Las celdas completas se conservan.
 Consulta los rangos y relaciones en [Parámetros](PARAMETROS.md).
+
+### Sujeción por rosca
+
+Selecciona **Rosca** cuando conozcas el perfil de la rosca existente en el visor.
+El modelo admite una V simétrica con crestas y fondos planos. Si el fabricante
+solo indica un diámetro comercial, falta información para reproducir el ajuste.
+
+1. Mide **A** sobre las crestas, fuera del chaflán. En una boca roscada por
+   dentro mide el Ø menor. El inserto llevará rosca macho. Sobre un visor
+   roscado por fuera mide el Ø mayor. La falda llevará rosca hembra.
+   En un cono utiliza **A1** y **A2** en los planos del esquema.
+2. Comprueba el **paso** entre crestas consecutivas en dirección axial y el
+   **sentido**. Cuenta las hélices que arrancan en la boca. Por ejemplo, dos
+   entradas de paso 0,75 mm avanzan 1,5 mm por vuelta.
+3. Obtén del perfil el ángulo entre flancos, la altura radial y la anchura del
+   plano de diámetro mayor. Ese plano es la cresta del macho y el fondo de
+   la hembra. La altura es la mitad de la diferencia entre ambos diámetros.
+4. Comprueba la longitud disponible hasta el asiento. El filete empieza al
+   terminar el chaflán. Ajusta el **tramo liso** para situar su final. Cada
+   transición consume parte de la longitud roscada. El resumen indica las
+   vueltas de perfil completo por entrada.
+5. Prueba la **holgura diametral** con la probeta. Si la rosca entra cruzada,
+   se atasca o toca fondo antes del asiento, detente y revisa las medidas.
+   En dos piezas comprueba el juego del aro con el cuerpo enroscado. En un
+   inserto enrasado verifica que podrás girar y retirar el cuerpo sin ejercer
+   presión sobre el panal. Comprueba por separado la distancia a la lente.
+
+Ejemplo de inserto con A de 40 mm, altura radial de 0,35 mm y holgura de
+0,2 mm. La rosca del visor tiene diámetros 40 y 40,7 mm. La del inserto
+queda en 39,8 y 40,5 mm. Estos valores ilustran el cálculo y deben ajustarse
+al visor y al proceso de impresión.
 
 ### Rejilla desmontable
 
@@ -306,7 +339,7 @@ mantenga su juego. La fuerza de retención depende del material, el acabado y la
 
 Descarga e imprime la probeta antes de fabricar la pieza completa. En acoples
 cilíndricos sencillos reproduce una banda de la entrada, incluido el chaflán.
-En conos, faldas ranuradas o montajes con apoyo o juntas tóricas, conserva
+En conos, faldas ranuradas o montajes con rosca, apoyo o juntas tóricas, conserva
 todo el tramo de ajuste. La probeta del modelo integrado incluye todas las
 gargantas y prescinde del panal. La
 descripción junto al estado del modelo indica la longitud efectiva.

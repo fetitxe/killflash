@@ -1,5 +1,6 @@
 import { t } from './i18n.js';
 import { validateConfig } from './config.js';
+import { threaded } from './thread.js';
 import { AXES, conflict } from './matrix.js';
 import { extendedRing } from './designs.js';
 import { updateMeasurementGuide } from './measurement-guide.js';
@@ -30,6 +31,16 @@ export const GROUPS = [
     number('mountLength', 'field.mountLength', 0.1, 'hint.engagement'),
     number('sleeveThickness', 'field.sleeveThickness', 0.1, 'hint.sleeveThickness', sleeve),
     number('clampWidth', 'field.clampWidth', 0.1, 'hint.hardwareWidth', slots),
+  ]],
+  ['group.thread', [
+    number('threadPitch', 'field.threadPitch', 0.05, '', threaded),
+    number('threadDepth', 'field.threadDepth', 0.01, '', threaded),
+    number('threadAngle', 'field.threadAngle', 1, '', threaded),
+    number('threadFlat', 'field.threadFlat', 0.01, '', threaded),
+    number('threadStarts', 'field.threadStarts', 1, '', threaded),
+    choice('threadHand', 'field.threadHand', [['right', 'option.threadRight'], ['left', 'option.threadLeft']], '', threaded),
+    number('threadRunout', 'field.threadRunout', 0.05, '', threaded),
+    number('threadRelief', 'field.threadRelief', 0.1, '', threaded),
   ]],
   ['group.hexSize', [
     number('hexSize', 'field.hexSize', 0.1), number('wall', 'field.wall', 0.05),
@@ -105,7 +116,7 @@ export const GROUPS = [
     number('residualWidth', 'field.residualWidth', 0.1, 'hint.residualWidth', p => p.perimeterPolicy === 'close'),
     choice('segments', 'field.segments', [[96, 'option.segments.96'], [192, 'option.segments.192'], [384, 'option.segments.384']]),
     number('rotation', 'field.rotation', 1),
-    number('couponLength', 'field.couponLength', 0.1, 'hint.couponLength', p => !detachable(p) && !withORings(p) && !withRibs(p)),
+    number('couponLength', 'field.couponLength', 0.1, 'hint.couponLength', p => !detachable(p) && !withORings(p) && !withRibs(p) && !threaded(p)),
   ], true],
 ];
 export const FIELDS = GROUPS.flatMap(([, fields]) => fields);
@@ -113,8 +124,14 @@ const cartridgeKeys = ['openingMode', 'cartridgeRim', 'opticalDiameter', 'gridSt
   'cartridgeClearance', 'cartridgeAxialPlay', 'cartSizing', 'cartDiameter'];
 const ringGroups = GROUPS.map(([title, fields, advanced]) =>
   [title, fields.filter(f => !cartridgeKeys.includes(f.key)), advanced]);
-ringGroups.splice(3, 0, ['group.cartridge', cartridgeKeys.map(key => FIELDS.find(f => f.key === key)), true]);
-const groupsFor = p => extendedRing(p) ? ringGroups : GROUPS;
+ringGroups.splice(4, 0, ['group.cartridge', cartridgeKeys.map(key => FIELDS.find(f => f.key === key)), true]);
+function groupsFor(p) {
+  const groups = extendedRing(p) ? ringGroups : GROUPS;
+  if (!threaded(p)) return groups;
+  const clearance = FIELDS.find(f => f.key === 'clearance');
+  return groups.map(([title, fields, advanced]) => [title,
+    title === 'group.thread' ? [...fields, clearance] : fields.filter(f => f !== clearance), advanced]);
+}
 const states = new WeakMap();
 // Keep the full derived dimension until the user edits its rounded display.
 const derivedSizes = new WeakMap();
@@ -172,7 +189,7 @@ export function renderControls(form, p) {
       } else {
         input = document.createElement('input'); input.type = f.checkbox ? 'checkbox' : 'number';
         if (!f.checkbox) {
-          if (!['rotation', 'innerFit', 'outerFit', 'lensRecess'].includes(f.key)) input.min = f.key === 'slotCount' ? 1 : 0;
+          if (!['rotation', 'innerFit', 'outerFit', 'lensRecess'].includes(f.key)) input.min = ['slotCount', 'threadStarts'].includes(f.key) ? 1 : 0;
           input.step = f.step; input.inputMode = 'decimal';
         }
       }
@@ -221,16 +238,17 @@ function updateMatrix(form, p) {
         reason = slots(p) ? 'hint.toIntegralClamped' : 'hint.toIntegral';
       option.disabled = !!reason && option.value !== p[field];
       option.title = option.disabled ? t(reason) : '';
-      if (option.disabled && reason !== 'error.noThreads' && !(reason === 'error.cartridgeAxes' && needsRingStop({ ...p, stop: 'none' }) && withORings(p)))
+      if (option.disabled && !(reason === 'error.cartridgeAxes' && needsRingStop({ ...p, stop: 'none' }) && withORings(p)))
         notes.add(field === 'stop' ? 'hint.removeRings' : reason);
     }
   }
   const help = form.querySelector('#matrix-help');
+  if (threaded(p)) notes.add(p.position === 'internal' ? 'hint.maleThread' : 'hint.femaleThread');
   if (p.position === 'internal') {
     notes.delete('error.externalOnly');
     notes.add(visor(p) ? 'hint.insertCaptured' : plug(p) ? 'hint.insertPlug' : 'hint.externalOptions');
   }
-  if (p.position === 'external' && p.shape === 'cone' && detachable(p)) notes.add('hint.cartCone');
+  if (p.position === 'external' && p.shape === 'cone' && detachable(p) && !threaded(p)) notes.add('hint.cartCone');
   if (p.retention === 'sleeve') notes.add(visor(p) ? 'hint.extraSleeveVisor' : plug(p) ? 'hint.extraSleevePlug' : 'hint.separateSleeve');
   help.textContent = [...notes].map(key => t(key)).join(' ');
   help.hidden = !notes.size;
@@ -256,7 +274,7 @@ export function updateControls(form, p) {
     if (option.value === 'two') option.textContent = t(p.shape === 'cone' ? 'option.twoConeRings' : 'option.twoRings');
   }
   const flush = form.elements.frontFace.options[0];
-  flush.textContent = t(p.shape === 'cone' ? 'option.frontFaceFlushCone' : 'option.frontFaceFlush');
+  flush.textContent = t(threaded(p) && !insert ? 'option.threadFace' : p.shape === 'cone' ? 'option.frontFaceFlushCone' : 'option.frontFaceFlush');
   updateMeasurementGuide(form.querySelector('#measurement-guide'), p);
 }
 export function translateControls(form) {

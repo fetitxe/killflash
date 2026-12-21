@@ -21,7 +21,7 @@ test('v5: accept exactly the supported assemblies, surfaces, stops and ring coun
   for (const axes of combinations) {
     const { position, shape, construction, retention, stop, oRingCount } = axes;
     const outer = position === 'external', rings = oRingCount !== 'none';
-    const plain = retention === (rings ? 'rings' : 'direct');
+    const plain = retention === (rings ? 'rings' : 'direct') || (!rings && retention === 'threaded');
     const integral = (stop === 'none' || stop === (outer ? 'shoulder' : 'flange')) &&
       (!rings || shape === 'cylinder' || stop !== 'none') &&
       (plain || (outer && (retention === 'slotted' || (retention === 'sleeve' && !rings))));
@@ -39,7 +39,7 @@ test('v5: accept exactly the supported assemblies, surfaces, stops and ring coun
     for (const [k, v] of Object.entries(axes)) assert.equal(loaded[k], v);
     assert.deepEqual(roundTrip(validateConfig(loaded).p), json);
   }
-  assert.equal(valid, 74);
+  assert.equal(valid, 90);
 });
 
 test('all supported presets produce the expected printable solids and fit samples after JSON import', () => {
@@ -68,8 +68,8 @@ test('all supported presets produce the expected printable solids and fit sample
     }
     presets++;
   }
-  assert.equal(presets, 74);
-  assert.equal(files, 284);
+  assert.equal(presets, 90);
+  assert.equal(files, 340);
 });
 
 test('every selectable single change from an example produces a valid starting point', () => {
@@ -221,6 +221,7 @@ for (const [name, printed, hardware] of [['slotted', 1, 2], ['insert-cone', 1, 2
   ['insert-visor', 2, 0], ['insert-plug', 3, 1],
   ['insert-cone-visor', 2, 2], ['insert-cone-plug', 3, 2],
   ['outer-cone-visor', 3, 0], ['outer-cone-plug', 3, 3],
+  ['thread-insert', 1, 0], ['thread-cone-visor', 2, 0], ['thread-insert-plug', 3, 0],
   ['captured', 2, 1], ['sleeve', 2, 0]]) {
   test('v5: ' + name + ' parts, hardware, ES/EN and regenerated STL', () => {
     const input = file('examples/v5/' + name + '.json');

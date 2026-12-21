@@ -45,9 +45,9 @@ export function summaryLines(model, language) {
     [t('option.retention.' + p.retention), p.stop !== 'none' && t('option.stop.' + p.stop)].filter(Boolean).join(' · '),
   ] : [p.schemaVersion === 4 ? t('design.' + p.design) : d.mode];
   const lines = [...header,
-    p.shape === 'cone' ? t('summary.fit', { kind: fitKind, entrance: fmt(d.fitEntrance), end: fmt(d.fitEnd) }) : t('summary.fitCylinder', { kind: fitKind, value: fmt(d.fitEntrance) }),
+    ...(d.thread ? threadSummary(model, language) : [p.shape === 'cone' ? t('summary.fit', { kind: fitKind, entrance: fmt(d.fitEntrance), end: fmt(d.fitEnd) }) : t('summary.fitCylinder', { kind: fitKind, value: fmt(d.fitEntrance) })]),
     t(recessed ? 'summary.recessLength' : 'summary.length', { mount: fmt(s.mountLength), height: fmt(s.height), total: fmt(s.totalLength) }),
-    ...(p.mountLength && !inside ? [t('summary.skirt', { entrance: fmt(d.skirtOuterEntrance), end: fmt(d.skirtOuterEnd) })] : []),
+    ...(p.mountLength && !inside && !d.thread?.male ? [t('summary.skirt', { entrance: fmt(d.skirtOuterEntrance), end: fmt(d.skirtOuterEnd) })] : []),
     extendedRing(p)
       ? t(p.construction === 'visor' ? 'summary.ringOptics' : 'summary.plugOptics', {
         grid: fmt(d.gridDiameter), optic: p.construction === 'visor' ? fmt(p.visorRimOpening) : '', opening: fmt(d.opticalFree), closed: s.closedResiduals,
@@ -73,7 +73,7 @@ export function summaryLines(model, language) {
   if (p.lensKnown) lines.push(t(p.schemaVersion >= 4 ? (p.lensRecess < 0 ? 'summary.lensSigned' : p.construction === 'retainer' ? 'summary.lensSeatReference' : detached || p.stop !== 'none' ? 'summary.lensReference' : 'summary.lensNominal') : 'summary.lens', { distance: fmt(p.schemaVersion >= 4 ? p.lensRecess : p.lensDistance) }));
   if (p.construction !== 'integral') {
     if (p.schemaVersion < 4) lines.push(t(p.construction === 'visor' ? 'option.constructionVisor' : 'option.constructionRetainer'));
-    if (p.construction === 'visor') lines.push(t(recessed ? 'summary.recessReference'
+    if (p.construction === 'visor') lines.push(t(d.thread && !inside ? 'summary.threadFace' : recessed ? 'summary.recessReference'
       : p.frontFace === 'flush' ? (p.shape === 'cone' ? 'summary.visorReferenceCone' : 'summary.visorReferenceFlush') : 'summary.visorReference',
       { outer: fmt(p.visorRimOuter), inner: fmt(p.visorRimOpening) }));
     lines.push(t('summary.cartridge', { diameter: fmt(d.cartridgeDiameter), pocket: fmt(d.pocketDiameter), clearance: fmt(p.cartridgeClearance), axial: fmt(p.cartridgeAxialPlay) }));
@@ -93,6 +93,21 @@ export function summaryLines(model, language) {
   if (p.schemaVersion < 4) lines.push(t('summary.mark', { height: fmt(p.markHeight, 3), depth: fmt(p.markDepth, 3) }));
   else lines.push(t('summary.resolvedChamfer', { value: fmt(p.chamfer) }));
   return lines;
+}
+function threadSummary(model, language) {
+  const { dimensions: { thread: r }, parameters: p } = model;
+  if (!r) return [];
+  const t = createTranslator(language), cone = p.shape === 'cone';
+  const dim = (first, last) => (cone ? [first, last] : [first]).map(n => formatNumber(n, 5, language)).join(' / ');
+  return [
+    t('summary.threadDiameters', { type: t(r.male ? 'thread.male' : 'thread.female'), planes: cone ? 'A1 / A2' : 'A',
+      minor: dim(r.minorA, r.minorB), major: dim(r.majorA, r.majorB) }),
+    t('summary.threadProfile', { pitch: p.threadPitch, starts: p.threadStarts, lead: r.lead,
+      hand: t(p.threadHand === 'right' ? 'option.threadRight' : 'option.threadLeft'),
+      angle: p.threadAngle, depth: p.threadDepth, high: p.threadFlat, low: formatNumber(r.lowFlat, 4, language), gap: p.clearance }),
+    t('summary.threadLength', { start: r.start, end: r.end, length: r.length, full: r.full, turns: formatNumber(r.turns, 3, language) }),
+    ...(r.turns < 1 ? [t('note.threadShort')] : []),
+  ];
 }
 function ribSummary(model, language) {
   const { dimensions: { ribs }, parameters: p } = model;
@@ -136,5 +151,5 @@ export function packageNotes(model, kind, language) {
   const t = createTranslator(language), localized = localizeModel(model, language);
   const description = kind === 'probeta' ? localized.couponDescription : t('export.assembly');
   return [`Killflash · ALPHA TACTICAL · JSON v${model.parameters.schemaVersion} · ${t(`export.${kind}`)}`, t('export.units'),
-    description, ...partsList(kind === 'probeta' ? { ...model, components: model.coupons } : model, t), ...ringSummary(model, language), ...ribSummary(model, language), ...localized.notes, t('export.references'), ''].join('\n');
+    description, ...partsList(kind === 'probeta' ? { ...model, components: model.coupons } : model, t), ...threadSummary(model, language), ...ringSummary(model, language), ...ribSummary(model, language), ...localized.notes, t('export.references'), ''].join('\n');
 }

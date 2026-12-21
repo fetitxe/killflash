@@ -3,6 +3,7 @@ import { validateParameters } from './geometry.js';
 import { automaticMark } from './branding.js';
 import { extendedRing } from './designs.js';
 import { plugBearings } from './cartridge-config.js';
+import { femaleDepth } from './thread.js';
 import { entryChamfer, mountProfile } from './mount-profile.js';
 import { solveSleeveRibs, withRibs } from './sleeve-ribs.js';
 import { sizeSlots, validateSlots } from './slotted.js';
@@ -58,7 +59,7 @@ function checkPath(p, profile, fail) {
       fail('error.insertCartPath', ['diameterEnd', 'diameter', 'clearance', 'chamfer'], { tip, mouth: p.diameter });
   } else if (p.shape === 'cone') {
     const mouth = 2 * cos * Math.min(innerAt(rear) + p.chamfer, innerAt(after));
-    if (p.diameterEnd > mouth + 1e-8)
+    if (p.diameterEnd - 2 * femaleDepth(p) > mouth + 1e-8)
       fail('error.outerCartPath', ['diameterEnd', 'diameter', 'clearance', 'chamfer', 'innerFit', 'outerFit'], { mouth });
   }
 }
@@ -75,7 +76,7 @@ export function solveCartridge(p) {
   check(p, 'diameter hexSize wall height mountLength skirt cartridgeOverlap');
   if (!recessed) check(p, 'cartridgeBodyWall');
   if (cone) check(p, 'diameterEnd');
-  const faceDiameter = cone ? p.diameterEnd : p.diameter;
+  const faceDiameter = (cone ? p.diameterEnd : p.diameter) - 2 * femaleDepth(p);
   if (insert && !visor) check(p, 'flangeWidth');
   if (!sleeve) check(p, 'clearance', 'nonnegative');
   check(p, 'gridStandOff cartridgeClearance cartridgeAxialPlay', 'nonnegative');
@@ -86,7 +87,7 @@ export function solveCartridge(p) {
   if (!['auto', 'fixed'].includes(p.cartSizing)) fail('error.choice', ['cartSizing'], { field: 'cartSizing' });
   p.chamfer = entryChamfer(p);
   check(p, 'chamfer', 'nonnegative');
-  const profile = mountProfile(p);
+  const profile = mountProfile(p, femaleDepth(p));
   if (p.chamfer >= p.skirt) fail('error.chamferWall', ['chamfer', 'skirt']);
   if (p.chamfer >= p.mountLength) fail('error.chamferLength', ['chamfer', 'mountLength']);
   if (insert || cone) checkPath(p, profile, fail);

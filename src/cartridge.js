@@ -1,4 +1,5 @@
 import { extendedRing } from './designs.js';
+import { enclosingDiameter } from './thread.js';
 import { grooveProfile } from './o-ring.js';
 import { createSection } from './geometry.js';
 import { manadaSection } from './branding.js';
@@ -26,7 +27,7 @@ function insertProfile(d) {
 }
 
 /** Separate printable solids, all in their nominal assembled coordinates. */
-export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, exportPiece }) {
+export function buildCartridge(wasm, d, { own, cross, revolve, buildBody, subtract, ring, exportPiece }) {
   const { p } = d, visor = p.construction === 'visor';
   const section = createSection(d.gridInput);
   const gridStart = d.gridStart || 0, ringStart = d.ringStart || 0, standOff = p.gridStandOff || 0;
@@ -54,7 +55,7 @@ export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, e
     [d.pocketRadius, d.bodyFront], [d.pocketRadius, d.seatTop || 0], [d.supportRadius, d.seatTop || 0],
     [d.supportRadius, zb], ...skirt,
   ];
-  let body = revolve(profile);
+  let body = buildBody(profile);
   if (slotted) [body] = cutSlots(d, [body], { own, cross, subtract });
   const retainer = visor ? null : revolve([
     [d.supportRadius, d.retainerZ], [d.plugRadius - p.retainerChamfer, d.retainerZ],
@@ -88,11 +89,11 @@ export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, e
     components.push(exportPiece(retainer, 'retainer', 'piece.retainer', PALETTE.oxide));
     coupons.push(exportPiece(retainer, 'retainer', 'piece.couponRetainer', PALETTE.oxide));
   }
-  const notes = [{ key: recessed ? 'note.recessed' : visor ? (sleeve ? 'note.visorSleeve' : d.oRings || slotted ? 'note.visorRings' : 'note.cartridgeVisor') : 'note.cartridgeRetainer' }];
+  const notes = [{ key: recessed ? 'note.recessed' : visor ? (sleeve ? 'note.visorSleeve' : d.oRings || slotted || d.thread ? 'note.visorRings' : 'note.cartridgeVisor') : 'note.cartridgeRetainer' }];
   if (insert && !visor) notes.push({ key: 'note.insertPlug' });
   if (insert && !visor && p.lensKnown && p.lensRecess <= p.mountLength)
     notes.push({ key: 'note.tipAtLens' });
-  if (!insert && p.shape === 'cone') notes.push({ key: 'note.cartCone' });
+  if (!insert && p.shape === 'cone' && !d.thread) notes.push({ key: 'note.cartCone' });
   if (slotted) notes.push({ key: 'note.clampCartridge' });
   if (sleeve) {
     components.push(exportPiece(sleeve, 'sleeve', 'piece.sleeve', linerColor));
@@ -104,7 +105,7 @@ export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, e
     const r = d.oRings;
     notes.push({ key: insert ? 'note.insertRings' : slotted ? 'note.slottedRings' : 'note.oRings' });
     if (visor && !insert) notes.push({ key: r.cartridgeFirst ? 'note.ringBlocked' : 'note.ringPassage', params: { passage: r.passage } });
-  } else if (!sleeve && !slotted) notes.push({ key: insert ? 'note.insert' : 'note.outer' });
+  } else if (!sleeve && !slotted) notes.push({ key: d.thread ? 'note.thread' : insert ? 'note.insert' : 'note.outer' });
   notes.push({ key: 'note.cartridgeProcess' }, { key: 'note.nominal' });
   if (!p.lensKnown) notes.push({ key: 'note.lensUnknown' });
   const flushContact = visor && standOff === 0 && d.openingRadius + (d.shift ?? d.drift) >= p.visorRimOpening / 2;
@@ -112,13 +113,14 @@ export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, e
   if (p.cartridgeClearance === 0 || p.cartridgeAxialPlay === 0) notes.push({ key: 'note.zeroPlay' });
   const reference = visor ? { z: zb, innerRadius: p.visorRimOpening / 2, outerRadius: (p.visorRimOuter || p.diameter) / 2 } : null;
   const minZ = sleeve && p.sleeveLip ? d.minZ - p.lipThickness : d.minZ;
-  const diameter = Math.max(2 * d.bodyRadius, ...components.map(c => c.bounds.max[0] - c.bounds.min[0]));
+  const diameter = d.thread ? enclosingDiameter(components)
+    : Math.max(2 * d.bodyRadius, ...components.map(c => c.bounds.max[0] - c.bounds.min[0]));
   return { parameters: p, components, coupons, reference,
     stats: { diameter, height: p.height, mountLength: p.mountLength,
       totalLength: d.maxZ - minZ, minZ, maxZ: d.maxZ, cells: section.holes.length,
       closedResiduals: section.closedResiduals, volume: components.reduce((sum, c) => sum + c.volume, 0),
       triangles: components.reduce((sum, c) => sum + c.triangles, 0) },
-    dimensions: { mode: 'mode.' + p.mode, fitEntrance: d.fitEntrance, fitEnd: d.fitEnd, oRings: d.oRings,
+    dimensions: { mode: 'mode.' + p.mode, fitEntrance: d.fitEntrance, fitEnd: d.fitEnd, thread: d.thread, oRings: d.oRings,
       ...sleeveDimensions(d), sleevePlay: d.sleevePlay,
       opticalFree: d.opticalFree, skirtOuterEntrance: 2 * d.outerAt(z0), skirtOuterEnd: 2 * d.outerAt(0),
       cartridgeDiameter: 2 * d.cartridgeRadius, pocketDiameter: 2 * d.pocketRadius * d.cos,
@@ -128,5 +130,5 @@ export function buildCartridge(wasm, d, { own, cross, revolve, subtract, ring, e
       seatBearing: d.seatBearing, tipBearing: d.tipBearing,
       bodyFront: visor ? undefined : d.bodyFront,
       taperDegrees: p.shape === 'cone' ? Math.atan((p.diameterEnd - p.diameter) / (2 * p.mountLength)) * 180 / Math.PI : 0 },
-    notes, couponDescription: { key: sleeve ? 'coupon.cartridgeSleeve' : slotted ? 'coupon.cartridgeSlots' : 'coupon.cartridge' } };
+    notes, couponDescription: { key: d.thread ? 'coupon.threadCart' : sleeve ? 'coupon.cartridgeSleeve' : slotted ? 'coupon.cartridgeSlots' : 'coupon.cartridge' } };
 }

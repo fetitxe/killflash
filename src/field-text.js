@@ -1,5 +1,6 @@
 import { createTranslator, getLanguage, errorMessage } from './i18n.js';
 import { needsRingStop, ringStopError } from './o-ring.js';
+import { threaded, femaleDepth } from './thread.js';
 import { extendedRing } from './designs.js';
 import { crestFit, withRibs } from './sleeve-ribs.js';
 
@@ -7,6 +8,7 @@ export const MEASUREMENT_SYMBOLS = Object.freeze({ diameter: 'A', diameterEnd: '
 export const measurementSymbols = p => ({ ...MEASUREMENT_SYMBOLS, diameter: p.shape === 'cone' ? 'A1' : 'A' });
 
 const LINEAR_FIELDS = new Set([
+  'threadPitch', 'threadDepth', 'threadFlat', 'threadRunout', 'threadRelief',
   'diameter', 'diameterEnd', 'visorRimOuter', 'visorRimOpening', 'mountLength',
   'sleeveThickness', 'ribHeight', 'ribWidth', 'clampWidth', 'hexSize', 'wall', 'height', 'clearance',
   'innerFit', 'outerFit', 'cartridgeClearance', 'cartridgeAxialPlay', 'retainerInterference',
@@ -18,7 +20,7 @@ const LINEAR_FIELDS = new Set([
   'residualWidth', 'couponLength', 'oRingID', 'oRingSecondID', 'oRingSection', 'oRingPosition', 'oRingSecondPosition',
 ]);
 export const fieldUnit = key => LINEAR_FIELDS.has(key) ? 'mm'
-  : ({ rotation: 'degrees', slotCount: 'slots', ribCount: 'ribs', segments: 'segments', oRingSqueeze: 'percent' })[key] || null;
+  : ({ threadAngle: 'degrees', threadStarts: 'starts', rotation: 'degrees', slotCount: 'slots', ribCount: 'ribs', segments: 'segments', oRingSqueeze: 'percent' })[key] || null;
 
 /** One definition for form labels, measurement drawings and error field names. */
 export function fieldPresentation(field, p, language = getLanguage()) {
@@ -147,9 +149,23 @@ export function fieldPresentation(field, p, language = getLanguage()) {
       if (field.key === 'frameDepth') hintKey = 'hint.bottomLip';
     }
   }
+  if (threaded(p)) {
+    if (['diameter', 'diameterEnd'].includes(field.key)) {
+      labelKey = insert ? 'field.threadMinor' : 'field.threadMajor';
+      if (p.shape === 'cylinder') hintKey = insert ? 'hint.threadMinor' : 'hint.threadMajor';
+    }
+    if (field.key === 'clearance') hintKey = insert ? 'hint.threadInsertFit' : 'hint.threadOuterFit';
+    if (field.key === 'mountLength' && insert && integral) hintKey = 'hint.threadLength';
+    if (field.key === 'skirt') hintKey = 'hint.threadWall';
+    if (!insert && ['frontFace', 'visorRimOuter'].includes(field.key)) hintKey = 'hint.threadFace';
+  }
   const symbol = measurementSymbols(p)[field.key], unit = fieldUnit(field.key);
   const name = t(labelKey) + (unit ? ` (${t('unit.' + unit)})` : '');
   let hint = hintKey ? t(hintKey, { diameter: p.diameter }) : '';
+  if (threaded(p) && field.key === 'frontFace' && !insert && p.frontFace === 'flush') {
+    const diameter = (p.shape === 'cone' ? p.diameterEnd : p.diameter) - 2 * femaleDepth(p);
+    if (diameter > 0) hint += ' ' + t('hint.threadFaceValue', { diameter });
+  }
   if (field.key === 'ribHeight' && withRibs(p) && Number.isFinite(crestFit(p))) hint += ' ' + ribFitText(crestFit(p), t);
   if (field.key === 'lensRecess' && p.calculation === 'legacy') hint += ' ' + t('hint.legacyLensDirection');
   return { field: field.key, symbol, unit, labelKey, hintKey, label: symbol ? `${symbol} · ${name}` : name, hint };
@@ -182,8 +198,9 @@ export function measurementGuideData(p, language = getLanguage()) {
     fields.push('visorRimOpening');
   }
   if (p.shape === 'cone' && p.stop !== 'none') fields.push('stopPosition');
+  const threadedFace = threaded(p) && p.position === 'external' && p.construction === 'visor';
   return { measurements: fields.map(key => fieldPresentation({ key, label: 'field.' + key }, p, language)),
-    caption: inside ? t(p.construction === 'visor' ? 'guide.recess' : 'guide.insertPlug')
+    caption: threadedFace ? t('guide.threadFace') : inside ? t(p.construction === 'visor' ? 'guide.recess' : 'guide.insertPlug')
       : t(p.shape === 'cone' ? (p.stop !== 'none' ? 'guide.coneWithStop' : 'guide.cone') : p.construction === 'visor' && p.frontFace === 'flush' ? 'guide.flushFace' : 'guide.measured'),
     orientation: p.shape === 'cone' ? t(inside ? 'guide.boreEnds' : p.mode === 'insert' ? 'guide.coneInsert' : p.construction === 'visor' ? 'guide.outerFace' : 'guide.coneOuter') : '' };
 }
@@ -196,6 +213,7 @@ export function fieldErrorMessage(error, p, fields, language = getLanguage()) {
     ...(issue?.code === 'error.bearingSpace' && p.construction === 'visor' ? { code: p.mode === 'insert' ? 'error.recessWall' : p.frontFace === 'flush' ? (p.shape === 'cone' ? 'error.coneBearing' : 'error.flushBearingSpace') : 'error.frontBearingSpace' } : {}),
     ...(issue?.code === 'error.frontSurface' && p.frontFace === 'flush' ? { code: 'error.frontSurfaceFlush' } : {}),
     params: { ...issue?.params, ...(issue?.params?.field ? { field: labels[issue.params.field] || issue.params.field } : {}) },
+    ...(threaded(p) && p.mode === 'outer' && ['error.frontSurface', 'error.cartConeFace'].includes(issue?.code) ? { code: 'error.threadFace' } : {}),
     ...(issue?.cause ? { cause: describe(issue.cause) } : {}) });
   return errorMessage(describe(error), language);
 }

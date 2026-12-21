@@ -45,7 +45,7 @@ export function migrateConfig(raw) {
   return { config: result, migrated: raw.schemaVersion === 2, notice: { key: raw.schemaVersion === 2 ? 'migration.v2' : 'migration.v3' } };
 }
 
-export function validateConfig(input, { sleeveRibs } = {}) {
+export function validateConfig(input, { sleeveRibs, femaleDepth = 0 } = {}) {
   const p = migrateConfig(input).config;
   if (!Object.hasOwn(MODES, p.mode)) throw new ParameterError('error.unknownMode', ['mode']);
   if (!['cylinder', 'cone'].includes(p.shape)) throw new ParameterError('error.invalidShape', ['shape']);
@@ -63,7 +63,7 @@ export function validateConfig(input, { sleeveRibs } = {}) {
   if (p.chamfer && p.chamfer >= p.mountLength) throw new ParameterError('error.chamferLength', ['chamfer', 'mountLength']);
   if (p.lensKnown) dimensions(p, 'lensDistance');
   const { cos, fitEntrance, fitEnd, fitAt, innerAt, outerAt, sleeveInnerEntrance,
-    sleeveInnerEnd, sleeveOuterEntrance, sleeveOuterEnd } = mountProfile(p);
+    sleeveInnerEnd, sleeveOuterEntrance, sleeveOuterEnd } = mountProfile(p, femaleDepth);
   const ribs = flexible && sleeveRibs ? solveSleeveRibs(p, sleeveRibs, cos, sleeveInnerEntrance, sleeveInnerEnd) : null;
   if (p.mountLength && Math.min(innerAt(-p.mountLength), innerAt(0)) <= 0) throw new ParameterError('error.skirtBore', ['skirt', 'diameter', 'diameterEnd', 'clearance']);
   if (p.mountLength && p.chamfer >= p.skirt) throw new ParameterError('error.chamferWall', ['chamfer', 'skirt']);

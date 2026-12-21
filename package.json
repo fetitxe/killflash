@@ -1,6 +1,6 @@
 {
   "name": "killflash-web",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "private": true,
   "type": "module",
   "description": "Generador paramétrico de rejillas hexagonales con STL y visor 3D, para GitHub Pages",

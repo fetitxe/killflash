@@ -5,6 +5,7 @@ export { MEASUREMENT_SYMBOLS, measurementSymbols } from './field-text.js';
 export function updateMeasurementGuide(figure, p) {
   const data = measurementGuideData(p), cone = p.shape === 'cone';
   const front = p.construction === 'visor', inside = p.mode === 'insert';
+  const threadFace = front && !inside && p.retention === 'threaded';
   const axial = cone || (inside && p.construction !== 'integral');
   figure.dataset.shape = p.shape;
   figure.dataset.profile = axial ? (front ? 'with-face' : 'axial') : 'end';
@@ -50,15 +51,21 @@ export function updateMeasurementGuide(figure, p) {
       const measured = p.frontFace === 'measured';
       const rim = measured ? 35 : 44;
       add('path', { d: `M${140-end} 130H119M161 130H${140+end}`, stroke: ink, 'stroke-width': 2 });
-      for (const r of [44, 21, ...(measured ? [rim] : [])])
+      for (const r of [44, 21, ...(threadFace ? [39] : []), ...(measured ? [rim] : [])])
         add('circle', { cx: 140, cy: 227, r, stroke: ink, fill: 'none', 'stroke-width': 1.5 });
       if (measured) dimension(140-rim, 140+rim, 186, 'visorRimOuter', 227);
       dimension(119, 161, 236, 'visorRimOpening', 227);
     }
     add('path', { d: 'M200 42H235M200 130H235M225 42V130M221 42H229M221 130H229', stroke: accent, fill: 'none', 'stroke-width': 0.8 });
     mark('mountLength', 242, 90);
+  } else if (threadFace && p.frontFace === 'measured') {
+    circle(65, 43); circle(65, 36); dimension(22, 108, 58, 'diameter');
+    circle(205, 43); circle(205, 36); circle(205, 30); circle(205, 19);
+    dimension(175, 235, 14, 'visorRimOuter'); dimension(186, 224, 82, 'visorRimOpening');
   } else if (front && p.frontFace === 'flush') {
-    circle(140, 43); circle(140, 24);
+    circle(140, 43);
+    if (threadFace) circle(140, 36);
+    circle(140, 24);
     dimension(97, 183, 14, 'diameter'); dimension(116, 164, 82, 'visorRimOpening');
   } else if (front) {
     circle(65, 43); dimension(22, 108, 58, 'diameter');

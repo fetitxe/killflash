@@ -16,6 +16,11 @@ también puedes elegir casquillo flexible o falda ranurada con abrazadera.
 El resumen distingue las piezas impresas de los accesorios comerciales.
 El editor guarda JSON v5 e importa v1–v5.
 
+La sujeción por rosca genera un filete helicoidal en el cuerpo rígido,
+macho en un inserto y hembra en una falda. Admite cilindros y conos,
+panal integrado y ambos cartuchos. Comprueba el perfil del visor y ensaya
+la probeta de longitud completa antes de imprimir el conjunto.
+
 El inserto admite una o dos juntas tóricas exteriores en la prolongación
 hueca o en el aro del panal. El acople exterior rígido, los dos modelos
 con cartucho y la falda ranurada admiten juntas interiores. En la falda

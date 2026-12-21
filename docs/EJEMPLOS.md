@@ -24,6 +24,9 @@ longitud solicitada.
 | Montaje | Configuración |
 | --- | --- |
 | [Inserto cónico](../examples/v5/insert-cone.json) | A1 de 40 mm, A2 de 38 mm, L de 12 mm, reborde y dos juntas exteriores. |
+| [Inserto roscado](../examples/v5/thread-insert.json) | A de 40 mm, L de 8 mm y reborde. Rosca macho a derechas de paso 1 mm y altura radial 0,35 mm. |
+| [Falda roscada con cartucho](../examples/v5/thread-cone-visor.json) | A1/A2 de 40/38 mm. Rosca hembra a izquierdas de dos entradas, paso 0,75 mm y avance 1,5 mm por vuelta. |
+| [Inserto roscado con tapón](../examples/v5/thread-insert-plug.json) | A1/A2 de 40/38 mm y L de 14 mm. Rosca macho de paso 1,25 mm y altura radial 0,5 mm. |
 | [Falda ranurada](../examples/v5/slotted.json) | Abrazadera de 4 mm y una junta en los 2 mm de zona continua. |
 | [Casquillo flexible](../examples/v5/sleeve.json) | Pestaña y tres nervios de 0,1 mm de altura y 1,2 mm de anchura. |
 | [Cartucho retenido por el visor](../examples/v5/captured.json) | A de 40 mm, frente enrasado, C de 33 mm y una junta interior. |

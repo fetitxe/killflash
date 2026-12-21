@@ -2,7 +2,7 @@ import { dimensions, ParameterError } from './validation.js';
 
 // Resolve the functional surface before sizing either a grid or a cartridge.
 // Both solvers use the same end diameters, polygon convention and Z direction.
-export function mountProfile(p) {
+export function mountProfile(p, femaleDepth = 0) {
   const isInsert = p.mode === 'insert', flexible = p.mode === 'sleeve';
   let sleeveInnerEntrance, sleeveInnerEnd, sleeveOuterEntrance, sleeveOuterEnd;
   const end = p.shape === 'cone' ? p.diameterEnd : p.diameter;
@@ -34,8 +34,11 @@ export function mountProfile(p) {
     const u = p.mountLength ? Math.max(0, Math.min(1, (z + p.mountLength) / p.mountLength)) : 1;
     return isInsert ? fitEnd + (fitEntrance - fitEnd) * u : fitEntrance + (fitEnd - fitEntrance) * u;
   };
-  const innerAt = z => isInsert ? fitAt(z) / 2 * cos - p.skirt : fitAt(z) / (2 * cos);
-  const outerAt = z => isInsert ? fitAt(z) / 2 : (innerAt(z) + p.skirt) / cos;
+  const rootAt = z => isInsert ? fitAt(z) / 2 * cos - p.skirt : fitAt(z) / (2 * cos);
+  const outerAt = z => isInsert ? fitAt(z) / 2 : (rootAt(z) + p.skirt) / cos;
+  // Size the clear aperture and loading path at the female crests. The
+  // outside wall is dimensioned from the deeper root, never from a crest.
+  const innerAt = femaleDepth ? z => rootAt(z) - femaleDepth / cos : rootAt;
   return { cos, fitEntrance, fitEnd, fitAt, innerAt, outerAt,
     sleeveInnerEntrance, sleeveInnerEnd, sleeveOuterEntrance, sleeveOuterEnd };
 }

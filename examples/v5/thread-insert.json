@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 5,
+  "calculation": "resolved",
+  "optic": {
+    "diameter": 40,
+    "diameterEnd": 40,
+    "frontFace": "measured",
+    "visorRimOpening": 33,
+    "visorRimOuter": 40,
+    "lensRecess": null
+  },
+  "grid": {
+    "hexSize": 3,
+    "wall": 0.6,
+    "height": 8,
+    "rim": 1.2,
+    "cartridgeRim": 1.2,
+    "openingMode": "auto",
+    "opticalDiameter": 32,
+    "gridStandOff": 0
+  },
+  "body": {
+    "mountLength": 8,
+    "skirt": 1.6,
+    "frameDepth": 0,
+    "chamferMode": "auto",
+    "chamfer": 0.4,
+    "stopPosition": 2,
+    "stopThickness": 1,
+    "stopOpening": 32,
+    "shoulderSizing": "auto",
+    "flangeWidth": 2,
+    "sleeveThickness": 1.2,
+    "sleeveFrontGap": 1,
+    "sleeveLip": false,
+    "lipWidth": 1.5,
+    "lipThickness": 1,
+    "slotCount": 6,
+    "slotWidth": 1.2,
+    "slotLength": 9,
+    "slotSizing": "auto",
+    "bridge": 2,
+    "clampPosition": 2,
+    "clampWidth": 4,
+    "clampRecess": 0,
+    "clampSizing": "auto",
+    "cartSizing": "auto",
+    "cartDiameter": 35,
+    "cartridgeOverlap": 0.4,
+    "cartridgeBodyWall": 1.2,
+    "cartridgeSeat": 1,
+    "retainerThickness": 0.8,
+    "retainerLength": 3,
+    "retainerChamfer": 0.3
+  },
+  "fit": {
+    "clearance": 0.2,
+    "innerFit": 0.2,
+    "outerFit": 0.2,
+    "interference": false,
+    "cartridgeClearance": 0.2,
+    "cartridgeAxialPlay": 0.2,
+    "retainerInterference": 0.1
+  },
+  "printing": {
+    "rotation": 0,
+    "segments": 192,
+    "perimeterPolicy": "clip",
+    "residualWidth": 0.8,
+    "couponLength": 5
+  },
+  "mount": {
+    "position": "internal",
+    "surface": "cylinder"
+  },
+  "construction": {
+    "type": "integral",
+    "retainer": "none"
+  },
+  "retention": {
+    "body": "rigid",
+    "clamp": false,
+    "interface": "threaded"
+  },
+  "thread": {
+    "threadPitch": 1,
+    "threadDepth": 0.35,
+    "threadAngle": 60,
+    "threadFlat": 0.2,
+    "threadStarts": 1,
+    "threadHand": "right",
+    "threadRunout": 0.5,
+    "threadRelief": 1
+  },
+  "support": {
+    "type": "flange"
+  },
+  "derived": {
+    "mark": true,
+    "markHeight": 4,
+    "markDepth": 0.25
+  }
+}

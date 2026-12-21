@@ -7,7 +7,8 @@ import { O_RING_DEFAULTS, solveORings, supportsORings, withORings } from './o-ri
 import { automaticMark } from './branding.js';
 import { RIB_DEFAULTS, withRibs } from './sleeve-ribs.js';
 import { matrixDefaults, resolveMatrix, upgradeAxes } from './matrix.js';
-import { entryChamfer } from './mount-profile.js';
+import { THREAD_DEFAULTS, solveThread, checkThreadSeat, femaleDepth, threaded } from './thread.js';
+import { entryChamfer, mountProfile } from './mount-profile.js';
 export { MODES, CONFIG_DEFAULTS, defaultsForMode } from './legacy-config.js';
 export { DESIGNS, defaultsForDesign, designFor } from './designs.js';
 export const SCHEMA_VERSION = 5;
@@ -37,7 +38,8 @@ export function serializeConfig(p) {
       retainer: { integral: 'none', visor: 'visor', retainer: 'plug' }[p.construction] };
     const clamp = p.retention === 'slotted';
     output.retention = { body: clamp ? 'slotted' : 'rigid', clamp,
-      interface: p.oRingCount !== 'none' ? 'rings' : p.retention === 'sleeve' ? 'sleeve' : 'direct' };
+      interface: p.oRingCount !== 'none' ? 'rings' : clamp ? 'direct' : p.retention };
+    if (threaded(p)) output.thread = Object.fromEntries(Object.keys(THREAD_DEFAULTS).map(key => [key, p[key]]));
     output.support = { type: p.stop };
     delete output.optic.shape;
     delete output.body.stop;
@@ -62,13 +64,20 @@ function decodeMatrix(raw) {
     : build.type === 'cartridge' && build.retainer === 'plug' ? 'retainer'
     : build.type === 'cartridge' && build.retainer === 'visor' ? 'visor' : invalid();
   if (!['rigid', 'slotted'].includes(r.body) || r.clamp !== (r.body === 'slotted') ||
-      !['direct', 'sleeve', 'rings'].includes(r.interface) || (r.clamp && r.interface === 'sleeve')) invalid();
+      !['direct', 'sleeve', 'rings', 'threaded'].includes(r.interface) || (r.clamp && !['rings', 'direct'].includes(r.interface))) invalid();
   const oRingCount = Object.hasOwn(raw.fit, 'oRingCount') ? raw.fit.oRingCount : 'none';
   if ((r.interface === 'rings') !== (oRingCount !== 'none')) invalid();
   const axes = { position: mount.position, shape: mount.surface, construction, stop: support.type,
     retention: r.clamp ? 'slotted' : r.interface, oRingCount };
   resolveMatrix(axes);
   const p = matrixDefaults(axes);
+  if (threaded(p)) {
+    if (!raw.thread || Object.keys(raw.thread).length !== Object.keys(THREAD_DEFAULTS).length) invalid();
+    for (const k of Object.keys(THREAD_DEFAULTS)) {
+      if (!Object.hasOwn(raw.thread, k)) invalid();
+      p[k] = raw.thread[k];
+    }
+  } else if (Object.hasOwn(raw, 'thread')) invalid();
   p.calculation = raw.calculation;
   resolveMatrix(p);
   for (const [group, keys] of Object.entries(GROUPS)) {
@@ -140,17 +149,23 @@ export function validateConfig(input) {
   choice(p, 'openingMode', ['auto', 'custom']);
   choice(p, 'frontFace', ['flush', 'measured']);
   if (p.construction === 'visor' && p.frontFace === 'flush')
-    p.visorRimOuter = p.shape === 'cone' ? p.diameterEnd : p.diameter;
+    p.visorRimOuter = (p.shape === 'cone' ? p.diameterEnd : p.diameter) - 2 * femaleDepth(p);
   choice(p, 'chamferMode', ['auto', 'custom']); choice(p, 'slotSizing', ['auto', 'custom']);
   choice(p, 'clampSizing', ['auto', 'custom']); choice(p, 'shoulderSizing', ['auto', 'custom']);
   if (p.openingMode === 'custom') check(p, 'opticalDiameter');
   if (p.lensRecess !== null) check(p, 'lensRecess', p.calculation === 'legacy' ? 'signed' : 'nonnegative');
+  const thread = solveThread(p);
   const d = p.construction !== 'integral' ? solveCartridge(p) : solveIntegrated(p);
+  if (thread) {
+    d.thread = thread;
+    if (!thread.male) d.innerAt = mountProfile(d.p).innerAt;
+    checkThreadSeat(d);
+  }
   d.oRings = solveORings(d);
   if (p.mode === 'insert' && p.construction === 'visor') {
     // The cartridge is inside the insertion length. Keep engraving off
     // the entry bevel, the O-ring seats and the change of slope at Z=0.
-    const limits = [d.minZ + p.chamfer, ...(d.oRings?.grooves ?? []).flatMap(g => [g.start, g.end]), 0, 0, d.maxZ];
+    const limits = [thread?.end ?? d.minZ + p.chamfer, ...(d.oRings?.grooves ?? []).flatMap(g => [g.start, g.end]), 0, 0, d.maxZ];
     let span = 0;
     for (let i = 0; i < limits.length; i += 2) {
       const length = limits[i + 1] - limits[i];
@@ -178,7 +193,7 @@ function solveIntegrated(p) {
   if (p.calculation !== 'legacy' && p.lensRecess === 0) throw new ParameterError('error.lensContact', ['lensRecess']);
   const raw = { ...p, schemaVersion: 3, opticalDiameter: p.openingMode === 'auto' ? 0 : p.opticalDiameter };
   const sleeveRibs = withRibs(p) ? p : null;
-  if ((withORings(p) || sleeveRibs) && !(Number.isFinite(raw.couponLength) && raw.couponLength > 0)) raw.couponLength = p.mountLength || p.height;
+  if ((withORings(p) || sleeveRibs || threaded(p)) && !(Number.isFinite(raw.couponLength) && raw.couponLength > 0)) raw.couponLength = p.mountLength || p.height;
   if (p.shape === 'cylinder') raw.diameterEnd = p.diameter;
   if (p.perimeterPolicy === 'clip') raw.residualWidth = 0.8;
   raw.lensKnown = p.calculation === 'legacy' && p.lensRecess !== null;
@@ -188,12 +203,13 @@ function solveIntegrated(p) {
   if (p.mode === 'slotted') sizeSlots(raw);
   if (p.stop === 'shoulder' && p.shoulderSizing === 'auto') {
     check(p, 'stopPosition stopThickness');
-    const base = validateLegacy({ ...raw, stop: 'none', lensKnown: false, opticalDiameter: 0 });
-    const available = 2 * base.cos * Math.min(base.innerAt(-p.stopPosition), base.innerAt(-p.stopPosition + p.stopThickness));
+    const base = validateLegacy({ ...raw, stop: 'none', lensKnown: false, opticalDiameter: 0 }, { femaleDepth: femaleDepth(p) });
+    let available = 2 * base.cos * Math.min(base.innerAt(-p.stopPosition), base.innerAt(-p.stopPosition + p.stopThickness));
+    if (threaded(p)) available = Math.min(available, (base.fitAt(-p.stopPosition) - p.clearance - 2 * p.threadDepth) * base.cos);
     raw.stopOpening = Math.max(available - 0.6, available / 2, raw.opticalDiameter / base.cos);
   }
   try {
-    const d = validateLegacy(raw, { sleeveRibs });
+    const d = validateLegacy(raw, { sleeveRibs, femaleDepth: femaleDepth(p) });
     d.p = { ...p, ...d.p, schemaVersion: p.schemaVersion, design: p.design, calculation: p.calculation,
       openingMode: p.openingMode, opticalDiameter: p.opticalDiameter, lensRecess: p.lensRecess,
       lensKnown: p.lensRecess !== null, lensDistance: raw.lensDistance,

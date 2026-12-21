@@ -205,7 +205,7 @@ function save(data, name, type, kind) {
   anchor.href = url; anchor.download = name; document.body.append(anchor); anchor.click(); anchor.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
   analytics.download({ mode: lastModel.parameters.mode, kind, format: type === 'model/stl' ? 'stl' : type === 'application/zip' ? 'zip' : 'json' });
 }
-function stem(kind) { const p = lastModel.parameters; return `killflash_v${p.schemaVersion}_${p.mode}_${p.construction}_${kind}_mm`; }
+function stem(kind) { const p = lastModel.parameters; return `killflash_v${p.schemaVersion}_${p.mode}_${p.construction}${p.retention === 'threaded' ? '_threaded' : ''}_${kind}_mm`; }
 function packagePieces(pieces, kind) {
   const prefix = stem(kind);
   const files = pieces.map(c => ({ name: `${prefix}_${c.id}.stl`, data: encodeSTL(c.positions, c.indices) }));

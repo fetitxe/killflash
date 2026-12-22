@@ -69,7 +69,70 @@
               <button data-view="top" aria-pressed="false" data-i18n="ui.top">Planta</button>
               <button data-view="front" aria-pressed="false" data-i18n="ui.front">Alzado</button>
               <button id="inspect" type="button" aria-pressed="false" data-i18n="inspect.tab">Cotas</button>
+              <button id="optics" type="button" aria-pressed="false" aria-controls="optical-tools" data-i18n="opt.tab" disabled>Paso óptico</button>
             </div>
+          </div>
+          <div id="optical-tools" hidden>
+            <div class="optical-toolbar">
+              <div role="group" data-i18n-attrs="aria-label:opt.show">
+                <button id="opt-assembly" type="button" aria-pressed="true" data-i18n="opt.assembly">Conjunto</button>
+                <button id="opt-grid" type="button" aria-pressed="false" data-i18n="opt.grid">Solo panal</button>
+              </div>
+              <button id="opt-reset" type="button" data-i18n="opt.reset">Restablecer vista</button>
+            </div>
+            <div id="opt-stage">
+              <div id="opt-map"></div>
+              <div class="optical-info">
+                <span data-i18n="opt.through">Superficie de paso</span>
+                <strong id="opt-net" role="status"></strong>
+                <span id="opt-ratio"></span>
+                <div id="opt-key"></div>
+                <span id="opt-hidden"></span>
+              </div>
+            </div>
+            <div class="optical-angles">
+              <label>
+                <span data-i18n="opt.angle">Incidencia</span>
+                <output for="opt-angle"></output>
+                <input id="opt-angle" type="range" min="0" max="89.9" step="0.1" value="0" data-i18n-attrs="aria-label:opt.angle">
+              </label>
+              <label>
+                <span data-i18n="opt.azimuth">Orientación</span>
+                <output for="opt-azimuth"></output>
+                <input id="opt-azimuth" type="range" min="0" max="359" value="0" data-i18n-attrs="aria-label:opt.azimuth">
+              </label>
+            </div>
+            <details id="opt-motion" hidden>
+              <summary data-i18n="opt.move">Desplazar cartucho</summary>
+              <div class="optical-angles">
+                <label>
+                  <span data-i18n="opt.radial">Radial</span>
+                  <output for="opt-radial"></output>
+                  <input id="opt-radial" type="range" min="0" max="100" value="0" data-i18n-attrs="aria-label:opt.radial">
+                </label>
+                <label>
+                  <span data-i18n="opt.direction">Dirección radial</span>
+                  <output for="opt-direction"></output>
+                  <input id="opt-direction" type="range" min="0" max="359" value="0" data-i18n-attrs="aria-label:opt.direction">
+                </label>
+                <label>
+                  <span data-i18n="opt.axial">Axial</span>
+                  <output for="opt-axial"></output>
+                  <input id="opt-axial" type="range" min="-100" max="100" value="0" data-i18n-attrs="aria-label:opt.axial">
+                </label>
+              </div>
+              <p id="opt-delta"></p>
+            </details>
+            <details id="opt-report">
+              <summary data-i18n="opt.detail">Áreas y obstrucciones</summary>
+              <div id="opt-values"></div>
+            </details>
+            <details id="opt-curve">
+              <summary data-i18n="opt.chart">Paso según la incidencia</summary>
+              <div id="opt-plot"></div>
+              <p data-i18n="opt.samples">Curvas muestreadas con la orientación actual. El porcentaje se refiere al área interior del marco.</p>
+            </details>
+            <p class="optical-hint" data-i18n="opt.note">Rayos paralelos hacia el visor. 0° de orientación apunta a la derecha y 90° hacia arriba. Solo geometría, sin estimar luminosidad ni viñeteo.</p>
           </div>
           <div id="section-tools" hidden>
             <div id="comparison" hidden></div>
@@ -232,7 +295,7 @@
         >Apoyar en Ko-fi</a>
       </section>
       <footer>
-        <span>Killflash · ALPHA TACTICAL · v3.4.6</span>
+        <span>Killflash · ALPHA TACTICAL · v3.4.7</span>
         <nav aria-label="Enlaces del proyecto" data-i18n-attrs="aria-label:ui.projectLinks">
           <a
             href="https://github.com/fetitxe/killflash"

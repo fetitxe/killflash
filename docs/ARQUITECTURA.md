@@ -19,6 +19,7 @@ la previsualización y las descargas.
 | `assembly.js` | Sólidos completos, probetas y secciones. |
 | `cartridge-solver.js`, `cartridge.js` | Encaje y sólidos de los cartuchos desmontables. |
 | `generator.worker.js` | Carga del kernel y transferencia de buffers. |
+| `optics.js`, `optical.worker.js`, `optical-view.js` | Proyección de los sólidos, áreas de paso, mapa y gráfica de incidencia. |
 | `branding.js` | Contorno y dimensiones del rebaje lateral del cuerpo. |
 | `controls.js`, `main.js` | Formulario, estado, cálculo y descargas. |
 | `field-text.js`, `measurement-guide.js` | Definición común de nombres, referencias de medida, ayudas y errores; esquemas de cilindro y cono sin escala. |
@@ -505,6 +506,42 @@ los traduce junto con los metadatos del modelo. Los diccionarios locales tienen
 las mismas claves y sustituciones; cambiar de idioma actualiza textos y atributos
 accesibles sin repetir el cálculo. Solo el idioma se guarda en `localStorage`,
 con la clave `killflash.language`.
+
+## Paso geométrico de rayos paralelos
+
+El plano de referencia es la cara frontal del panal, a altura Zf. Para
+incidencia α y acimut β, `u = tan(α) · (cos β, sen β)`. Al recorrer la celda
+hacia −Z, el rayo avanza H·u en XY. Cada abertura convexa P se recorta
+contra su propia copia desplazada, `P ∩ (P − H·u)`. Intersectar la rejilla
+entera con su copia permitiría atravesar tabiques entre celdas distintas.
+Los contornos proceden del recorte usado en la extrusión, con las coordenadas
+Float32 del STL. Los huecos rellenados ya quedan excluidos.
+
+En el sistema móvil del cartucho, un punto fijo (q, z) se proyecta en
+`q − desplazamientoXY + (z − Zf − desplazamientoZ) · u`. El propio cartucho
+conserva su posición relativa. Se proyecta toda la longitud de los sólidos
+nominales, incluso detrás de la cara de apoyo. La referencia de lente,
+las juntas comerciales y la abrazadera quedan fuera del cálculo. El visor
+solo interviene si hay una abertura medida en su cara de apoyo. En ese caso
+se recorta el paso con un disco de 4096 lados en el plano correspondiente.
+
+Cada proyección de Manifold se resta del área aún libre en orden de montaje
+del modelo, después del disco. Para desglosar una pieza se agrupan las caras
+orientadas hacia los rayos según la altura de su centroide en zonas de
+hombro, rosca, marco, apoyo o nervios. Es una atribución por zonas de la
+sombra ya calculada. Las áreas compartidas se asignan una sola vez. Una
+celda partida en varios fragmentos visibles sigue contando como una abertura.
+
+El porcentaje principal usa el área del polígono de recorte del panal.
+La pérdida adicional se divide por el área que deja pasar el panal aislado
+al mismo ángulo, siempre que sea positiva. El porcentaje relativo al visor
+usa el área del círculo de abertura indicado por el usuario.
+
+La vista inicia un worker independiente bajo demanda. La curva toma 17
+muestras hasta el límite geométrico de la diagonal máxima del hexágono,
+`atan(2s / (√3·H))`. La incidencia seleccionada se calcula por separado.
+Cambiar de vista, de modelo o de dirección cancela el trabajo anterior.
+Las transformaciones de inspección no se serializan.
 
 ## Contornos de presentación
 

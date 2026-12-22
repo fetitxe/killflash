@@ -6,7 +6,8 @@ import { AXES, conflict, createDrafts, matrixDefaults, resolveMatrix } from '../
 import { serializeConfig, validateConfig, toEditorConfig } from '../src/config.js';
 import { generateAssembly } from '../src/assembly.js';
 import { encodeSTL } from '../src/stl.js';
-import { validateMesh } from '../src/geometry.js';
+import { validateMesh, polygonArea } from '../src/geometry.js';
+import { opticalInput, createOpticalAudit } from '../src/optics.js';
 import { localizeModel, packageNotes, summaryLines } from '../src/model-text.js';
 import { setLanguage } from '../src/i18n.js';
 import { measurementPlanes } from '../src/measurement-guide.js';
@@ -72,6 +73,36 @@ function checkTravel(model, axes) {
   } finally { for (const s of allocated.reverse()) s.delete(); }
 }
 
+// Independent axial check using the model's original solid projections.
+function checkOptics(model, axes) {
+  const audit = createOpticalAudit(wasm, opticalInput(model));
+  const handles = [], own = obj => { handles.push(obj); return obj; };
+  const n = model.parameters.segments;
+  const close = (a, b) => assert.ok(Math.abs(a - b) < 0.002, JSON.stringify({ axes, a, b }));
+  try {
+    let hole = own(wasm.CrossSection.circle(model.grid.radius, n));
+    for (const piece of model.components) {
+      const projection = own(new wasm.CrossSection(piece.plan, 'Positive'));
+      hole = own(hole.subtract(projection));
+    }
+    if (model.reference) hole = own(hole.intersect(own(wasm.CrossSection.circle(model.reference.innerRadius, 8192))));
+    const normal = audit.measure();
+    close(normal.net, hole.area());
+    close(normal.open, normal.angular);
+    assert.equal(normal.total, model.stats.cells);
+    assert.ok(normal.open > 0 && normal.open <= normal.aperture);
+    const oblique = audit.measure({ angle: 9, azimuth: 37, radial: 100, axial: 100, direction: 121 });
+    for (const r of [normal, oblique]) {
+      assert.ok(r.hidden >= 0 && r.hidden <= r.total && r.hidden >= r.gridHidden);
+      assert.ok(r.net >= 0 && r.net <= r.angular && r.angular <= r.open);
+      close(r.net, r.visible.reduce((s, poly) => s + polygonArea(poly), 0));
+      close(r.angular, r.cells.reduce((s, poly) => s + polygonArea(poly), 0));
+      close(r.extra, r.losses.reduce((s, loss) => s + loss.area, 0));
+      for (const { key } of r.losses) for (const lang of ['es', 'en']) assert.ok(dictionaries[lang]['opt.' + key], key);
+    }
+  } finally { audit.dispose(); for (const h of handles.reverse()) h.delete(); }
+}
+
 test('all supported presets produce the expected printable solids and fit samples after JSON import', () => {
   let presets = 0, files = 0, pairs = 0, press = 0, moving = 0;
   for (const axes of combinations) {
@@ -83,6 +114,7 @@ test('all supported presets produce the expected printable solids and fit sample
     }
     const example = roundTrip(matrixDefaults(resolved));
     const model = generateAssembly(wasm, toEditorConfig(example).config);
+    checkOptics(model, axes);
     const p = model.parameters, planes = measurementPlanes(p);
     const { items } = sectionDimensions(model);
     for (const lang of ['es', 'en']) {

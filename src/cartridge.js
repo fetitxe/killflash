@@ -118,6 +118,7 @@ export function buildCartridge(wasm, d, { own, cross, revolve, buildBody, subtra
   const diameter = d.thread ? enclosingDiameter(components)
     : Math.max(2 * d.bodyRadius, ...components.map(c => c.bounds.max[0] - c.bounds.min[0]));
   return { parameters: p, components, coupons, reference,
+    grid: { holes: section.holes, partial: section.partialCells, radius: section.p.innerRadius },
     stats: { diameter, height: p.height, mountLength: p.mountLength,
       totalLength: d.maxZ - minZ, minZ, maxZ: d.maxZ, cells: section.holes.length,
       closedResiduals: section.closedResiduals, volume: components.reduce((sum, c) => sum + c.volume, 0),

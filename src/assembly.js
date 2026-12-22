@@ -163,7 +163,9 @@ export function generateAssembly(wasm, input) {
     const diameter = d.thread ? enclosingDiameter(components)
       : Math.max(...components.flatMap(c => [c.bounds.max[0] - c.bounds.min[0], c.bounds.max[1] - c.bounds.min[1]]));
     const minZ = Math.min(...components.map(c => c.bounds.min[2])), maxZ = Math.max(...components.map(c => c.bounds.max[2]));
-    return auditAssembly(wasm, d, { parameters: p, components, coupons, stats: { diameter, height: p.height, mountLength: p.mountLength,
+    return auditAssembly(wasm, d, { parameters: p, components, coupons,
+      grid: { holes: section.holes, partial: section.partialCells, radius: section.p.innerRadius },
+      stats: { diameter, height: p.height, mountLength: p.mountLength,
       totalLength: maxZ - minZ, minZ, maxZ, cells: section.holes.length, closedResiduals: section.closedResiduals,
       volume: components.reduce((s, c) => s + c.volume, 0), triangles: components.reduce((s, c) => s + c.triangles, 0) },
       dimensions: { mode: MODES[p.mode], lens: d.lens, fitEntrance: d.fitEntrance, fitEnd: d.fitEnd, thread: d.thread, oRings: d.oRings,

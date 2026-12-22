@@ -7,7 +7,7 @@ import { assemblyItems, displacement } from './assembly-view.js';
 
 const $ = id => document.getElementById(id);
 
-export function createInspector(form, focus) {
+export function createInspector(form, focus, onOpen) {
   const panel = $('preview'), tab = $('inspect'), tools = $('section-tools');
   const choice = $('dimension-choice'), edit = $('dimension-edit'), zoom = $('dimension-zoom');
   const plot = $('longitudinal'), badge = $('dimension-value');
@@ -60,6 +60,7 @@ export function createInspector(form, focus) {
   $('motion-reset').addEventListener('click', move);
 
   function selectView(open) {
+    if (open) onOpen();
     tools.hidden = !open;
     panel.classList.toggle('inspecting', open);
     panel.classList.toggle('showing-conflict', open && !$('comparison').hidden);
@@ -334,7 +335,7 @@ export function createInspector(form, focus) {
   function compare() {
     $('comparison').hidden = false;
     $('model-state').parentElement.dataset.conflictTitle = t('diag.error');
-    if (follow || !tools.hidden) selectView(true);
+    if (follow || !tools.hidden || panel.classList.contains('optical')) selectView(true);
   }
   function select(id) {
     setAudit(false);

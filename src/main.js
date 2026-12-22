@@ -4,6 +4,8 @@ import './brand.css';
 import './form.css';
 import './inspector.css';
 import './assistance.css';
+import './optical.css';
+import { createOpticalView } from './optical-view.js';
 import { createAssistance } from './assistance-ui.js';
 import { describeConflict } from './diagnostics.js';
 import { assess, planCorrections } from './prediction.js';
@@ -36,7 +38,8 @@ let current = matrixDefaults(), viewer, worker, lastModel, displayedModel, reque
 let visibleModel, lastEditedField, currentError, currentNotice;
 let stateKey = 'state.preparing', statusText = { key: 'status.initializing' };
 const fmt = formatNumber;
-const inspector = createInspector(form, feedback.focus);
+const inspector = createInspector(form, feedback.focus, () => optics.close());
+const optics = createOpticalView(inspector);
 const assistance = createAssistance(form, inspector, feedback.focus, applyCorrection);
 const assessDraft = () => assess(readControls(form));
 let lastValid, undo, editing, applying = false;
@@ -132,7 +135,7 @@ function enableFallback(reason = 'view.fallback') {
   $('webgl-error').dataset.i18n = reason; $('webgl-error').textContent = t(reason);
   document.querySelectorAll('[data-view]').forEach(b => {
     b.disabled = b.dataset.view !== 'top';
-    b.setAttribute('aria-pressed', String(!b.disabled && $('section-tools').hidden));
+    b.setAttribute('aria-pressed', String(!b.disabled && $('section-tools').hidden && $('optical-tools').hidden));
   });
   $('edges').disabled = true; $('wireframe').disabled = true; $('show-clamp').disabled = true;
   const help = document.querySelector('.viewer-bottom > span'); help.dataset.i18n = 'view.planHelp'; help.textContent = t('view.planHelp');
@@ -152,6 +155,7 @@ function showModel() {
   try { viewer.setMesh(visibleModel); viewer.setOptions(viewOptions()); }
   catch (error) { console.warn(error); enableFallback(); }
   inspector.update(visibleModel, pieces === data.coupons);
+  optics.update(visibleModel, pieces === data.coupons);
 }
 function invalidate() {
   requestID++; clearTimeout(timeout); clearTimeout(debounce); worker?.terminate(); worker = null;
@@ -161,6 +165,7 @@ function invalidate() {
   for (const key of ['oRingID', 'oRingSecondID', 'oRingPosition', 'oRingSecondPosition']) $(key).placeholder = t('controls.auto');
   setState('state.pending');
   inspector.invalidate();
+  optics.invalidate();
   assistance.invalidate();
   $('results').classList.add('pending');
   $('preview').classList.add('pending');
@@ -307,11 +312,13 @@ $('language').addEventListener('change', event => {
   if (currentNotice) $('import-notice').textContent = t(currentNotice.key, currentNotice.params);
   viewer.refreshLabels();
   inspector.translate();
+  optics.translate();
   if (undo) undoButton.textContent = t('predict.undo');
   assistance.refresh();
 });
 
 document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => {
+  optics.close();
   inspector.close();
   document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b === button))); viewer.setView(button.dataset.view);
 }));

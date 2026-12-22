@@ -441,6 +441,46 @@ Los mm³ de interferencia miden el volumen común antes de deformar las piezas.
 Si hay un solape indebido o el paso del cartucho está bloqueado, se detiene
 la generación. La lente solo se comprueba si indicas su posición.
 
+### Paso óptico
+
+Selecciona **Paso óptico** para ver el modelo completo desde el frente.
+Empieza con **Incidencia** a 0° y alterna **Solo panal** y **Conjunto**.
+El porcentaje principal usa siempre la misma superficie de referencia, el
+interior del marco antes de descontar los tabiques. Así puedes comparar
+ambas vistas aunque el reborde del visor sea más estrecho que el panal.
+
+| Color | Interpretación |
+|---|---|
+| Blanco | Paso abierto en la dirección elegida. |
+| Carbón | Tabiques y material que cierra huecos perimetrales. |
+| Gris | Parte de las aberturas tapada por la profundidad de las celdas al inclinar los rayos. |
+| Rojo óxido | Recorte adicional de las piezas y del reborde del visor si se ha definido. |
+| Oliva | Límite del panal y flecha de orientación. El trazo discontinuo indica la abertura del visor cuando se conoce. |
+
+**Incidencia** mide la inclinación respecto al eje. **Orientación** indica
+hacia dónde avanza el rayo al acercarse al visor, con 0° a la derecha y 90°
+hacia arriba. **Paso según la incidencia** compara las dos curvas para esa
+orientación. Los puntos representan muestras y las líneas los unen.
+
+En **Áreas y obstrucciones** se indica cuánto recorta cada zona. Por ejemplo,
+en el acople exterior cilíndrico de dos piezas con las medidas iniciales,
+el panal deja 725,58 mm² abiertos a 0°. El reborde de abertura Ø33 mm
+reduce el paso a 596,53 mm². Se pierde un 17,79 % del área abierta del panal.
+Los 596,53 mm² equivalen a un 69,75 % de la abertura del visor.
+
+En **Conjunto → Desplazar cartucho** puedes combinar la distancia radial,
+su dirección y el recorrido axial dentro de las holguras disponibles.
+El mapa sigue al panal. La diferencia se calcula frente a la posición
+nominal para la misma dirección de los rayos. **Restablecer vista** devuelve
+los controles a cero. La inspección deja intactos el JSON y los STL.
+
+El cálculo utiliza las piezas en posición de montaje y, cuando se conoce,
+la abertura de la cara de apoyo del visor. El diámetro de montaje por sí
+solo no indica la abertura de la lente. La gráfica no permite deducir
+luminosidad, campo de visión ni ausencia de viñeteo.
+
+### Vista 3D y descargas
+
 Arrastra para girar y usa la rueda o un gesto de pinza para acercar. Las vistas
 Planta y Alzado facilitan comprobar la forma. Puedes ocultar componentes o
 ver las piezas separadas; estas opciones cambian la vista. Los STL mantienen las

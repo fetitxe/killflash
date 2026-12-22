@@ -21,6 +21,11 @@ puedes elegir una corrección comprobada o deshacer la última edición numéric
 En **Cotas → Ensamblaje** puedes revisar los ajustes y desplazar el cartucho
 en la sección. **Dimensiones del conjunto** muestra los solapes entre piezas
 del modelo y de la probeta por separado.
+
+**Paso óptico** compara el área abierta del panal con la del conjunto.
+Elige la incidencia y la orientación de los rayos para localizar las
+obstrucciones y consultar la curva angular. Las áreas son geométricas.
+
 El editor importa
 configuraciones v1–v5 y las guarda en JSON v5.
 

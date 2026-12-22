@@ -69,7 +69,7 @@ export function createSection(input) {
     p.innerRadius = input.openingRadius;
   }
   const outer = [], limits = [], holes = [];
-  let closedResiduals = 0;
+  let closedResiduals = 0, partialCells = 0;
   for (let i = 0; i < p.segments; i++) {
     const a = 2 * Math.PI * i / p.segments;
     const b = 2 * Math.PI * (i + 0.5) / p.segments;
@@ -94,13 +94,16 @@ export function createSection(input) {
       if (clipped.length >= 3 && polygonArea(clipped) > 1e-8) {
         const partial = polygonArea(clipped) < polygonArea(hex) - 1e-7;
         if (partial && input.perimeterPolicy === 'close' && minimumWidth(clipped) < input.residualWidth) closedResiduals++;
-        else holes.push(clipped);
+        else {
+          if (partial) partialCells++;
+          holes.push(clipped);
+        }
       }
       if (holes.length > MAX_CELLS) throw new ParameterError('error.cellsLimit', ['hexSize', 'diameter', 'wall'], { limit: MAX_CELLS });
     }
   }
   if (!holes.length) throw new ParameterError('error.noApertures', ['hexSize', 'opticalDiameter', 'rim']);
-  return { p, outer, holes, closedResiduals };
+  return { p, outer, holes, closedResiduals, partialCells };
 }
 
 /** Minimum caliper width of a convex aperture, in mm; not an area heuristic. */

@@ -3,7 +3,7 @@ import { validateParameters } from './geometry.js';
 import { automaticMark } from './branding.js';
 import { extendedRing } from './designs.js';
 import { plugBearings } from './cartridge-config.js';
-import { checkEntry, sleeveLimits } from './mount-checks.js';
+import { checkEntry, faceLimit, lensDatum, sleeveLimits } from './mount-checks.js';
 import { femaleDepth } from './thread.js';
 import { entryChamfer, mountProfile } from './mount-profile.js';
 import { solveSleeveRibs, withRibs } from './sleeve-ribs.js';
@@ -58,7 +58,7 @@ export function solveCartridge(p) {
   check(p, 'diameter hexSize wall height mountLength skirt cartridgeOverlap');
   if (!recessed) check(p, 'cartridgeBodyWall');
   if (cone) check(p, 'diameterEnd');
-  const faceDiameter = (cone ? p.diameterEnd : p.diameter) - 2 * femaleDepth(p);
+  const faceDiameter = faceLimit(p);
   if (insert && !visor) check(p, 'flangeWidth');
   if (!sleeve) check(p, 'clearance', 'nonnegative');
   check(p, 'gridStandOff cartridgeClearance cartridgeAxialPlay', 'nonnegative');
@@ -133,7 +133,7 @@ export function solveCartridge(p) {
   if (!visor && extended && supportRadius > inner + 1e-8)
     fail('error.seatOpening', [p.openingMode === 'custom' ? 'opticalDiameter' : 'cartridgeRim', 'cartDiameter', 'diameter']);
   const bearings = visor ? {} : plugBearings(p, c, { cartridgeRadius, drift, supportRadius, plugRadius, bodyRadius: outer });
-  const supportZ = recessed ? rear : p.calculation === 'legacy' ? (visor ? -p.cartridgeAxialPlay / 2 : -p.cartridgeSeat) : 0;
+  const supportZ = lensDatum(p);
   const seatTop = visor ? supportZ : supportZ + p.cartridgeSeat;
   const ringStart = visor ? supportZ + p.cartridgeAxialPlay / 2 : seatTop, gridStart = ringStart + p.gridStandOff;
   if (p.gridStandOff > 0 && Math.fround(gridStart) === Math.fround(ringStart))

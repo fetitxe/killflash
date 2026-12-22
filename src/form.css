@@ -96,8 +96,58 @@
   margin: 0;
   padding: 6px 0;
 }
-.measurement-guide { margin: 6px 0 0; }
-.measurement-guide figcaption { font-size: 12px; }
+.measurement-guide { margin: 6px 0 0; font-size: 12px; line-height: 1.48; overflow-wrap: anywhere; }
+.measurement-guide figcaption { font-size: 11px; margin-top: 8px; color: var(--alpha-muted); }
+.measure-title { display: block; font-size: 13px; font-weight: 650; }
+.measure-divider { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.measure-note, .measure-result, .measure-warning { margin: 7px 0 0; }
+.measure-result { color: var(--accent); font-weight: 650; }
+.measure-warning {
+  display: grid;
+  place-items: center;
+  color: var(--alpha-oxide);
+  max-width: 332px;
+  margin: 8px auto;
+  text-align: center;
+}
+.measure-drawing { position: relative; max-width: 332px; margin: 8px auto; }
+.measure-drawing svg { display: block; width: 100%; height: auto; overflow: visible; }
+.measure-drawing path, .measure-drawing circle {
+  fill: none;
+  stroke: var(--alpha-carbon);
+  stroke-linejoin: round;
+  stroke-width: 1.25;
+}
+.measure-drawing .material { fill: var(--alpha-accent-halo); }
+.measure-drawing .bore { fill: var(--alpha-mineral); }
+.measure-drawing .outline { stroke-width: 1.4; }
+.measure-drawing .surface { stroke-width: 2.4; }
+.measure-drawing .face { fill: var(--alpha-oxide); fill-opacity: .38; stroke: var(--alpha-oxide); }
+.measure-drawing .axis { stroke: var(--alpha-line); stroke-dasharray: 9 3 2 3; }
+.measure-drawing .extension { stroke: var(--accent); stroke-width: .8; }
+.measure-drawing .dimension { stroke: var(--accent); stroke-width: 1.6; }
+.measure-drawing .nominal { stroke: var(--alpha-muted); stroke-dasharray: 4 3; stroke-width: 1.6; }
+.measure-drawing .datum { stroke: var(--alpha-oxide); stroke-dasharray: 4 3; }
+.measure-drawing .bearing { stroke: var(--alpha-oxide); stroke-width: 4; }
+.measure-label { font-size: 13px; font-weight: 550; fill: var(--alpha-carbon); }
+.measure-key {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--alpha-surface);
+  font-size: 13px;
+  font-weight: 700;
+  min-width: 30px;
+  padding: 0 5px;
+  height: 26px;
+  line-height: 1;
+}
+.measure-key::before { content: ""; position: absolute; inset: -5px -2px; }
+.measure-key:hover, .measure-key:focus-visible { background: var(--alpha-carbon); }
+.measure-key:focus-visible { outline-offset: 1px; }
+#parameters [data-field]:has(> input[type=number]:focus) > label { color: var(--accent); }
 .advanced-options { margin: 0; padding: 0; }
 .advanced-options > summary {
   display: grid;

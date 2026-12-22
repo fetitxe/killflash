@@ -20,7 +20,9 @@ export function createValidationFeedback(form, panel, status, actions) {
     input.focus({ preventScroll: true });
     const wrapper = input.closest('[data-field]') || input;
     const rect = wrapper.getBoundingClientRect();
-    const margin = (parseFloat(getComputedStyle(panel).top) || 0) + panel.offsetHeight + 16;
+    const margin = panel.classList.contains('error')
+      ? (parseFloat(getComputedStyle(panel).top) || 0) + panel.offsetHeight + 16
+      : (parseFloat(getComputedStyle(wrapper).scrollMarginTop) || 0) + 16;
     if (rect.top < margin || rect.bottom > window.innerHeight - 20) {
       window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - margin), behavior: 'instant' });
     }
@@ -64,5 +66,5 @@ export function createValidationFeedback(form, panel, status, actions) {
       else { status.focus({ preventScroll: true }); panel.scrollIntoView({ block: 'start' }); }
     }
   }
-  return { clear, show };
+  return { clear, show, focus };
 }

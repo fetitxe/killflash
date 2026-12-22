@@ -17,28 +17,33 @@ Elige el montaje según la superficie que recibirá la pieza:
 | Cartucho retenido por el visor, dos piezas | Diámetro de montaje y límites de la superficie de apoyo | El cuerpo y el aro apoyan en zonas distintas de la cara frontal exterior o del escalón interior. |
 | Cartucho con tapón a presión, tres piezas | Diámetro del alojamiento interior o de la superficie exterior | Asiento y tapón del propio cuerpo retienen el cartucho. |
 
-Las referencias del esquema se repiten en las etiquetas del formulario:
-**A**, diámetro de montaje del visor: interior del alojamiento para inserto,
-exterior del visor para acople exterior. **B** y **C** son, respectivamente, los
-límites exterior e interior de la cara rígida de apoyo en dos piezas.
-Si el apoyo llega hasta A (A2 en cono), elige esa opción. En una falda
-roscada se usa el diámetro menor de la rosca del visor. Si un bisel
-o escalón reduce la cara plana, define B por separado. C requiere una medida
-real; su valor inicial de 33 mm es un ejemplo para mostrar un conjunto válido.
-Son medidas del visor antes de aplicar ajustes, no diámetros de las piezas impresas.
-La primera selección de cada modelo carga valores de ejemplo y genera una vista
-válida. Sustituye las medidas del visor por las tuyas antes de preparar la impresión.
+Abre **Dónde medir** y pulsa una letra para ir al campo correspondiente.
+Los esquemas indican dónde medir y se dibujan sin escala. Cambia las medidas
+de ejemplo por las de tu visor antes de imprimir.
 
-Para un cono, **A1** y **A2** son los diámetros de entrada y fondo del tramo
-nominal **L**. El esquema identifica ambos extremos y refleja el sentido de la
-conicidad, sin representar la escala. Con un tope dentro del tramo, comprueba
-qué parte de L estará realmente en contacto con el visor. Con tope, las cotas
-se identifican como nominales y el tramo prolongado aparece discontinuo: no
-introduzcas sin más el diámetro de la cara frontal como A1 o A2. El resumen
-calcula el diámetro del perfil en el plano del tope P para contrastarlo con el visor.
-En el inserto, la entrada del alojamiento es la boca del visor.
-en los acoples exteriores, la entrada es el extremo libre de la falda.
-La misma holgura diametral se aplica en ambos extremos.
+- **A** es el diámetro del visor en un montaje cilíndrico, antes de aplicar
+  holguras. Con **L = 0** entra el propio aro del panal.
+- En un cono, los dos diámetros están separados por la longitud axial **L**.
+  En un inserto mide **A1** en la boca del alojamiento y **A2** hacia dentro,
+  a la altura de la punta o del escalón. En un acople exterior mide **A1**
+  en la boca trasera de la falda y **A2** hacia el frente del visor.
+- Si hay tope, mide **P** desde la trasera del panal hasta la cara que apoya
+  en el visor. El tramo que encaja mide **L − P**. En un cono prolonga el
+  perfil hasta el panal siguiendo la línea discontinua para obtener **A1**
+  en el inserto o **A2** en el exterior. Contrasta el diámetro que aparece
+  en el tope con el que midas allí.
+- Si el visor retiene el cartucho, **C** es la abertura de la cara plana
+  frontal o del escalón interior. Mide **B** en su borde exterior si termina
+  antes de la pared. Si llega hasta la pared, se calcula a partir de A o A2.
+  En una falda roscada el límite es el diámetro menor de la rosca del visor.
+
+Los detalles de cada apartado muestran las demás medidas aplicables.
+En una rosca mide el paso axial **T**, la altura radial **h**, el ancho **F**
+del plano de diámetro mayor y el ángulo **α** entre flancos. Para una junta,
+mide en reposo el diámetro interior **J** y el diámetro del cordón **d**.
+En un cono con dos juntas, **J1** y **J2** pueden diferir. **W** es el ancho
+axial de la banda de abrazadera. Mide **R** desde el plano indicado hasta la
+lente, hacia atrás. Deja el campo en blanco si desconoces su posición.
 
 ## 2. Configura la pieza
 

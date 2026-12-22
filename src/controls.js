@@ -3,7 +3,7 @@ import { validateConfig } from './config.js';
 import { threaded } from './thread.js';
 import { AXES, conflict } from './matrix.js';
 import { extendedRing, fullLengthCoupon } from './designs.js';
-import { updateMeasurementGuide } from './measurement-guide.js';
+import { createMeasurementGuides, updateMeasurementGuides } from './measurement-guide.js';
 import { fieldPresentation, groupLabel, groupSummary } from './field-text.js';
 import { withORings, needsRingStop } from './o-ring.js';
 import { crestFit, withRibs } from './sleeve-ribs.js';
@@ -168,8 +168,8 @@ export function renderControls(form, p) {
     section => [section.dataset.controlGroup, section.open]));
   const previous = states.get(form)?.parameters;
   const sameGuide = previous && ['position', 'shape', 'construction', 'retention'].every(k => previous[k] === p[k]);
-  const showGuide = sameGuide ? form.querySelector('.measure-help').open
-    : p.shape === 'cone' || visor(p) || threaded(p) || (p.mode === 'insert' && plug(p));
+  const showGuide = sameGuide ? form.querySelector('[data-measure-group="group.diameter"]').open
+    : p.shape === 'cone' || visor(p) || threaded(p) || p.stop !== 'none' || (p.mode === 'insert' && plug(p));
   const groups = groupsFor(p);
   states.set(form, { parameters: p, groups }); form.replaceChildren(); form.noValidate = true;
   for (const [title, fields, advanced] of groups) {
@@ -257,11 +257,7 @@ export function renderControls(form, p) {
   const description = document.createElement('p'); description.id = 'matrix-help'; description.className = 'matrix-help';
   form.firstElementChild.append(description);
   for (const input of form.firstElementChild.querySelectorAll('input,select')) input.setAttribute('aria-describedby', description.id);
-  const guide = document.createElement('figure'); guide.id = 'measurement-guide'; guide.className = 'measurement-guide';
-  const details = document.createElement('details');
-  details.className = 'measure-help'; details.open = showGuide;
-  details.append(document.createElement('summary'), guide);
-  form.querySelector('[data-control-group="group.diameter"] legend').after(details);
+  createMeasurementGuides(form, showGuide);
   const actions = document.createElement('div'); actions.className = 'form-actions';
   const reset = document.createElement('button'); reset.type = 'button'; reset.id = 'reset-parameters'; reset.className = 'secondary'; reset.textContent = t('controls.reset');
   const submit = document.createElement('button'); submit.type = 'submit'; submit.className = 'primary'; submit.textContent = t('controls.update');
@@ -291,7 +287,8 @@ function updateMatrix(form, p) {
       option.disabled = !!reason && option.value !== p[field];
       option.title = option.disabled ? t(reason) : '';
       if (option.disabled && !(reason === 'error.cartridgeAxes' && needsRingStop({ ...p, stop: 'none' }) && withORings(p)))
-        notes.add(field === 'stop' ? 'hint.removeRings' : reason);
+        notes.add(field === 'stop' ? 'hint.removeRings'
+          : reason === 'error.cartridgeAxes' && !detachable(p) ? 'hint.forCartridge' : reason);
     }
   }
   const help = form.querySelector('#matrix-help');
@@ -340,7 +337,6 @@ export function updateControls(form, p) {
       group.querySelector('.invalid-setting').textContent = t('controls.fix');
     }
   }
-  form.querySelector('.measure-help summary').textContent = t('controls.measure');
   updateMatrix(form, p);
   if (p.calculation !== 'legacy') form.elements.lensRecess.min = 0;
   for (const option of form.elements.oRingCount.options) {
@@ -350,7 +346,7 @@ export function updateControls(form, p) {
   }
   const flush = form.elements.frontFace.options[0];
   flush.textContent = t(threaded(p) && !insert ? 'option.threadFace' : p.shape === 'cone' ? 'option.frontFaceFlushCone' : 'option.frontFaceFlush');
-  updateMeasurementGuide(form.querySelector('#measurement-guide'), p);
+  updateMeasurementGuides(form, p, FIELDS);
 }
 export function translateControls(form) {
   for (const option of form.querySelectorAll('[data-option-key]')) option.textContent = t(option.dataset.optionKey);

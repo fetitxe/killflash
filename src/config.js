@@ -1,4 +1,4 @@
-import { checkBearing, checkEntry, checkPrecision, lensClearance, seatDiameter } from './mount-checks.js';
+import { checkBearing, checkEntry, checkPrecision, faceLimit, lensClearance, lensDatum, seatDiameter } from './mount-checks.js';
 import { sizeSlots } from './slotted.js';
 import { dimensions as check, ParameterError } from './validation.js';
 import { migrateConfig as migrateLegacy, validateConfig as validateLegacy } from './legacy-config.js';
@@ -150,7 +150,7 @@ export function validateConfig(input) {
   choice(p, 'openingMode', ['auto', 'custom']);
   choice(p, 'frontFace', ['flush', 'measured']);
   if (p.construction === 'visor' && p.frontFace === 'flush')
-    p.visorRimOuter = (p.shape === 'cone' ? p.diameterEnd : p.diameter) - 2 * femaleDepth(p);
+    p.visorRimOuter = faceLimit(p);
   choice(p, 'chamferMode', ['auto', 'custom']); choice(p, 'slotSizing', ['auto', 'custom']);
   choice(p, 'clampSizing', ['auto', 'custom']); choice(p, 'shoulderSizing', ['auto', 'custom']);
   if (p.openingMode === 'custom') check(p, 'opticalDiameter');
@@ -206,7 +206,7 @@ function solveIntegrated(p) {
   if (p.shape === 'cylinder') raw.diameterEnd = p.diameter;
   if (p.perimeterPolicy === 'clip') raw.residualWidth = 0.8;
   raw.lensKnown = p.calculation === 'legacy' && p.lensRecess !== null;
-  const reference = p.stop !== 'none' ? -p.stopPosition : 0;
+  const reference = lensDatum(p);
   raw.lensDistance = p.lensRecess !== null ? p.lensRecess - reference : 15;
   raw.chamfer = entryChamfer(p);
   if (p.mode === 'slotted') sizeSlots(raw);

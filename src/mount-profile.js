@@ -1,11 +1,14 @@
 import { dimensions, ParameterError } from './validation.js';
 
+// A2 is at the tip of an insert or the front of an exterior mount.
+export const opticEnd = p => p.shape === 'cone' ? p.diameterEnd : p.diameter;
+
 // Resolve the functional surface before sizing either a grid or a cartridge.
 // Both solvers use the same end diameters, polygon convention and Z direction.
 export function mountProfile(p, femaleDepth = 0) {
   const isInsert = p.mode === 'insert', flexible = p.mode === 'sleeve';
   let sleeveInnerEntrance, sleeveInnerEnd, sleeveOuterEntrance, sleeveOuterEnd;
-  const end = p.shape === 'cone' ? p.diameterEnd : p.diameter;
+  const end = opticEnd(p);
   let fitEntrance = isInsert ? p.diameter - p.clearance : p.diameter + p.clearance;
   let fitEnd = isInsert ? end - p.clearance : end + p.clearance;
   if (flexible) {

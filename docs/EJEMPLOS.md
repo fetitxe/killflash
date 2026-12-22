@@ -4,7 +4,7 @@ Descarga un JSON de la tabla y ábrelo con «Importar configuración JSON» en l
 aplicación. Las medidas están en milímetros. Los ejemplos muestran apoyos,
 pestañas, rebajes y cartuchos con separación axial.
 
-| Montaje | Cilíndrico | Cónico | Acople L | Rejilla H | Marco F | Longitud total | Piezas |
+| Montaje | Cilíndrico | Cónico | Acople L | Rejilla H | Marco frontal | Longitud total | Piezas |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Inserto con reborde | [JSON](../examples/v2/insert_cylinder.json) | [JSON](../examples/v2/insert_cone.json) | 12 | 8 | 1 | 21 | 1 |
 | Exterior con hombro | [JSON](../examples/v2/outer_cylinder.json) | [JSON](../examples/v2/outer_cone.json) | 14 | 8 | 1 | 23 | 1 |
@@ -107,7 +107,7 @@ reproducibles para explorar la construcción, no medidas verificadas en un visor
 
 | Construcción | Configuración | Medidas particulares | Longitud total |
 | --- | --- | --- | ---: |
-| Cuerpo + cartucho retenido por visor | [JSON](../examples/v3/cartridge_visor.json) | Reborde rígido medido Ø interior 33 y exterior 40; labio frontal F=1. | 18,2 |
+| Cuerpo + cartucho retenido por visor | [JSON](../examples/v3/cartridge_visor.json) | Reborde rígido medido Ø interior 33 y exterior 40; labio frontal de 1 mm. | 18,2 |
 | Cuerpo + cartucho + tapón a presión | [JSON](../examples/v3/cartridge_retainer.json) | Asiento 1; inserción del tapón 3; cabeza 0,8; interferencia diametral 0,1; chaflán 0,3. | 22 |
 
 Comprueba primero la probeta de cada conjunto: sustituye el panal por un aro y

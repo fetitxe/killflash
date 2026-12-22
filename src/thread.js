@@ -9,6 +9,11 @@ export const THREAD_DEFAULTS = Object.freeze({
 export const threaded = p => p.retention === 'threaded';
 export const femaleDepth = p => threaded(p) && p.mode === 'outer' ? p.threadDepth : 0;
 
+export function threadSection(p) {
+  const flank = p.threadDepth * Math.tan(p.threadAngle * Math.PI / 360);
+  return { flank, lowFlat: p.threadPitch - p.threadFlat - 2 * flank };
+}
+
 // The measurable crests of the optic are the roots of the mating part.
 // Define the V in axial section after removing the slope of the reference cone.
 export function solveThread(p) {
@@ -22,8 +27,7 @@ export function solveThread(p) {
   if (!['left', 'right'].includes(p.threadHand)) throw new ParameterError('error.choice', ['threadHand'], { field: 'threadHand' });
   if (!Number.isSafeInteger(p.threadStarts) || p.threadStarts < 1)
     throw new ParameterError('error.threadStarts', ['threadStarts']);
-  const flank = depth * Math.tan(p.threadAngle * Math.PI / 360);
-  const lowFlat = pitch - p.threadFlat - 2 * flank;
+  const { flank, lowFlat } = threadSection(p);
   if (p.threadAngle >= 180 || !(lowFlat > 0))
     throw new ParameterError('error.threadProfile', ['threadFlat', 'threadPitch', 'threadDepth', 'threadAngle']);
   if (p.clearance >= 2 * depth) throw new ParameterError('error.threadPlay', ['clearance', 'threadDepth']);

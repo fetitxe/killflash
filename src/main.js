@@ -177,6 +177,12 @@ form.addEventListener('input', event => {
 });
 form.addEventListener('submit', event => { event.preventDefault(); regenerate({ focusErrors: true }); });
 form.addEventListener('click', event => {
+  const field = event.target.closest('[data-measurement]')?.dataset.measurement;
+  if (field) {
+    const input = form.elements.namedItem(field);
+    if (input && !input.disabled) feedback.focus(input);
+    return;
+  }
   if (event.target.id === 'reset-parameters') {
     loadDraft(drafts.reset(current)); regenerate();
   }

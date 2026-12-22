@@ -44,13 +44,13 @@ pueden impedir generar geometrías extremas.
 | --- | --- | --- |
 | `shape` | `cylinder`, `cone` | Superficie cilíndrica o cónica. |
 | `diameter` | > 0 | A en cilindro, A1 en cono. Diámetro del visor: interior en inserto, exterior en los demás. |
-| `diameterEnd` | > 0 | A2: diámetro del visor en el fondo del tramo cónico L; en cilindro se usa `diameter`. |
+| `diameterEnd` | > 0 | A2 en el extremo de inserción o en el frente del acople exterior, a L de A1. En cilindro se usa `diameter`. |
 | `clearance` | ≥ 0 | Se resta en inserto y se suma en exterior rígido o ranurado. |
 | `hexSize` | > 0 | Abertura hexagonal entre caras. |
 | `wall` | > 0 | Espesor normal entre celdas. |
 | `height` | > 0 | Profundidad de la rejilla, H. |
 | `rim` | > 0 | Espesor radial nominal del marco, antes de rebajes locales. |
-| `frameDepth` | ≥ 0 | Espesor axial adicional del marco frontal, F. |
+| `frameDepth` | ≥ 0 | Espesor axial adicional del marco frontal. |
 | `opticalDiameter` | > 0 | Con `openingMode: custom` define el diámetro del panal entre caras en `extendedRing` y el paso óptico en los demás modelos. |
 | `rotation` | Ángulo finito | Rotación del patrón de celdas. |
 | `segments` | 96, 192, 384 | Segmentos del contorno circular. |
@@ -58,7 +58,7 @@ pueden impedir generar geometrías extremas.
 | `skirt` | > 0 | Pared radial del acople antes de rebajes. Mínimo en el inserto con cartucho retenido por el visor. |
 | `chamfer` | ≥ 0 | Alivio radial y longitud axial de entrada. |
 | `stop` | `none`, `flange`, `shoulder` | Sin apoyo, reborde de inserto u hombro de exterior. |
-| `stopPosition` | 0 < P < L | Distancia desde Z=0 hacia la cara trasera del apoyo. |
+| `stopPosition` | 0 < P < L | P desde la trasera del panal hasta la cara del tope que mira al visor. El tramo de encaje mide L − P. |
 | `stopThickness` | 0 < espesor ≤ P | Espesor axial del apoyo; ≤`stopPosition`. |
 | `stopOpening` | > 0 | Paso libre del hombro. |
 | `flangeWidth` | > 0 | Proyección radial del reborde. En el inserto con tapón controla el ensanche del cuerpo en la boca. |
@@ -78,9 +78,9 @@ pueden impedir generar geometrías extremas.
 | `slotLength` | > radio terminal | Longitud total de ranura, incluida la terminación. |
 | `bridge` | > 0 | Longitud mínima de raíz continua junto a la rejilla. |
 | `clampPosition` | ≥ 0 | Inicio de la banda de abrazadera desde el extremo libre. |
-| `clampWidth` | > 0 | Anchura axial de esa banda. |
+| `clampWidth` | > 0 | W, anchura axial de esa banda. |
 | `clampRecess` | 0 ≤ rebaje < espesor de falda | Rebaje radial de la banda; cero lo desactiva. |
-| `lensRecess` | `null` o ≥ 0 | Lente opcional: referencia indicada por el modelo (cara de apoyo, trasera del asiento o trasera del panal), positiva hacia atrás. Referencias antiguas pueden conservar valores negativos. |
+| `lensRecess` | `null` o ≥ 0 | R, distancia axial a la lente desde la referencia indicada por el modelo (cara de apoyo, trasera del asiento o trasera del panal), positiva hacia atrás. Referencias antiguas pueden conservar valores negativos. |
 | `perimeterPolicy` | `clip`, `close` | Recortar huecos perimetrales o rellenar residuos pequeños. |
 | `residualWidth` | ≥ 0 | Anchura mínima de huecos parciales en modo `close`. |
 | `couponLength` | > 0 | Longitud solicitada para una probeta cilíndrica sencilla. |
@@ -94,10 +94,10 @@ El modelo liso los omite. La probeta con nervios ignora `couponLength`.
 
 | Clave del grupo `thread` | Medida |
 | --- | --- |
-| `threadPitch` | Paso axial entre crestas consecutivas, positivo en mm. |
+| `threadPitch` | T, paso axial entre crestas consecutivas, positivo en mm. |
 | `threadDepth` | Altura radial positiva h en mm. La holgura diametral c cumple 0 ≤ c < 2h. |
-| `threadAngle` | Ángulo incluido de la V antes de aplicar la conicidad, mayor de 0° y menor de 180°. |
-| `threadFlat` | Ancho axial positivo en mm del plano de diámetro mayor. El plano de diámetro menor también debe conservar anchura positiva. |
+| `threadAngle` | α, ángulo incluido de la V antes de aplicar la conicidad, mayor de 0° y menor de 180°. |
+| `threadFlat` | F, ancho axial positivo en mm del plano de diámetro mayor. El plano de diámetro menor también debe conservar anchura positiva. |
 | `threadHand` | `right` a derechas o `left` a izquierdas. |
 | `threadStarts` | Número entero positivo de entradas. El avance por vuelta es el paso multiplicado por las entradas. |
 | `threadRunout` | Transición axial positiva en mm en cada extremo del filete. |
@@ -170,9 +170,9 @@ Con juntas se ignora `couponLength`.
 | Clave | Valor | Significado |
 | --- | --- | --- |
 | `oRingCount` | `none`, `one`, `two` | Sin juntas, una o dos con el mismo grosor de cordón. |
-| `oRingID` | mm > 0 o `null` | Ø interior libre de la primera junta y de ambas en un cilindro. |
-| `oRingSecondID` | mm > 0 o `null` | Solo en conos con dos juntas. Ø interior libre de la segunda. |
-| `oRingSection` | mm > 0 | Diámetro del cordón circular en reposo. |
+| `oRingID` | mm > 0 o `null` | J, Ø interior libre. En cilindro se comparte y en cono con dos juntas se identifica como J1. |
+| `oRingSecondID` | mm > 0 o `null` | J2, Ø interior libre de la segunda junta en un cono. |
+| `oRingSection` | mm > 0 | d, diámetro del cordón circular en reposo. |
 | `oRingSqueeze` | 0 < % < 100 | Reducción radial prevista del diámetro del cordón con el visor centrado. |
 | `oRingPosition` | mm > 0 o `null` | Primer centro desde la trasera de la pieza. |
 | `oRingSecondPosition` | mm > 0 o `null` | Segundo centro desde la misma referencia, más cerca del frente. |

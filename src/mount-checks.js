@@ -1,5 +1,16 @@
 import { ParameterError } from './validation.js';
 import { femaleDepth, threaded } from './thread.js';
+import { opticEnd } from './mount-profile.js';
+
+// An externally threaded optic only has a continuous face within its minor diameter.
+export const faceLimit = p => opticEnd(p) - 2 * femaleDepth(p);
+
+export function lensDatum(p) {
+  if (p.construction === 'integral') return p.stop === 'none' ? 0 : -p.stopPosition;
+  if (p.mode === 'insert' && p.construction === 'visor') return -p.mountLength;
+  if (p.calculation !== 'legacy') return 0;
+  return p.construction === 'visor' ? -p.cartridgeAxialPlay / 2 : -p.cartridgeSeat;
+}
 
 // Positive travel runs from the free end (-L) to the bearing plane (-P).
 // A1/A2 are planes of the optic, not diameters of the printed skirt.

@@ -9,6 +9,7 @@ import { encodeSTL } from '../src/stl.js';
 import { validateMesh } from '../src/geometry.js';
 import { localizeModel, packageNotes, summaryLines } from '../src/model-text.js';
 import { setLanguage } from '../src/i18n.js';
+import { measurementPlanes } from '../src/measurement-guide.js';
 
 const wasm = await Module(); wasm.setup();
 const file = path => JSON.parse(fs.readFileSync(path, 'utf8'));
@@ -53,6 +54,22 @@ test('all supported presets produce the expected printable solids and fit sample
     }
     const example = roundTrip(matrixDefaults(resolved));
     const model = generateAssembly(wasm, toEditorConfig(example).config);
+    const p = model.parameters, planes = measurementPlanes(p);
+    const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-5, JSON.stringify({ axes, a, b }));
+    assert.ok(planes.valid);
+    close(planes.rear.z, model.components[0].bounds.min[2]);
+    close(planes.front.z - planes.rear.z, p.mountLength);
+    const shift = p.mode === 'sleeve' ? p.innerFit + 2 * p.sleeveThickness + p.outerFit
+      : p.mode === 'insert' ? -p.clearance : p.clearance;
+    const [first, last] = p.mode === 'insert' ? [planes.front, planes.rear] : [planes.rear, planes.front];
+    close(first.diameter + shift, model.dimensions.fitEntrance);
+    close(last.diameter + shift, model.dimensions.fitEnd);
+    if (axes.construction === 'visor') {
+      assert.ok(planes.face.valid);
+      close(planes.face.z, model.reference.z);
+      close(planes.face.outer, model.reference.outerRadius * 2);
+      close(planes.face.inner, model.reference.innerRadius * 2);
+    } else assert.equal(planes.face, null);
     const ids = ['body'];
     if (axes.construction !== 'integral') ids.push('cartridge');
     if (axes.construction === 'retainer') ids.push('retainer');

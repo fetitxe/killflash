@@ -68,8 +68,8 @@ test('all applicable field names and descriptions resolve in both languages for 
 test('A is always the optic mounting measure; B/C describe its front face, not the printed body',()=>{
  for(const lang of ['es','en']){
   const p=defaultsForDesign('captured'),guide=measurementGuideData(p,lang);
-  assert.deepEqual(guide.measurements.map(m=>[m.symbol,m.field]),[['A','diameter'],['C','visorRimOpening']]);
-  assert.deepEqual(measurementGuideData({...p,frontFace:'measured'},lang).measurements.map(m=>[m.symbol,m.field]),[['A','diameter'],['B','visorRimOuter'],['C','visorRimOpening']]);
+  assert.deepEqual(guide.measurements.map(m=>[m.symbol,m.field]),[['A','diameter'],['L','mountLength'],['C','visorRimOpening']]);
+  assert.deepEqual(measurementGuideData({...p,frontFace:'measured'},lang).measurements.map(m=>[m.symbol,m.field]),[['A','diameter'],['L','mountLength'],['B','visorRimOuter'],['C','visorRimOpening']]);
   const text=fieldPresentation(field('diameter'),p,lang);assert.equal(text.labelKey,'controls.diameterOuter');
   const error=fieldErrorMessage({code:'error.positive',params:{field:'diameter'}},p,FIELDS,lang);
   assert.ok(error.includes(text.label));assert.ok(!error.includes('D ·'));

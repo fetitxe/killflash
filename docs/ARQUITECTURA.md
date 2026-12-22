@@ -59,19 +59,23 @@ proceden de la última generación validada.
 de ajuste. El editor, la validación y la generación comparten ese criterio
 para evitar que una longitud de probeta inactiva bloquee otro montaje.
 
-A identifica el diámetro de montaje del visor antes de aplicar ajustes; A1/A2,
-los extremos de un tramo cónico L. B/C identifican los límites exterior/interior
-de su cara frontal rígida en dos piezas.
-Los esquemas usan los mismos descriptores de campo que las etiquetas y los
-errores; sus dibujos explican dónde medir y no sustituyen la sección real del
-sólido. El resumen distingue origen de panal, cara de apoyo y trasera de asiento,
-incluido el origen conservado en importaciones antiguas.
+`measurementGuideData` y `detailFields` seleccionan las cotas del borrador.
+Cada botón usa el símbolo y la etiqueta de `fieldPresentation` y dirige el
+foco al control por su identificador. La sección de la malla sigue mostrando
+el último sólido validado.
+
+`measurementPlanes` ordena los extremos de atrás hacia delante como la sección
+longitudinal. En el inserto va de A2 a A1 y en el exterior de A1 a A2.
+`seatDiameter` interpola el perfil del visor en el tope. `faceLimit` delimita
+la cara plana del visor y `lensDatum` fija el origen de R, también al importar
+un modelo antiguo. El detalle de rosca usa los flancos de `threadSection`.
+Estas referencias se comparten con el cálculo geométrico.
 
 ## Coordenadas
 
 XY define la sección y Z el eje de la pieza. En los montajes integrales, la rejilla ocupa Z=0..H; el marco
-frontal, H..H+F; el acople vacío, −L..0. Un apoyo de posición P y espesor T ocupa
-[−P, −P+T]. La pestaña del casquillo se prolonga por detrás de −L y el plano de
+frontal, H..H+frameDepth; el acople vacío, −L..0. Un apoyo de posición P y espesor G ocupa
+[−P, −P+G]. La pestaña del casquillo se prolonga por detrás de −L y el plano de
 lente está en Z=−`lensDistance`.
 
 En inserto, entrada y fondo del receptor corresponden a Z=0 y Z=−L. En exterior,
@@ -124,9 +128,9 @@ continua más allá del Ø mayor del visor. En una falda, el hombro debe entrar
 en el Ø menor. El avance sobre un cono inverso se comprueba por la variación
 de diámetro en el recorrido hasta el apoyo y en el extremo del chaflán.
 
-Para un paso p, ángulo α y plano de diámetro mayor F, cada flanco ocupa
-`f = h·tan(α/2)` en el eje. El plano menor mide `p − F − 2f`. Se exige
-anchura positiva en ambos planos. La fase es `Z − s·n·p·θ/(2π)` módulo p,
+Para un paso T, ángulo α y plano de diámetro mayor F, cada flanco ocupa
+`f = h·tan(α/2)` en el eje. El plano menor mide `T − F − 2f`. Se exige
+anchura positiva en ambos planos. La fase es `Z − s·n·T·θ/(2π)` módulo T,
 con n entradas, θ en radianes y s igual a +1 a derechas o −1 a izquierdas.
 El centro del plano mayor corresponde a fase cero. Las posiciones de inicio
 y fin son `−L + chamfer` y `−P − threadRelief`, con P = 0 sin tope.
@@ -209,44 +213,44 @@ En los cartuchos ranurados, las ranuras parten de −L y terminan en
 El cuerpo de la probeta conserva ranuras, rebaje, gargantas y apoyos.
 
 En `extendedRing`, el espesor efectivo e se mide entre caras paralelas de la
-prolongación trasera. El radio de recorte del panal es `R=Rc·K−e`. Si se fija
-su diámetro entre caras D, se usa `R=D/(2K)` y se deriva `e=Rc·K−R`.
+prolongación trasera. El radio de recorte del panal es `Rg=Rc·K−e`. Si se fija
+su diámetro entre caras D, se usa `Rg=D/(2K)` y se deriva `e=Rc·K−Rg`.
 Solo en dos piezas, la abertura C del visor interviene en las comprobaciones y en el paso común.
 Cambiar solo C dentro del rango compatible conserva ambas mallas.
 
 El labio delantero de dos piezas y los dos apoyos de tres piezas tienen
-radio interior `Rs=(R+δ)/K`. Así dejan pasar el
+radio interior `Rs=(Rg+δ)/K`. Así dejan pasar el
 recorte del panal incluso con desplazamiento lateral. Se exige
 `Rc·K−δ−Rs ≥ b`. En dos piezas, para una superficie cilíndrica y ejes paralelos, la holgura
 diametral cuerpo–visor c añade un desplazamiento de hasta `u=c/(2K)`.
 El tope reserva b con el visor centrado y debe mantener contacto a lo largo
 de todo el contorno, `B/2−u > Rp`. Para el apoyo trasero se exige
-`Rc·K−max(R/K, q+δ+u) ≥ b`. El paso nominal centrado es `min(C, 2R·K)`.
+`Rc·K−max(Rg/K, q+δ+u) ≥ b`. El paso nominal centrado es `min(C, 2Rg·K)`.
 La estimación conservadora sobre el eje del visor bajo ambos juegos es
-`max(0, min(C, 2(R·K−δ−u)))`, antes de los tabiques.
+`max(0, min(C, 2(Rg·K−δ−u)))`, antes de los tabiques.
 
 En los cálculos anteriores a `extendedRing`, el aro se trata como mínimo y el
 recorte se limita por los apoyos y, cuando procede, por C.
 
 Con E=0 el cartucho se extruye de una sola vez. En dos piezas se avisa de
-posible contacto si `R+δ+u ≥ C/2`. Se evalúa la envolvente del panal, sin
+posible contacto si `Rg+δ+u ≥ C/2`. Se evalúa la envolvente del panal, sin
 suponer que en un punto concreto haya un tabique. La probeta de ambos modelos
 mantiene el mismo taladro y grosor de aro con o sin prolongación.
 
 Para una prolongación E>0, el cartucho une mediante booleana un aro trasero al panal.
-El taladro del aro circunscribe el recorte (R/K); el límite de paso conserva el
+El taladro del aro circunscribe el recorte (Rg/K); el límite de paso conserva el
 espesor mínimo incluso en esta transición. No se sueldan vértices ni se reducen
 las comprobaciones de malla para resolver coincidencias de contornos.
 
 En dos piezas exteriores, Z=0 es la cara rígida de apoyo del visor. En tres piezas,
 es la cara trasera del asiento del cuerpo, cuya posición respecto al visor debe
 establecerse al montar. La falda ocupa [−L,0] y la lente medida está en
-Z=−lensRecess. Con juego axial j y espesor de asiento T:
+Z=−lensRecess. Con juego axial j y espesor de asiento G:
 
 - Dos piezas: aro desde j/2; panal desde j/2+E hasta j/2+E+H. El labio empieza
-  en E+H+j y acaba en E+H+j+F. Hay j/2 libre a cada lado del cartucho nominal.
-- Tres piezas: asiento [0,T]; aro desde T; panal desde T+E hasta T+E+H.
-  La punta del tapón queda en T+E+H+j; su inserción termina tras retainerLength,
+  en E+H+j y acaba en E+H+j+frameDepth. Hay j/2 libre a cada lado del cartucho nominal.
+- Tres piezas: asiento [0,G]; aro desde G; panal desde G+E hasta G+E+H.
+  La punta del tapón queda en G+E+H+j; su inserción termina tras retainerLength,
   en la cara del cuerpo. La cabeza añade retainerThickness y hace de tope.
 
 **Inserto interior con cartucho**
@@ -257,7 +261,7 @@ un escalón a Z=−L. El alojamiento cilíndrico se carga por la punta y tiene
 radio automático `Rp=min(M, B/2−b, (O(−L)−a)·K−b)`. La pared varía en un
 cono. El cálculo de las gargantas toma como límite interior el radio Rp.
 El aro, el panal y el labio siguen las cotas anteriores desplazadas −L.
-La longitud total es `max(L, E+H+j+F)`. Si el labio termina dentro del
+La longitud total es `max(L, E+H+j+frameDepth)`. Si el labio termina dentro del
 alojamiento, el tubo abierto continúa hasta la boca. La lente se sitúa
 en `−L−lensRecess`. El escalón solo se dibuja como referencia.
 

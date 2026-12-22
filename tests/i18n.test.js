@@ -30,14 +30,14 @@ test('ES and EN cover the same keys, placeholders, controls and static page cont
   for (const [, attrs] of html.matchAll(/data-i18n-attrs="([^"]+)"/g)) keys.push(...attrs.split(' ').map(a => a.split(':')[1]));
   for (const name of ['main.js', 'geometry.js', 'config.js', 'matrix.js', 'thread.js', 'thread-mesh.js', 'mount-profile.js', 'mount-checks.js', 'legacy-config.js', 'cartridge-solver.js', 'assembly.js', 'cartridge-config.js', 'cartridge.js', 'o-ring.js', 'sleeve-ribs.js', 'sleeve.js', 'slotted.js', 'viewer.js', 'fallback.js', 'model-text.js', 'controls.js', 'validation-ui.js', 'measurement-guide.js', 'field-text.js']) {
     const source = fs.readFileSync(new URL('../src/' + name, import.meta.url), 'utf8');
-    keys.push(...[...source.matchAll(/['"]((?:error|state|status|note|coupon|view|migration|piece|summary|export|controls|formula|ui)\.[\w]+)['"]/g)].map(m => m[1]));
+    keys.push(...[...source.matchAll(/['"]((?:error|state|status|note|coupon|view|migration|piece|summary|export|controls|formula|ui|guide)\.[\w]+)['"]/g)].map(m => m[1]));
   }
   for (const key of keys) for (const language of ['es', 'en']) assert.ok(Object.hasOwn(dictionaries[language], key), language + ': ' + key);
 });
 
 test('literal page text and accessible labels cannot bypass the dictionaries', () => {
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const neutral = new Set(['Killflash · ALPHA TACTICAL', 'KILLFLASH', 'Killflash.', 'Español', 'English', 'mm', '3D', 'Z ↑', '—', 'Killflash · ALPHA TACTICAL · v3.4.2']);
+  const neutral = new Set(['Killflash · ALPHA TACTICAL', 'KILLFLASH', 'Killflash.', 'Español', 'English', 'mm', '3D', 'Z ↑', '—', 'Killflash · ALPHA TACTICAL · v3.4.3']);
   // These live regions are translated by main.js according to the current job state.
   const liveRegions = /\bid="(?:status|model-state)"/;
   for (const [, tag, attrs, content] of html.matchAll(/<([a-z][\w-]*)([^>]*)>([^<>]+)</gi)) {

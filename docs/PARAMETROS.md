@@ -92,6 +92,13 @@ El modelo liso los omite. La probeta con nervios ignora `couponLength`.
 
 ### Rosca del cuerpo rígido
 
+En cilindros se ofrecen los pasos T de 0,5, 0,75, 1, 1,25, 1,5, 2, 2,5 y
+3 mm. La selección aplica una entrada y el [perfil básico métrico ISO 68-1](https://cdn.standards.iteh.ai/samples/85107/2562fb7b223244f5a95c287e78f257a6/ISO-68-1-2023.pdf#page=6)
+con α = 60°, F = T/8 y h = 5√3 T/16. El diámetro medido, el sentido y la
+holgura se conservan. El paso por sí solo no determina una combinación
+diámetro-paso ni una clase de tolerancia. El JSON contiene los valores
+numéricos del perfil, incluida h sin el redondeo del formulario.
+
 | Clave del grupo `thread` | Medida |
 | --- | --- |
 | `threadPitch` | T, paso axial entre crestas consecutivas, positivo en mm. |
@@ -239,7 +246,8 @@ deben sustituirse por las medidas del visor. Si se elige definir B por separado,
 se requiere introducir esa medida.
 Los [ejemplos](EJEMPLOS.md) contienen configuraciones reproducibles.
 
-Los archivos sin versión o v1 se interpretan como inserto interior. V2 conserva
+El JSON independiente y el incluido en cada ZIP se guardan en v5.
+Los archivos planos sin versión o v1 se interpretan como inserto interior. V2 conserva
 la construcción integral; v3 conserva sus opciones desmontables. La importación
 de estas versiones al editor v5 fija los valores calculados anteriormente, transforma la referencia
 de lente y mantiene `calculation: legacy`, incluido el origen axial original.

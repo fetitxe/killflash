@@ -36,8 +36,19 @@ export function generateAssembly(wasm, input) {
     const plan = own(solid.project()).toPolygons();
     const rotated = own(solid.rotate([90, 0, 0]));
     const longitudinal = own(rotated.slice(0)).toPolygons(); // local Y = -Z
+    let slotCut, sectorCut;
+    if (p.mode === 'slotted' && labelKey === 'piece.body') {
+      // The first cutter runs along +X. Section its straight part, then
+      // bisect the adjacent sector to see the wall and the clamp recess.
+      const z = -p.mountLength + (p.slotLength - p.slotWidth / 2) / 2;
+      slotCut = own(solid.slice(z)).toPolygons();
+    }
+    if (p.mode === 'slotted' && ['piece.body', 'piece.cartridge', 'piece.retainer'].includes(labelKey)) {
+      const sector = own(solid.rotate([0, 0, -180 / p.slotCount]));
+      sectorCut = own(own(sector.rotate([90, 0, 0])).slice(0)).toPolygons();
+    }
     return { id, labelKey, color, positions, indices, volume, triangles: indices.length / 3,
-      bounds: solid.boundingBox(), plan, longitudinal };
+      bounds: solid.boundingBox(), plan, longitudinal, slotCut, sectorCut };
   }
   try {
     if (p.construction !== 'integral') return buildCartridge(wasm, d, { own, cross, revolve, buildBody, subtract, ring, exportPiece });

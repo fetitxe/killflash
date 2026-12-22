@@ -14,7 +14,10 @@ En un inserto de dos piezas, el visor debe tener un escalón rígido interior.
 Con tapón, el reborde del cuerpo apoya en la boca. En el montaje exterior
 también puedes elegir casquillo flexible o falda ranurada con abrazadera.
 El resumen distingue las piezas impresas de los accesorios comerciales.
-El editor guarda JSON v5 e importa v1–v5.
+
+En **Cotas**, selecciona una medida para verla en la sección o la planta.
+Pulsa el valor para editar el campo correspondiente. El editor importa
+configuraciones v1–v5 y las guarda en JSON v5.
 
 La sujeción por rosca genera un filete helicoidal en el cuerpo rígido,
 macho en un inserto y hembra en una falda. Admite cilindros y conos,

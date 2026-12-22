@@ -58,9 +58,14 @@ Si eliges una rosca, su holgura está en **Perfil de la rosca**. Con casquillo,
 los ajustes interior y exterior se encuentran en **Casquillo flexible**.
 El resto de apartados aparece según el montaje elegido.
 
-En móvil, **Configurar**, **Ver modelo** y **Descargas** permiten cambiar
-de sección sin recorrer toda la página. **Importar JSON** está junto al
-título de configuración y admite archivos de las versiones 1 a 5.
+En escritorio puedes desplazar el formulario mientras observas la pieza a su
+derecha. En móvil la vista queda encima de los campos. Usa **Ver modelo**
+para ampliarla y manejar la cámara o las piezas. **Configurar** recupera
+la vista compacta. **Descargas** lleva directamente a los archivos.
+
+**Importar JSON** admite las versiones 1 a 5. Al abrir un archivo anterior,
+el editor actualiza la configuración en memoria y conserva las referencias
+originales de cálculo. Descarga el JSON para guardar una copia en v5.
 
 Cada campo indica su unidad: milímetros (mm) para las medidas lineales y grados
 (°) para el giro. Los recuentos se expresan en ranuras o segmentos.
@@ -146,6 +151,12 @@ Consulta los rangos y relaciones en [Parámetros](PARAMETROS.md).
 Selecciona **Rosca** cuando conozcas el perfil de la rosca existente en el visor.
 El modelo admite una V simétrica con crestas y fondos planos. Si el fabricante
 solo indica un diámetro comercial, falta información para reproducir el ajuste.
+
+En cilindros, **Perfil métrico · paso axial** aplica el perfil básico de
+una entrada para el paso elegido. Conserva A, el sentido y la holgura.
+Puedes cambiar las medidas del perfil por separado. En conos se introducen
+manualmente. Comprueba qué diámetro debes medir antes de usar una designación
+comercial como referencia.
 
 1. Mide **A** sobre las crestas, fuera del chaflán. En una boca roscada por
    dentro mide el Ø menor. El inserto llevará rosca macho. Sobre un visor
@@ -386,6 +397,20 @@ Las ranuras y el casquillo no calculan deformación ni fuerza de retención; el
 paso óptico por sí solo no permite descartar viñeteo.
 
 ## 4. Revisa y descarga
+
+En **Cotas**, elige una medida o entra en su campo del formulario. La línea
+roja señala el tramo en la sección. La abertura y el tabique se muestran
+en planta y el ancho de ranura en un corte transversal. Pulsa **Ampliar**
+para distinguir juegos pequeños. Pulsa la línea de cota, el valor
+o **Editar** para ir al campo que determina esa medida. La longitud total
+se obtiene del conjunto y se muestra solo para consulta.
+
+El trazo negro discontinuo representa la superficie nominal del visor.
+Las holguras radiales se muestran por lado. En el cartucho de dos piezas
+centrado, cada separación axial es la mitad del recorrido total.
+Al editar, la cota desaparece hasta que el nuevo modelo sea válido.
+Elige **3D**, **Planta** o **Alzado** para seguir editando con esa vista.
+Vuelve a **Cotas** para recuperar el seguimiento del campo.
 
 Arrastra para girar y usa la rueda o un gesto de pinza para acercar. Las vistas
 Planta y Alzado facilitan comprobar la forma. Puedes ocultar componentes o

@@ -3,6 +3,8 @@ import { O_RING_DEFAULTS } from './o-ring.js';
 import { THREAD_DEFAULTS, threaded } from './thread.js';
 import { ParameterError } from './validation.js';
 
+export const SCHEMA_VERSION = 5;
+
 // The UI and the file decoder use the same compatibility rules. A disabled
 // combination must never fall back to another solid in the worker.
 export const AXES = {
@@ -47,13 +49,13 @@ export function resolveMatrix(p) {
 export function upgradeAxes(p) {
   const position = p.mode === 'insert' ? 'internal' : 'external';
   const retention = ['sleeve', 'slotted'].includes(p.mode) ? p.mode : p.oRingCount === 'none' ? 'direct' : 'rings';
-  return resolveMatrix({ ...p, schemaVersion: 5, position, retention });
+  return resolveMatrix({ ...p, schemaVersion: SCHEMA_VERSION, position, retention });
 }
 
 export function matrixDefaults({ position = 'internal', shape = 'cylinder', construction = 'integral',
   retention = 'direct', stop = 'none', oRingCount = retention === 'rings' ? 'one' : 'none' } = {}) {
   const axes = resolveMatrix({ position, shape, construction, retention, stop, oRingCount });
-  const p = { ...baseParameters(axes), ...axes, schemaVersion: 5 };
+  const p = { ...baseParameters(axes), ...axes, schemaVersion: SCHEMA_VERSION };
   if (threaded(p)) Object.assign(p, THREAD_DEFAULTS);
   if (shape === 'cone') p.diameterEnd = 38;
   if (position === 'internal' && (threaded(p) || construction !== 'integral' || shape === 'cone' || stop !== 'none')) p.mountLength = 14;

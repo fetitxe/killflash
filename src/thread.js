@@ -7,6 +7,18 @@ export const THREAD_DEFAULTS = Object.freeze({
 });
 
 export const threaded = p => p.retention === 'threaded';
+// ISO 68-1 basic profile. Pitches are shortcuts, not nominal optic diameters.
+export const METRIC_PITCHES = Object.freeze([0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3]);
+export function metricProfile(pitch) {
+  if (!METRIC_PITCHES.includes(pitch)) throw new RangeError('pitch');
+  return { threadPitch: pitch, threadAngle: 60, threadFlat: pitch / 8,
+    threadDepth: 5 * Math.sqrt(3) * pitch / 16, threadStarts: 1 };
+}
+export function metricSelection(p) {
+  if (p.shape !== 'cylinder' || !threaded(p) || !METRIC_PITCHES.includes(p.threadPitch)) return '';
+  return Object.entries(metricProfile(p.threadPitch)).every(([key, value]) => p[key] === value)
+    ? String(p.threadPitch) : '';
+}
 export const femaleDepth = p => threaded(p) && p.mode === 'outer' ? p.threadDepth : 0;
 
 export function threadSection(p) {

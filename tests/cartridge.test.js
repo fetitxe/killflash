@@ -95,6 +95,8 @@ test('integrated skirt: rings extend the coupon to the full skirt but keep the p
   assert.equal(active.stats.cells, plain.stats.cells);
   assert.equal(saved.printing.couponLength, 5);
   delete saved.fit.oRingCount;
+  assert.throws(() => generateAssembly(wasm, saved), { code: 'error.invalidConfig' });
+  saved.retention.interface = 'direct';
   const off = generateAssembly(wasm, saved);
   for (const kind of ['components', 'coupons']) {
     const [a] = plain[kind], [b] = off[kind];
@@ -493,7 +495,7 @@ test('legacy configurations migrate explicitly to integral and cannot acquire a 
   for (const schemaVersion of [1, 2]) {
     const old = { ...config('visor'), schemaVersion };
     const result = migrateConfig(old);
-    assert.equal(result.config.construction, 'integral'); assert.equal(result.config.schemaVersion, 3);
+    assert.equal(result.config.construction, 'integral'); assert.equal(result.config.schemaVersion, 5);
     assert.ok(result.migrated); assert.equal(result.notice.key, 'migration.v' + schemaVersion);
     if (schemaVersion === 2) {
       const a = generateAssembly(wasm, old), b = generateAssembly(wasm, { ...old, schemaVersion: 3, construction: 'integral' });

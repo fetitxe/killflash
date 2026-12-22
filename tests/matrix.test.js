@@ -10,6 +10,9 @@ import { validateMesh } from '../src/geometry.js';
 import { localizeModel, packageNotes, summaryLines } from '../src/model-text.js';
 import { setLanguage } from '../src/i18n.js';
 import { measurementPlanes } from '../src/measurement-guide.js';
+import { sectionDimensions } from '../src/section-dimensions.js';
+import { FIELDS } from '../src/controls.js';
+import { dictionaries } from '../src/i18n.js';
 
 const wasm = await Module(); wasm.setup();
 const file = path => JSON.parse(fs.readFileSync(path, 'utf8'));
@@ -55,6 +58,26 @@ test('all supported presets produce the expected printable solids and fit sample
     const example = roundTrip(matrixDefaults(resolved));
     const model = generateAssembly(wasm, toEditorConfig(example).config);
     const p = model.parameters, planes = measurementPlanes(p);
+    const { items } = sectionDimensions(model);
+    if (p.mode === 'slotted') assert.ok(items.some(i => i.id === 'slotWidth'));
+    assert.equal(new Set(items.map(i => i.id)).size, items.length);
+    for (const item of items) {
+      const debug = JSON.stringify({ axes, item });
+      assert.ok([item.from, item.to, item.at, item.value].every(Number.isFinite), debug);
+      assert.ok(Math.abs(Math.abs(item.value) - Math.abs(item.to - item.from)) < 1e-6, debug);
+      if (item.field) assert.ok(FIELDS.find(f => f.key === item.field)?.show(p), debug);
+      if (item.title) for (const lang of ['es', 'en']) assert.ok(dictionaries[lang]['inspect.' + item.title], debug);
+    }
+    const gridPiece = model.components.find(c => c.id === 'cartridge') ?? model.components[0];
+    const height = items.find(i => i.id === 'height');
+    assert.ok(height.from >= gridPiece.bounds.min[2] - 1e-5 && height.to <= gridPiece.bounds.max[2] + 1e-5);
+    assert.equal(items.find(i => i.id === 'total').value, model.stats.totalLength);
+    if (p.construction !== 'integral') {
+      const gap = items.find(i => i.id === 'play');
+      assert.ok(Math.abs(2 * gap.value - p.cartridgeClearance) < 1e-6);
+      assert.ok(Math.abs(items.find(i => i.id === 'cartridgeAxialPlay').value -
+        p.cartridgeAxialPlay / (p.construction === 'visor' ? 2 : 1)) < 1e-6);
+    }
     const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-5, JSON.stringify({ axes, a, b }));
     assert.ok(planes.valid);
     close(planes.rear.z, model.components[0].bounds.min[2]);

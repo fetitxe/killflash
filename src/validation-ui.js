@@ -19,6 +19,13 @@ export function createValidationFeedback(form, panel, status, actions) {
     while (parent && parent !== form) { if (parent.tagName === 'DETAILS') parent.open = true; parent = parent.parentElement; }
     input.focus({ preventScroll: true });
     const wrapper = input.closest('[data-field]') || input;
+    const settings = form.closest('.settings');
+    if (settings && settings.scrollHeight > settings.clientHeight + 1) {
+      const area = settings.getBoundingClientRect();
+      const bounds = wrapper.getBoundingClientRect();
+      if (bounds.top < area.top + 76 || bounds.bottom > area.bottom - 12)
+        settings.scrollTop += bounds.top - area.top - Math.max(80, (area.height - bounds.height) / 2);
+    }
     const rect = wrapper.getBoundingClientRect();
     const margin = panel.classList.contains('error')
       ? (parseFloat(getComputedStyle(panel).top) || 0) + panel.offsetHeight + 16

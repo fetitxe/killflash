@@ -71,6 +71,19 @@ la cara plana del visor y `lensDatum` fija el origen de R, también al importar
 un modelo antiguo. El detalle de rosca usa los flancos de `threadSection`.
 Estas referencias se comparten con el cálculo geométrico.
 
+`sectionDimensions` resuelve los extremos de cada cota en mm desde el modelo
+validado y los vincula al campo que la controla. `inspector.js` usa el corte
+Y = 0 de los sólidos ensamblados o la proyección del panal girada para
+alinear las caras de la celda central. En faldas ranuradas se añade un
+corte transversal en el tramo recto de la ranura y otro longitudinal a
+mitad del sector para mostrar la banda. Las cotas nominales se calculan antes
+de transformar el dibujo a píxeles. La ampliación solo cambia la vista.
+Al invalidar el modelo se retiran el valor y las líneas de cota.
+
+`toEditorConfig` migra las entradas históricas al esquema v5. El estado
+plano es interno al editor y al worker. `serializeConfig` escribe un único
+formato agrupado para las configuraciones sueltas y las de cada ZIP.
+
 ## Coordenadas
 
 XY define la sección y Z el eje de la pieza. En los montajes integrales, la rejilla ocupa Z=0..H; el marco

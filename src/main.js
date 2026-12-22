@@ -2,6 +2,8 @@ import './palette.css';
 import './styles.css';
 import './brand.css';
 import './form.css';
+import './inspector.css';
+import { createInspector } from './inspector.js';
 import { validateConfig, toEditorConfig, serializeConfig } from './config.js';
 import { createDrafts, matrixDefaults } from './matrix.js';
 import { FIELDS, renderControls, readControls, updateControls, translateControls, switchRingSizing } from './controls.js';
@@ -9,7 +11,7 @@ import { fieldErrorMessage } from './field-text.js';
 import { encodeSTL } from './stl.js';
 import { encodeZIP } from './zip.js';
 import { createViewer } from './viewer.js';
-import { createFallback, drawSection } from './fallback.js';
+import { createFallback } from './fallback.js';
 import { createValidationFeedback } from './validation-ui.js';
 import { t, getLanguage, setLanguage, readLanguage, translatePage, formatNumber } from './i18n.js';
 import { localizeModel, summaryLines, packageNotes, formatRingID } from './model-text.js';
@@ -31,6 +33,7 @@ let current = matrixDefaults(), viewer, worker, lastModel, displayedModel, reque
 let visibleModel, lastEditedField, currentError, currentNotice;
 let stateKey = 'state.preparing', statusText = { key: 'status.initializing' };
 const fmt = formatNumber;
+const inspector = createInspector(form, feedback.focus);
 function setState(key) { stateKey = key; state.textContent = t(key); }
 function message(key, params) { currentError = null; statusText = { key, params }; feedback.clear(); status.textContent = t(key, params); }
 function showError(error, focus = false) {
@@ -46,7 +49,10 @@ function enableFallback(reason = 'view.fallback') {
   $('oring-controls').hidden = true;
   viewer?.dispose(); $('webgl-error').hidden = false;
   $('webgl-error').dataset.i18n = reason; $('webgl-error').textContent = t(reason);
-  document.querySelectorAll('[data-view]').forEach(b => { b.disabled = true; b.setAttribute('aria-pressed', String(b.dataset.view === 'top')); });
+  document.querySelectorAll('[data-view]').forEach(b => {
+    b.disabled = b.dataset.view !== 'top';
+    b.setAttribute('aria-pressed', String(!b.disabled && $('section-tools').hidden));
+  });
   $('edges').disabled = true; $('wireframe').disabled = true; $('show-clamp').disabled = true;
   const help = document.querySelector('.viewer-bottom > span'); help.dataset.i18n = 'view.planHelp'; help.textContent = t('view.planHelp');
   viewer = createFallback($('viewport'));
@@ -64,7 +70,7 @@ function showModel() {
   visibleModel = { ...data, pieces };
   try { viewer.setMesh(visibleModel); viewer.setOptions(viewOptions()); }
   catch (error) { console.warn(error); enableFallback(); }
-  drawSection($('longitudinal'), visibleModel);
+  inspector.update(visibleModel, pieces === data.coupons);
 }
 function invalidate() {
   requestID++; clearTimeout(timeout); clearTimeout(debounce); worker?.terminate(); worker = null;
@@ -73,6 +79,8 @@ function invalidate() {
   feedback.clear(); $('coupon-description').hidden = true; $('coupon-description').textContent = '';
   for (const key of ['oRingID', 'oRingSecondID', 'oRingPosition', 'oRingSecondPosition']) $(key).placeholder = t('controls.auto');
   setState('state.pending');
+  inspector.invalidate();
+  $('results').classList.add('pending');
   $('preview').classList.add('pending');
   $('dimensions').classList.add('stale'); $('longitudinal').classList.add('stale');
 }
@@ -85,6 +93,7 @@ function updateSummary(data, { fresh = true, resetOptions = false } = {}) {
     const line = document.createElement('p'); line.textContent = text; return line;
   }));
   if (fresh) {
+    $('results').classList.remove('pending');
     $('preview').classList.remove('pending');
     $('dimensions').classList.remove('stale'); $('longitudinal').classList.remove('stale');
     $('coupon-description').textContent = t('summary.coupon', { description: data.couponDescription });
@@ -154,7 +163,7 @@ function loadDraft(p, notice) {
 loadDraft(current);
 form.addEventListener('input', event => {
   invalidate();
-  const key = event.target.name;
+  const key = event.target.id === 'metric-pitch' ? 'threadPitch' : event.target.name;
   lastEditedField = key;
   if (key === 'openingMode') switchRingSizing(form);
   if (['position', 'shape', 'construction', 'retention'].includes(key)) {
@@ -196,10 +205,11 @@ $('language').addEventListener('change', event => {
     ? { count: lastModel.components.length + lastModel.coupons.length, triangles: fmt(lastModel.stats.triangles, 0) } : statusText.params);
   if (currentNotice) $('import-notice').textContent = t(currentNotice.key, currentNotice.params);
   viewer.refreshLabels();
-  const section = $('longitudinal').querySelector('svg'); if (section) section.setAttribute('aria-label', t('view.section'));
+  inspector.translate();
 });
 
 document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => {
+  inspector.close();
   document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b === button))); viewer.setView(button.dataset.view);
 }));
 $('edges').addEventListener('change', event => viewer.setEdges(event.target.checked));

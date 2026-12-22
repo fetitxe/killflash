@@ -27,14 +27,17 @@ export function createFallback(container) {
   }
   return { setMesh(data) { model = data; draw(); }, setOptions(value) { options = { ...options, ...value }; draw(); }, refreshLabels() { svg.setAttribute('aria-label', t('view.plan')); }, setView() {}, setEdges() {}, dispose() { svg.remove(); } };
 }
-/** Meridional section Y=0 of the exact final solid (including grid walls). */
-export function drawSection(container, model) {
+/** Meridional section through the axis or the middle of a slotted sector. */
+export function drawSection(container, model, sector = false) {
   container.replaceChildren();
   const svg = svgElement('svg', { role: 'img', 'aria-label': t('view.section') });
   const p = model.parameters, half = model.stats.diameter / 2;
   const minZ = Math.min(model.stats.minZ, p.lensKnown ? -p.lensDistance : model.stats.minZ), maxZ = model.stats.maxZ;
   svg.setAttribute('viewBox', `${-half - 4} ${minZ - 4} ${2 * half + 8} ${maxZ - minZ + 8}`);
-  for (const c of model.pieces) svg.append(svgElement('path', { d: polygonPath(c.longitudinal), 'fill-rule': 'evenodd', fill: c.color, stroke: PALETTE.carbon, 'stroke-width': 0.08 }));
+  for (const c of model.pieces) {
+    const cut = sector && c.sectorCut ? c.sectorCut : c.longitudinal;
+    svg.append(svgElement('path', { d: polygonPath(cut), 'fill-rule': 'evenodd', fill: c.color, stroke: PALETTE.carbon, 'stroke-width': 0.08 }));
+  }
   svg.append(svgElement('line', { x1: -half - 2, x2: half + 2, y1: 0, y2: 0, stroke: PALETTE.oxide, 'stroke-width': 0.15, 'stroke-dasharray': '0.6 0.5' }));
   if (p.lensKnown) svg.append(svgElement('line', { x1: -model.dimensions.opticalFree / 2, x2: model.dimensions.opticalFree / 2, y1: -p.lensDistance, y2: -p.lensDistance, stroke: PALETTE.olive, 'stroke-width': 0.25, 'stroke-dasharray': '0.8 0.5' }));
   const rings = model.dimensions.oRings;
@@ -48,4 +51,5 @@ export function drawSection(container, model) {
     svg.append(svgElement('line', { x1: sign * r.innerRadius, x2: sign * r.outerRadius, y1: r.z, y2: r.z, stroke: PALETTE.oxide, 'stroke-width': 0.3, 'stroke-dasharray': '0.6 0.4' }));
   }
   container.append(svg);
+  return svg;
 }

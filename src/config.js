@@ -7,12 +7,12 @@ import { solveCartridge } from './cartridge-solver.js';
 import { O_RING_DEFAULTS, solveORings, supportsORings, withORings } from './o-ring.js';
 import { automaticMark } from './branding.js';
 import { RIB_DEFAULTS, withRibs } from './sleeve-ribs.js';
-import { matrixDefaults, resolveMatrix, upgradeAxes } from './matrix.js';
+import { matrixDefaults, resolveMatrix, upgradeAxes, SCHEMA_VERSION } from './matrix.js';
 import { THREAD_DEFAULTS, solveThread, checkThreadSeat, femaleDepth, threaded } from './thread.js';
 import { entryChamfer, mountProfile } from './mount-profile.js';
 export { MODES, CONFIG_DEFAULTS, defaultsForMode } from './legacy-config.js';
 export { DESIGNS, defaultsForDesign, designFor } from './designs.js';
-export const SCHEMA_VERSION = 5;
+export { SCHEMA_VERSION };
 const GROUPS = {
   optic: ['shape', 'diameter', 'diameterEnd', 'frontFace', 'visorRimOpening', 'visorRimOuter', 'lensRecess'],
   grid: ['hexSize', 'wall', 'height', 'rim', 'cartridgeRim', 'openingMode', 'opticalDiameter', 'gridStandOff'],
@@ -29,22 +29,21 @@ function ringFields(p) {
   });
 }
 export function serializeConfig(p) {
-  if (![4, 5].includes(p.schemaVersion)) return p;
-  const output = { schemaVersion: p.schemaVersion, calculation: p.calculation };
+  // One public format, including direct library exports of historical records.
+  if (p?.schemaVersion !== SCHEMA_VERSION || p.mount) p = validateConfig(toEditorConfig(p).config).p;
+  const output = { schemaVersion: SCHEMA_VERSION, calculation: p.calculation };
   for (const [group, keys] of Object.entries(GROUPS)) output[group] = Object.fromEntries(keys.map(key => [key, p[key]]));
-  if (p.schemaVersion === 5) {
-    resolveMatrix(p);
-    output.mount = { position: p.position, surface: p.shape };
-    output.construction = { type: p.construction === 'integral' ? 'integral' : 'cartridge',
-      retainer: { integral: 'none', visor: 'visor', retainer: 'plug' }[p.construction] };
-    const clamp = p.retention === 'slotted';
-    output.retention = { body: clamp ? 'slotted' : 'rigid', clamp,
-      interface: p.oRingCount !== 'none' ? 'rings' : clamp ? 'direct' : p.retention };
-    if (threaded(p)) output.thread = Object.fromEntries(Object.keys(THREAD_DEFAULTS).map(key => [key, p[key]]));
-    output.support = { type: p.stop };
-    delete output.optic.shape;
-    delete output.body.stop;
-  } else output.design = p.design;
+  resolveMatrix(p);
+  output.mount = { position: p.position, surface: p.shape };
+  output.construction = { type: p.construction === 'integral' ? 'integral' : 'cartridge',
+    retainer: { integral: 'none', visor: 'visor', retainer: 'plug' }[p.construction] };
+  const clamp = p.retention === 'slotted';
+  output.retention = { body: clamp ? 'slotted' : 'rigid', clamp,
+    interface: p.oRingCount !== 'none' ? 'rings' : clamp ? 'direct' : p.retention };
+  if (threaded(p)) output.thread = Object.fromEntries(Object.keys(THREAD_DEFAULTS).map(key => [key, p[key]]));
+  output.support = { type: p.stop };
+  delete output.optic.shape;
+  delete output.body.stop;
   if (withRibs(p)) for (const key of Object.keys(RIB_DEFAULTS)) output.body[key] = p[key];
   for (const key of ringFields(p)) output.fit[key] = p[key];
   output.derived = { mark: true, markHeight: p.markHeight, markDepth: p.markDepth };
@@ -58,6 +57,8 @@ function decodeMatrix(raw) {
   const invalid = () => { throw new ParameterError('error.invalidConfig'); };
   for (const name of ['mount', 'support', 'construction', 'retention', ...Object.keys(GROUPS)])
     if (!raw[name] || typeof raw[name] !== 'object' || Array.isArray(raw[name])) invalid();
+  if (['design', 'mode', 'position', 'shape', 'stop'].some(key => Object.hasOwn(raw, key)) ||
+      Object.hasOwn(raw.optic, 'shape') || Object.hasOwn(raw.body, 'stop')) invalid();
   const { mount, support, retention: r, construction: build } = raw;
   if (!Object.hasOwn(raw, 'calculation') || typeof raw.body.sleeveLip !== 'boolean' ||
       typeof raw.fit.interference !== 'boolean') invalid();
@@ -104,8 +105,8 @@ function decodeMatrix(raw) {
   return p;
 }
 
-export function migrateConfig(raw) {
-  if (raw?.schemaVersion === 5) return { config: decodeMatrix(raw), migrated: false, notice: { key: 'migration.v5' } };
+function decodeInput(raw) {
+  if (raw?.schemaVersion === SCHEMA_VERSION) return { config: decodeMatrix(raw), migrated: false, notice: { key: 'migration.v5' } };
   if (raw?.schemaVersion !== 4) return migrateLegacy(raw);
   if (!Object.hasOwn(DESIGNS, raw.design)) throw new ParameterError('error.design', ['design']);
   const p = defaultsForDesign(raw.design);
@@ -120,9 +121,13 @@ export function migrateConfig(raw) {
   return { config: p, migrated: false, notice: { key: 'migration.v4' } };
 }
 export function toEditorConfig(raw) {
-  if (raw?.schemaVersion === 5 && !raw.mount) throw new ParameterError('error.invalidConfig');
-  const migration = migrateConfig(raw);
-  if (raw.schemaVersion === 5) return migration;
+  if (raw?.schemaVersion === SCHEMA_VERSION && !raw.mount) throw new ParameterError('error.invalidConfig');
+  // A grouped file without its version is not a flat v1 insert.
+  if (raw && (raw.schemaVersion == null || raw.schemaVersion < 4) &&
+      ['mount', 'support', ...Object.keys(GROUPS)].some(key => Object.hasOwn(raw, key)))
+    throw new ParameterError('error.invalidConfig');
+  const migration = decodeInput(raw);
+  if (raw.schemaVersion === SCHEMA_VERSION) return migration;
   if (raw.schemaVersion === 4) return { config: upgradeAxes(migration.config), migrated: true, notice: { key: 'migration.fromV4' } };
   const old = migration.config, design = designFor(old);
   const p = { ...defaultsForDesign(design), ...old, schemaVersion: 4, design, calculation: 'legacy',
@@ -135,14 +140,15 @@ export function toEditorConfig(raw) {
     try { p.cartDiameter = 2 * validateLegacy(old).cartridgeRadius; }
     catch { if (old.opticalDiameter > 0) p.cartDiameter = 2 * (old.opticalDiameter / (2 * Math.cos(Math.PI / old.segments)) + old.cartridgeRim) / Math.cos(Math.PI / old.segments); }
   }
-  return { config: upgradeAxes(p), migrated: true, notice: { key: 'migration.editor' } };
+  return { config: upgradeAxes(p), migrated: true, notice: migration.notice };
 }
+export { toEditorConfig as migrateConfig };
 function choice(p, key, values) {
   if (!values.includes(p[key])) throw new ParameterError('error.choice', [key], { field: key });
 }
 export function validateConfig(input) {
-  if (![4, 5].includes(input?.schemaVersion)) return checkAssembly(validateLegacy(input));
-  const p = migrateConfig(input).config;
+  if (![4, SCHEMA_VERSION].includes(input?.schemaVersion)) return checkAssembly(validateLegacy(input));
+  const p = decodeInput(input).config;
   choice(p, 'oRingCount', supportsORings(p) ? ['none', 'one', 'two'] : ['none']);
   if (!Number.isSafeInteger(p.ribCount) || p.ribCount < 0 || (p.mode !== 'sleeve' && p.ribCount !== 0))
     throw new ParameterError('error.ribCount', ['ribCount', 'design']);

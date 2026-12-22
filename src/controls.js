@@ -1,6 +1,6 @@
-import { t } from './i18n.js';
+import { t, formatNumber } from './i18n.js';
 import { validateConfig } from './config.js';
-import { threaded } from './thread.js';
+import { threaded, METRIC_PITCHES, metricProfile, metricSelection } from './thread.js';
 import { AXES, conflict } from './matrix.js';
 import { extendedRing, fullLengthCoupon } from './designs.js';
 import { createMeasurementGuides, updateMeasurementGuides } from './measurement-guide.js';
@@ -146,6 +146,11 @@ export function groupsFor(p) {
 const states = new WeakMap();
 // Keep the full derived dimension until the user edits its rounded display.
 const derivedSizes = new WeakMap();
+function writeMetricDepth(input, depth) {
+  // Keep the full irrational depth until the user edits the displayed value.
+  input.value = Number(depth.toFixed(5));
+  derivedSizes.set(input, depth);
+}
 export function switchRingSizing(form) {
   const p = readControls(form);
   if (!extendedRing(p)) return;
@@ -223,12 +228,13 @@ export function renderControls(form, p) {
         }
       }
       input.id = input.name = f.key;
-      if (extendedRing(p) && ['opticalDiameter', 'cartridgeRim'].includes(f.key)) {
+      if (f.key === 'threadDepth' || (extendedRing(p) && ['opticalDiameter', 'cartridgeRim'].includes(f.key))) {
         input.addEventListener('input', () => derivedSizes.delete(input));
       }
       if (f.checkbox) { input.checked = p[f.key]; label.prepend(input); wrap.append(label); }
       else {
         input.value = p[f.key] ?? '';
+        if (f.key === 'threadDepth' && metricSelection(p)) writeMetricDepth(input, p.threadDepth);
         wrap.append(label, input);
       }
       if (f.hint && !Object.hasOwn(AXES, f.key)) {
@@ -258,10 +264,40 @@ export function renderControls(form, p) {
   form.firstElementChild.append(description);
   for (const input of form.firstElementChild.querySelectorAll('input,select')) input.setAttribute('aria-describedby', description.id);
   createMeasurementGuides(form, showGuide);
+  const preset = document.createElement('div');
+  preset.className = 'metric-preset';
+  const label = document.createElement('label'), select = document.createElement('select');
+  label.htmlFor = select.id = 'metric-pitch';
+  const note = document.createElement('p');
+  note.id = 'metric-info'; note.className = 'hint';
+  select.setAttribute('aria-describedby', note.id);
+  select.addEventListener('input', event => {
+    // Apply the whole profile before the single form invalidation and regeneration.
+    if (!select.value) {
+      event.stopPropagation();
+      form.elements.threadPitch.focus({ preventScroll: true });
+      return;
+    }
+    for (const [key, value] of Object.entries(metricProfile(Number(select.value)))) {
+      if (key === 'threadDepth') writeMetricDepth(form.elements[key], value);
+      else form.elements[key].value = value;
+    }
+  });
+  preset.append(label, select, note);
+  form.querySelector('[data-field="threadPitch"]').before(preset);
+  translatePreset(form);
   const actions = document.createElement('div'); actions.className = 'form-actions';
   const reset = document.createElement('button'); reset.type = 'button'; reset.id = 'reset-parameters'; reset.className = 'secondary'; reset.textContent = t('controls.reset');
   const submit = document.createElement('button'); submit.type = 'submit'; submit.className = 'primary'; submit.textContent = t('controls.update');
   actions.append(reset, submit); form.append(actions); updateControls(form, p);
+}
+function translatePreset(form) {
+  const preset = form.querySelector('.metric-preset');
+  preset.querySelector('label').textContent = t('controls.metric');
+  preset.querySelector('p').textContent = t('controls.metricHint');
+  const custom = new Option(t('controls.manualProfile'), '');
+  preset.querySelector('select').replaceChildren(custom, ...METRIC_PITCHES.map(pitch =>
+    new Option(formatNumber(pitch) + ' mm', String(pitch))));
 }
 export function readControls(form) {
   const p = { ...states.get(form).parameters };
@@ -303,6 +339,8 @@ function updateMatrix(form, p) {
   help.hidden = !notes.size;
 }
 export function updateControls(form, p) {
+  form.querySelector('.metric-preset').hidden = !threaded(p) || p.shape !== 'cylinder';
+  form.querySelector('#metric-pitch').value = metricSelection(p);
   const insert = p.mode === 'insert';
   const zeroLength = form.querySelector('#zero-length');
   zeroLength.hidden = !insert || p.mountLength !== 0 || p.construction !== 'integral' || threaded(p) || p.shape === 'cone' || p.stop !== 'none';
@@ -349,6 +387,7 @@ export function updateControls(form, p) {
   updateMeasurementGuides(form, p, FIELDS);
 }
 export function translateControls(form) {
+  translatePreset(form);
   for (const option of form.querySelectorAll('[data-option-key]')) option.textContent = t(option.dataset.optionKey);
   form.querySelector('#reset-parameters').textContent = t('controls.reset'); form.querySelector('[type="submit"]').textContent = t('controls.update');
   updateControls(form, readControls(form));

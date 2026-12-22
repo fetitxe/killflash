@@ -34,10 +34,10 @@ function radialTravel(d, angle) {
 for(const design of Object.keys(DESIGNS))test(`v4 ${design}: all final printable pieces, canonical JSON and ES/EN STL equivalence`,()=>{
  setLanguage('es');const a=generateAssembly(wasm,defaultsForDesign(design));
  const json=JSON.parse(JSON.stringify(serializeConfig(a.parameters)));
- assert.equal(json.schemaVersion,4);assert.equal(json.design,design);assert.ok(json.optic&&json.grid&&json.fit&&json.body&&json.printing);
- assert.equal(json.mode,undefined);assert.equal(json.construction,undefined);assert.equal(json.derived.mark,true);
+ assert.equal(json.schemaVersion,5);assert.equal(json.design,undefined);assert.ok(json.optic&&json.grid&&json.fit&&json.body&&json.printing);
+ assert.equal(json.mode,undefined);assert.equal(toEditorConfig(json).config.design,design);assert.equal(json.derived.mark,true);
  setLanguage('en');const b=generateAssembly(wasm,json);
- assert.deepEqual(a.parameters,b.parameters);assert.deepEqual(a.stats,b.stats);
+ assert.deepEqual(serializeConfig(a.parameters),serializeConfig(b.parameters));assert.deepEqual(a.stats,b.stats);
  for(const kind of ['components','coupons'])for(let i=0;i<a[kind].length;i++){
   const x=a[kind][i],y=b[kind][i];assert.ok(validateMesh(x.positions,x.indices)>0);
   assert.deepEqual(encodeSTL(x.positions,x.indices),encodeSTL(y.positions,y.indices));

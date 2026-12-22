@@ -129,7 +129,7 @@ export function buildCartridge(wasm, d, { own, cross, revolve, buildBody, subtra
       flushContact, frameActual: d.frameActual, gridDiameter: d.gridDiameter, gridStart, ringStart,
       supportZ: zb, shiftedOpticalFree: d.shiftedOpticalFree,
       plugDiameter: visor ? undefined : 2 * d.plugRadius * d.cos,
-      seatBearing: d.seatBearing, tipBearing: d.tipBearing,
+      seatBearing: d.seatBearing, tipBearing: d.tipBearing, frontBearing: d.frontBearing, rearBearing: d.rearBearing,
       bodyFront: visor ? undefined : d.bodyFront,
       taperDegrees: p.shape === 'cone' ? Math.atan((p.diameterEnd - p.diameter) / (2 * p.mountLength)) * 180 / Math.PI : 0 },
     notes, couponDescription: { key: d.thread ? 'coupon.threadCart' : sleeve ? 'coupon.cartridgeSleeve' : slotted ? 'coupon.cartridgeSlots' : 'coupon.cartridge' } };

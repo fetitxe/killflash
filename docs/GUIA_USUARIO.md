@@ -398,6 +398,11 @@ paso óptico por sí solo no permite descartar viñeteo.
 
 ## 4. Revisa y descarga
 
+Al editar una medida verás los límites que se pueden calcular con los demás
+valores actuales. Los signos **≤** y **≥** admiten la igualdad. Con **<** o **>**
+hay que dejar margen. **≈** indica un valor redondeado. Cambiar una medida
+puede modificar los límites de otras.
+
 En **Cotas**, elige una medida o entra en su campo del formulario. La línea
 roja señala el tramo en la sección. La abertura y el tabique se muestran
 en planta y el ancho de ranura en un corte transversal. Pulsa **Ampliar**
@@ -446,6 +451,15 @@ La lente, el reborde del visor y la abrazadera de referencia no forman parte de 
 
 Las descargas se bloquean al editar y se habilitan cuando termina el cálculo.
 Un modelo anterior puede permanecer visible mientras corriges las medidas.
+En **Dimensiones del conjunto**, pulsa una cota funcional para localizarla
+en la sección del modelo completo. El juego radial se mide en un lado.
+El juego axial total del cartucho incluye todo su recorrido.
+
+Una advertencia permite descargar el modelo. Un error bloquea las descargas.
+Cuando se conoce el límite, **Cotas** compara el valor del borrador con ese
+límite. Por ejemplo, con el tope a 2 mm, un apoyo de 2,4 mm se excede en
+0,4 mm. Pulsa una de las medidas de la comparación para editarla.
+
 **Revisar** abre el apartado correspondiente y lleva el foco a la medida
 indicada. Si el error afecta a más de dos campos, **Más campos** muestra
 las otras medidas relacionadas.

@@ -22,6 +22,7 @@ export function createInspector(form, focus) {
   function selectView(open) {
     tools.hidden = !open;
     panel.classList.toggle('inspecting', open);
+    panel.classList.toggle('showing-conflict', open && !$('comparison').hidden);
     tab.setAttribute('aria-pressed', String(open));
     if (open) {
       for (const v of views) v.setAttribute('aria-pressed', 'false');
@@ -128,6 +129,9 @@ export function createInspector(form, focus) {
   }
   function invalidate() {
     model = null;
+    panel.classList.remove('showing-conflict');
+    $('comparison').hidden = true;
+    $('comparison').replaceChildren();
     choice.disabled = edit.disabled = zoom.disabled = true;
     badge.hidden = true;
     $('dimension-name').textContent = '—';
@@ -252,5 +256,18 @@ export function createInspector(form, focus) {
     const by = clamp(horizontal ? dim : point(mid), badge.offsetHeight, h);
     badge.style.left = bx + 'px'; badge.style.top = by + 'px';
   }
-  return { update, translate, invalidate, close() { follow = false; selectView(false); } };
+  function compare() {
+    $('comparison').hidden = false;
+    $('model-state').parentElement.dataset.conflictTitle = t('diag.error');
+    if (follow || !tools.hidden) selectView(true);
+  }
+  function select(id) {
+    if (!model || !items.some(i => i.id === id)) return;
+    follow = true; desired = null; selected = id; expanded = false;
+    panel.classList.remove('enlarged');
+    selectView(true);
+    document.querySelector('.workspace').scrollIntoView({ block: 'start' });
+    choice.focus({ preventScroll: true });
+  }
+  return { update, translate, invalidate, compare, select, close() { follow = false; selectView(false); } };
 }

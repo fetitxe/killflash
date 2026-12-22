@@ -1,3 +1,4 @@
+import { outside } from './limits.js';
 import { ParameterError } from './validation.js';
 import { femaleDepth, threaded } from './thread.js';
 import { opticEnd } from './mount-profile.js';
@@ -39,7 +40,7 @@ export function checkEntry(p, profile, ribs) {
   if (!p.mountLength || threaded(p)) return 0;
   const { cos, outerAt, innerAt } = profile;
   const sleeve = p.mode === 'sleeve';
-  if (sleeve && profile.fitEntrance <= p.diameter)
+  if (sleeve && outside('sleeveThickness', p.sleeveThickness, '>', -(p.innerFit + p.outerFit) / 2, profile.fitEntrance <= p.diameter))
     throw new ParameterError('error.sleeveRigidBore', ['sleeveThickness', 'innerFit', 'outerFit']);
   if (p.shape !== 'cone' || p.diameterEnd <= p.diameter) return 0;
   const rear = -p.mountLength, after = rear + p.chamfer;
@@ -48,13 +49,13 @@ export function checkEntry(p, profile, ribs) {
     ...(sleeve ? ['sleeveThickness', 'innerFit', 'outerFit'] : ['clearance']), 'chamfer'];
   if (p.mode === 'insert') {
     const tip = 2 * Math.max(outerAt(rear) - p.chamfer, outerAt(after));
-    if (tip > diameter + 1e-8)
+    if (outside('diameterEnd', tip, '≤', diameter, tip > diameter + 1e-8, 'tip'))
       throw new ParameterError(stopped ? 'error.insertRingEntry' : 'error.insertCartPath', fields,
         stopped ? { tip, diameter } : { tip, mouth: diameter });
     return 0;
   }
   const entry = 2 * cos * Math.min(innerAt(rear) + p.chamfer, innerAt(after));
-  if (diameter > entry + 1e-8)
+  if (outside('diameterEnd', diameter, '≤', entry, diameter > entry + 1e-8, 'entry'))
     throw new ParameterError(stopped ? 'error.ringEntry' : 'error.outerCartPath', fields,
       stopped ? { frontDiameter: diameter, entry } : { mouth: entry });
   if (!sleeve) return 0;
@@ -74,15 +75,16 @@ export function checkBearing(d) {
   if (p.stop === 'flange' || (p.mode === 'insert' && plug)) {
     const z = plug ? 0 : -p.stopPosition;
     const required = diameter + (threaded(p) ? 2 * p.threadDepth : 0);
-    if (2 * (d.outerAt(z) + p.flangeWidth) * cos <= required)
+    if (outside('flangeWidth', p.flangeWidth, '>', required / (2 * cos) - d.outerAt(z),
+        2 * (d.outerAt(z) + p.flangeWidth) * cos <= required))
       throw new ParameterError(threaded(p) ? 'error.threadFlange' : 'error.ringFlangeReach',
         ['flangeWidth', 'clearance', 'segments', ...(threaded(p) ? ['threadDepth'] : [])], { diameter: required });
   }
   const face = diameter - 2 * femaleDepth(p);
-  if (p.stop === 'shoulder' && p.stopOpening / cos >= face)
+  if (p.stop === 'shoulder' && outside('stopOpening', p.stopOpening, '<', face * cos, p.stopOpening / cos >= face))
     throw new ParameterError(threaded(p) ? 'error.threadShoulder' : 'error.ringStopOpening',
       ['stopOpening', 'shoulderSizing', 'clearance', 'stopPosition', 'opticalDiameter', ...(threaded(p) ? ['threadDepth'] : [])]);
-  if (plug && p.mode !== 'insert' && 2 * d.supportRadius >= face)
+  if (plug && p.mode !== 'insert' && outside('cartridgeRim', 2 * d.supportRadius, '<', face, undefined, 'seat'))
     throw new ParameterError(threaded(p) ? 'error.threadSeat' : 'error.plugFace',
       ['cartridgeRim', 'opticalDiameter', 'cartDiameter', 'diameter', 'diameterEnd', 'clearance', ...(threaded(p) ? ['threadDepth'] : [])]);
 }

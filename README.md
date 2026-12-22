@@ -5,7 +5,7 @@
 Generador de rejillas hexagonales para visores ópticos. Permite configurar un
 inserto interior, un acople exterior, un casquillo independiente o una falda
 ranurada, sobre superficies cilíndricas o cónicas. Incluye previsualización 3D,
-probetas de ajuste y exportación STL en milímetros.
+cotas interactivas, probetas de ajuste y exportación STL en milímetros.
 
 El configurador separa la posición, la superficie del visor, la construcción del
 panal, la sujeción del cuerpo y el tope axial. En cilindros y conos puedes

@@ -1,3 +1,4 @@
+import { outside, guide } from './limits.js';
 import { checkBearing, checkEntry, checkPrecision, faceLimit, lensClearance, lensDatum, seatDiameter } from './mount-checks.js';
 import { sizeSlots } from './slotted.js';
 import { dimensions as check, ParameterError } from './validation.js';
@@ -150,7 +151,7 @@ export function validateConfig(input) {
   if (![4, SCHEMA_VERSION].includes(input?.schemaVersion)) return checkAssembly(validateLegacy(input));
   const p = decodeInput(input).config;
   choice(p, 'oRingCount', supportsORings(p) ? ['none', 'one', 'two'] : ['none']);
-  if (!Number.isSafeInteger(p.ribCount) || p.ribCount < 0 || (p.mode !== 'sleeve' && p.ribCount !== 0))
+  if (outside('ribCount', p.ribCount, '≥', 0) || !Number.isSafeInteger(p.ribCount) || (p.mode !== 'sleeve' && p.ribCount !== 0))
     throw new ParameterError('error.ribCount', ['ribCount', 'design']);
   choice(p, 'calculation', p.construction !== 'integral' ? ['legacy', 'resolved', 'housing', 'extendedRing'] : ['legacy', 'resolved', 'housing']);
   choice(p, 'openingMode', ['auto', 'custom']);
@@ -161,6 +162,7 @@ export function validateConfig(input) {
   choice(p, 'clampSizing', ['auto', 'custom']); choice(p, 'shoulderSizing', ['auto', 'custom']);
   if (p.openingMode === 'custom') check(p, 'opticalDiameter');
   if (p.lensRecess !== null) check(p, 'lensRecess', p.calculation === 'legacy' ? 'signed' : 'nonnegative');
+  else if (p.calculation !== 'legacy') guide('lensRecess', null, p.construction === 'integral' ? '>' : '≥', 0);
   const thread = solveThread(p);
   const d = p.construction !== 'integral' ? solveCartridge(p) : solveIntegrated(p);
   if (thread) {
@@ -205,7 +207,7 @@ function checkAssembly(d) {
   return d;
 }
 function solveIntegrated(p) {
-  if (p.calculation !== 'legacy' && p.lensRecess === 0) throw new ParameterError('error.lensContact', ['lensRecess']);
+  if (p.calculation !== 'legacy' && p.lensRecess !== null && outside('lensRecess', p.lensRecess, '>', 0, p.lensRecess === 0)) throw new ParameterError('error.lensContact', ['lensRecess']);
   const raw = { ...p, schemaVersion: 3, opticalDiameter: p.openingMode === 'auto' ? 0 : p.opticalDiameter };
   const sleeveRibs = withRibs(p) ? p : null;
   if (fullLengthCoupon(p) && !(Number.isFinite(raw.couponLength) && raw.couponLength > 0)) raw.couponLength = p.mountLength || p.height;

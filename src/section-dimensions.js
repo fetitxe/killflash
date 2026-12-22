@@ -92,9 +92,19 @@ export function sectionDimensions(model) {
     axial('gridStandOff', z, grid, cartRadius);
     radial('cartridgeOverlap', cartRadius * cos - p.cartridgeOverlap, cartRadius * cos, plug ? z : tip);
     const play = p.cartridgeAxialPlay, lip = tip + (plug ? play : play / 2);
+    // Radial bearing widths are lower bounds at maximum lateral play.
+    // Use the effective outer edge, not the centred outline of the cartridge.
+    const drift = pocket / cos - cartRadius * cos;
+    for (const [key, plane] of [['frontBearing', lip], ['rearBearing', d.supportZ],
+      ['seatBearing', z], ['tipBearing', lip]]) {
+      if (d[key] == null) continue;
+      const edge = key === 'rearBearing' ? cartRadius * cos : cartRadius * cos - drift;
+      const start = key === 'tipBearing' ? edge - d.seatBearing : edge - d[key];
+      radial(key, start, start + d[key], plane, 'cartridgeOverlap', key, d[key]);
+    }
     // Two-piece cartridges float between two equal gaps. Do not draw the full
     // requested travel at one end of the centred assembly.
-    axial('cartridgeAxialPlay', tip, lip, cartRadius, 'cartridgeAxialPlay', plug ? undefined : 'halfPlay');
+    axial('cartridgeAxialPlay', tip, lip, cartRadius, 'cartridgeAxialPlay', plug ? undefined : 'halfPlay', plug ? play : play / 2);
     if (!plug) {
       axial('frameDepth', lip, lip + p.frameDepth, cartRadius);
       axial('travel', z - play / 2, z + play / 2, cartRadius, 'cartridgeAxialPlay', 'travel', play);
@@ -143,6 +153,7 @@ export function sectionDimensions(model) {
     axial('slotLength', rear.z, rear.z + p.slotLength, -outside, p.slotSizing === 'auto' ? 'bridge' : 'slotLength',
       p.slotSizing === 'auto' ? 'slots' : undefined);
     axial('bridge', front.z - p.bridge, front.z, outside);
+    axial('continuous', rear.z + p.slotLength, front.z, -outside, p.slotSizing === 'auto' ? 'bridge' : 'slotLength', 'continuous');
   }
   if (sleeve) {
     const radius = d.sleeveInnerEnd / 2, z = -p.sleeveFrontGap;
@@ -159,6 +170,7 @@ export function sectionDimensions(model) {
       const x = d.ribs.centers[0], center = rear.z + x;
       const r = (d.sleeveInnerEntrance + (d.sleeveInnerEnd - d.sleeveInnerEntrance) * x / (p.mountLength - p.sleeveFrontGap)) / 2;
       radial('ribHeight', r - p.ribHeight, r, center);
+      radial('ribFit', r - p.innerFit / 2, r - p.ribHeight, center, 'ribHeight', 'ribFit', d.ribs.fit / 2);
       axial('ribWidth', center - p.ribWidth / 2, center + p.ribWidth / 2, r);
     }
   }

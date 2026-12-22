@@ -1,3 +1,4 @@
+import { outside, guide } from './limits.js';
 import { dimensions, ParameterError } from './validation.js';
 import { DEFAULTS, validateParameters } from './geometry.js';
 import { automaticMark } from './branding.js';
@@ -59,15 +60,17 @@ export function validateConfig(input, { sleeveRibs, femaleDepth = 0 } = {}) {
   if (!['clip', 'close'].includes(p.perimeterPolicy)) throw new ParameterError('error.perimeter', ['perimeterPolicy']);
   if (p.perimeterPolicy === 'close') dimensions(p, 'residualWidth', 'nonnegative');
   const isInsert = p.mode === 'insert', flexible = p.mode === 'sleeve';
-  if (!isInsert && !p.mountLength) throw new ParameterError('error.exteriorLength', ['mountLength']);
-  if (p.shape === 'cone' && !p.mountLength) throw new ParameterError('error.coneLength', ['mountLength']);
-  if (p.chamfer && p.chamfer >= p.mountLength) throw new ParameterError('error.chamferLength', ['chamfer', 'mountLength']);
+  if (!isInsert && outside('mountLength', p.mountLength, '>', 0)) throw new ParameterError('error.exteriorLength', ['mountLength']);
+  if (p.shape === 'cone' && outside('mountLength', p.mountLength, '>', 0)) throw new ParameterError('error.coneLength', ['mountLength']);
+  if ((p.mountLength || p.chamfer) && outside('chamfer', p.chamfer, '<', p.mountLength)) throw new ParameterError('error.chamferLength', ['chamfer', 'mountLength']);
   if (p.lensKnown) dimensions(p, 'lensDistance');
   const { cos, fitEntrance, fitEnd, fitAt, innerAt, outerAt, sleeveInnerEntrance,
     sleeveInnerEnd, sleeveOuterEntrance, sleeveOuterEnd } = mountProfile(p, femaleDepth);
   const ribs = flexible && sleeveRibs ? solveSleeveRibs(p, sleeveRibs, cos, sleeveInnerEntrance, sleeveInnerEnd) : null;
-  if (p.mountLength && Math.min(innerAt(-p.mountLength), innerAt(0)) <= 0) throw new ParameterError('error.skirtBore', ['skirt', 'diameter', 'diameterEnd', 'clearance']);
-  if (p.mountLength && p.chamfer >= p.skirt) throw new ParameterError('error.chamferWall', ['chamfer', 'skirt']);
+  const minBore = Math.min(innerAt(-p.mountLength), innerAt(0));
+  if (p.mountLength && (isInsert ? outside('skirt', p.skirt, '<', Math.min(fitEntrance, fitEnd) * cos / 2, minBore <= 0) : minBore <= 0)) throw new ParameterError('error.skirtBore', ['skirt', 'diameter', 'diameterEnd', 'clearance']);
+  if (p.mountLength) guide('skirt', p.skirt, '>', p.chamfer);
+  if (p.mountLength && outside('chamfer', p.chamfer, '<', p.skirt)) throw new ParameterError('error.chamferWall', ['chamfer', 'skirt']);
   if (!['integral', 'visor', 'retainer'].includes(p.construction)) throw new ParameterError('error.construction', ['construction']);
   if (p.construction !== 'integral') return validateCartridge(p, { cos, fitEntrance, fitEnd, fitAt, innerAt, outerAt });
   const radius = outerAt(0);
@@ -79,7 +82,7 @@ export function validateConfig(input, { sleeveRibs, femaleDepth = 0 } = {}) {
   if (flexible) autoRadius = Math.min(autoRadius, sleeveBore / 2);
   if (ribs) {
     const available = ribs.dimensions.minimum;
-    if (p.opticalDiameter > available * cos)
+    if (outside('opticalDiameter', p.opticalDiameter, '≤', available * cos))
       throw new ParameterError('error.ribOptical', ['opticalDiameter', 'ribHeight', 'innerFit'], { limit: available * cos });
   }
   if (p.stop === 'shoulder') {
@@ -90,22 +93,30 @@ export function validateConfig(input, { sleeveRibs, femaleDepth = 0 } = {}) {
   // Validate the original fields using the derived grid diameter without changing their semantics.
   const gridInput = { ...p, diameter: radius * 2 + p.clearance, openingRadius };
   validateParameters(gridInput);
-  if (openingRadius > maxOpeningRadius + 1e-7) throw new ParameterError('error.opticalFrame', ['opticalDiameter', 'rim', 'diameter']);
-  if (p.mountLength && openingRadius > Math.min(innerAt(-p.mountLength), innerAt(0)) * cos + 1e-7) throw new ParameterError('error.opticalSkirt', ['opticalDiameter', 'skirt', 'diameter', 'diameterEnd']);
-  if (p.hexSize / Math.sqrt(3) > openingRadius * cos) throw new ParameterError('error.centralCell', ['hexSize', 'opticalDiameter']);
+  if (p.opticalDiameter) guide('rim', p.rim, '≤', radius * cos - openingRadius);
+  if (outside('opticalDiameter', 2 * openingRadius * cos, '≤', 2 * maxOpeningRadius * cos, openingRadius > maxOpeningRadius + 1e-7)) throw new ParameterError('error.opticalFrame', ['opticalDiameter', 'rim', 'diameter']);
+  const bore = Math.min(innerAt(-p.mountLength), innerAt(0)) * cos;
+  if (p.mountLength && outside('opticalDiameter', 2 * openingRadius * cos, '≤', 2 * bore * cos, openingRadius > bore + 1e-7)) throw new ParameterError('error.opticalSkirt', ['opticalDiameter', 'skirt', 'diameter', 'diameterEnd']);
+  guide('opticalDiameter', 2 * openingRadius * cos, '≥', 2 * p.hexSize / Math.sqrt(3));
+  if (outside('hexSize', p.hexSize, '≤', openingRadius * cos * Math.sqrt(3), p.hexSize / Math.sqrt(3) > openingRadius * cos)) throw new ParameterError('error.centralCell', ['hexSize', 'opticalDiameter']);
   const opticalFree = 2 * openingRadius * cos;
   if (p.mountLength && Math.min(innerAt(-p.mountLength), innerAt(0)) * 2 * cos < opticalFree - 1e-7) throw new ParameterError('error.skirtOptical', ['opticalDiameter', 'skirt']);
-  if (flexible && sleeveBore * cos < opticalFree - 1e-7) throw new ParameterError('error.sleeveOptical', ['opticalDiameter', 'innerFit', 'diameter', 'diameterEnd']);
+  if (flexible && outside('opticalDiameter', opticalFree, '≤', sleeveBore * cos, sleeveBore * cos < opticalFree - 1e-7)) throw new ParameterError('error.sleeveOptical', ['opticalDiameter', 'innerFit', 'diameter', 'diameterEnd']);
   if (!['none', 'shoulder', 'flange'].includes(p.stop)) throw new ParameterError('error.invalidStop', ['stop']);
   if (p.stop !== 'none') {
     if ((isInsert && p.stop !== 'flange') || (!isInsert && p.stop !== 'shoulder')) throw new ParameterError('error.stopMode', ['stop']);
     dimensions(p, 'stopPosition stopThickness');
-    if (p.stopPosition >= p.mountLength || p.stopThickness > p.stopPosition) throw new ParameterError('error.stopLength', ['stopThickness', 'stopPosition', 'mountLength']);
-    if (p.stopPosition > p.mountLength - p.chamfer) throw new ParameterError('error.stopChamfer', ['stopPosition', 'chamfer', 'mountLength']);
+    guide('mountLength', p.mountLength, '>', p.stopPosition);
+    guide('stopPosition', p.stopPosition, '≥', p.stopThickness);
+    if (outside('stopPosition', p.stopPosition, '<', p.mountLength) ||
+        outside('stopThickness', p.stopThickness, '≤', p.stopPosition)) throw new ParameterError('error.stopLength', ['stopThickness', 'stopPosition', 'mountLength']);
+    guide('chamfer', p.chamfer, '≤', p.mountLength - p.stopPosition);
+    if (outside('stopPosition', p.stopPosition, '≤', p.mountLength - p.chamfer)) throw new ParameterError('error.stopChamfer', ['stopPosition', 'chamfer', 'mountLength']);
     if (p.stop === 'shoulder') {
       const available = Math.min(innerAt(-p.stopPosition), innerAt(-p.stopPosition + p.stopThickness)) * 2 * cos;
-      if (p.stopOpening < opticalFree - 1e-7 || p.stopOpening >= available) throw new ParameterError('error.shoulderOpening', ['stopOpening', 'opticalDiameter']);
-      if (flexible && p.sleeveFrontGap < p.stopPosition) throw new ParameterError('error.shoulderSleeve', ['sleeveFrontGap', 'stopPosition']);
+      if (outside('stopOpening', p.stopOpening, '≥', opticalFree, p.stopOpening < opticalFree - 1e-7) ||
+          outside('stopOpening', p.stopOpening, '<', available)) throw new ParameterError('error.shoulderOpening', ['stopOpening', 'opticalDiameter']);
+      if (flexible && outside('sleeveFrontGap', p.sleeveFrontGap, '≥', p.stopPosition)) throw new ParameterError('error.shoulderSleeve', ['sleeveFrontGap', 'stopPosition']);
     } else dimensions(p, 'flangeWidth');
     if (p.lensKnown && p.lensDistance >= p.stopPosition - p.stopThickness && p.lensDistance <= p.stopPosition) throw new ParameterError('error.lensStop', ['lensDistance', 'stopPosition', 'stopThickness']);
   }

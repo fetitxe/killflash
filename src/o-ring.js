@@ -1,3 +1,4 @@
+import { outside, guide } from './limits.js';
 import { dimensions as check, ParameterError } from './validation.js';
 
 export const O_RING_DEFAULTS = Object.freeze({
@@ -22,8 +23,8 @@ export const ringIDLimit = value => Math.floor((value + 1e-10) * 1e6) / 1e6;
 function externalFit(A, d, q, requested, fields) {
   const nominal = A - 2 * q * d;
   const id = requested ?? nominal;
-  if (nominal <= 0) throw new ParameterError('error.insertRingCore', fields);
-  if (id > nominal + 1e-9)
+  if (outside('oRingSection', d, '<', A / (2 * q), nominal <= 0)) throw new ParameterError('error.insertRingCore', fields);
+  if (outside(fields[0], id, '≤', nominal, id > nominal + 1e-9))
     throw new ParameterError('error.insertRingLoose', fields, { max: ringIDLimit(nominal) });
   let t = d;
   if (id < nominal) {
@@ -42,9 +43,10 @@ function externalFit(A, d, q, requested, fields) {
 function internalFit(A, d, q, requested, fields) {
   const h = d * q, id = requested ?? A;
   const passage = A - 2 * (d - h);
-  if (passage <= 0)
+  if (outside('oRingSection', d, '<', A / (2 * (1 - q)), passage <= 0))
     throw new ParameterError('error.ringPassage', ['oRingSqueeze', 'oRingSection', 'diameter']);
-  if (id > A + 1e-9 || id < passage - 1e-9)
+  if (outside(fields[0], id, '≤', A, id > A + 1e-9) ||
+      outside(fields[0], id, '≥', passage, id < passage - 1e-9))
     throw new ParameterError('error.ringDiameter', fields, { min: Math.ceil((passage - 1e-10) * 1e6) / 1e6, max: ringIDLimit(A) });
   return { id, h, passage };
 }
@@ -74,7 +76,7 @@ export function solveORings({ p, cos: c, innerAt, outerAt, openingRadius, minZ =
   const slope = cone ? (external ? -1 : 1) * (p.diameterEnd - p.diameter) / (2 * p.mountLength) : 0;
   const diameterAt = x => initial + 2 * slope * x;
   check(p, 'oRingSection oRingSqueeze');
-  if (p.oRingSqueeze >= 100) throw new ParameterError('error.ringSqueeze', ['oRingSqueeze']);
+  if (outside('oRingSqueeze', p.oRingSqueeze, '<', 100)) throw new ParameterError('error.ringSqueeze', ['oRingSqueeze']);
   const d = p.oRingSection, q = 1 - p.oRingSqueeze / 100;
   const fitRing = external ? externalFit : internalFit;
   const grooves = [];
@@ -87,13 +89,13 @@ export function solveORings({ p, cos: c, innerAt, outerAt, openingRadius, minZ =
     const offset = external || slotted ? length * (2 * i + 1) / (2 * count) : length * (i + 1) / (count + 1);
     const x = p[key] ?? lower + offset;
     const z = minZ + x;
-    if (x <= lower || x >= span)
+    if (outside(key, x, '>', lower) || outside(key, x, '<', span))
       throw new ParameterError(external ? 'error.insertRingCentre' : 'error.ringCentre', [key, ...zoneFields], { start: lower, end: span });
     const diameter = diameterAt(x);
     const idFields = [idKey, 'oRingSection', 'oRingSqueeze', 'diameter', ...(cone ? [key, 'diameterEnd'] : [])];
     const fit = fitRing(diameter, d, q, p[idKey], idFields);
     const { id, h } = fit, depth = h - p.clearance / 2;
-    if (depth <= 0) throw new ParameterError('error.ringDepth', ['clearance', 'oRingSection', 'oRingSqueeze', idKey]);
+    if (outside('clearance', p.clearance, '<', 2 * h, depth <= 0)) throw new ParameterError('error.ringDepth', ['clearance', 'oRingSection', 'oRingSqueeze', idKey]);
 
     // A radially sheared ellipse follows the cone. Its area and centroid
     // are unchanged by shear, so the same torus volume relation applies.
@@ -106,7 +108,7 @@ export function solveORings({ p, cos: c, innerAt, outerAt, openingRadius, minZ =
   // On a taper the two widths may differ. Diagnose insufficient room
   // separately from a misplaced centre, without changing slot length.
   const required = grooves.reduce((sum, g) => sum + g.width, 0);
-  if (slotted && length <= required) {
+  if (slotted && outside('oRingSection', required, '<', length, length <= required, 'grooves')) {
     const code = p.slotSizing === 'auto' ? 'error.slotRingBridge' : 'error.slotRingLength';
     throw new ParameterError(code, [...zoneFields, 'oRingSection'], { available: length, required });
   }
@@ -114,12 +116,15 @@ export function solveORings({ p, cos: c, innerAt, outerAt, openingRadius, minZ =
     const { start, end, depth, width } = groove;
     const key = i ? 'oRingSecondPosition' : 'oRingPosition';
     const rangeFields = [key, ...zoneFields, 'oRingSection', 'oRingSqueeze'];
-    if (Math.fround(start) <= Math.fround(minZ + lower) || Math.fround(end) >= Math.fround(minZ + span)
-      || Math.fround(start) >= Math.fround(end)) {
+    if (outside(key, groove.x, '>', lower + width / 2, Math.fround(start) <= Math.fround(minZ + lower)) ||
+        outside(key, groove.x, '<', span - width / 2, Math.fround(end) >= Math.fround(minZ + span)) ||
+        Math.fround(start) >= Math.fround(end)) {
       if (slotted) throw new ParameterError('error.slotRingPosition', rangeFields, { width, start: lower, end: span });
       throw new ParameterError(external ? 'error.insertRingPosition' : 'error.ringPosition', rangeFields, { width });
     }
-    if (i && Math.fround(start) <= Math.fround(grooves[0].end))
+    if (i) guide('oRingPosition', grooves[0].x, '<', groove.x - (grooves[0].width + width) / 2);
+    if (i && outside(key, groove.x, '>', grooves[0].x + (grooves[0].width + width) / 2,
+        Math.fround(start) <= Math.fround(grooves[0].end)))
       throw new ParameterError('error.ringSpacing', [key, 'oRingPosition', ...rangeFields],
         { width: (grooves[0].width + width) / 2 });
 
@@ -133,7 +138,7 @@ export function solveORings({ p, cos: c, innerAt, outerAt, openingRadius, minZ =
       // share polygon phase, so the distance between flats is sufficient.
       const inner = external ? (onRim ? openingRadius : innerAt(at) * c) : root * c;
       const outer = external ? root * c : outerAt(at) * c;
-      if (Math.fround(outer) <= Math.fround(inner)) {
+      if (outside('oRingSection', outer - inner, '>', 0, Math.fround(outer) <= Math.fround(inner), 'wall')) {
         const field = onRim ? (p.openingMode === 'custom' ? 'opticalDiameter' : 'rim') : 'skirt';
         const code = onRim ? 'error.ringRim' : external ? 'error.insertRingWall' : 'error.ringWall';
         throw new ParameterError(code, [field, 'oRingSection', 'oRingSqueeze', 'clearance']);

@@ -1,3 +1,4 @@
+import { outside, guide } from './limits.js';
 import { MAX_CANDIDATES } from './geometry.js';
 import { dimensions, ParameterError } from './validation.js';
 
@@ -10,22 +11,31 @@ export function sizeSlots(p) {
 }
 
 export function validateSlots(p, { innerAt, cos }) {
-  if (!Number.isSafeInteger(p.slotCount) || p.slotCount < 1) throw new ParameterError('error.slotInteger', ['slotCount']);
+  if (outside('slotCount', p.slotCount, '≥', 1) || !Number.isSafeInteger(p.slotCount)) throw new ParameterError('error.slotInteger', ['slotCount']);
   dimensions(p, 'slotWidth bridge clampWidth');
   dimensions(p, 'clampRecess', 'nonnegative');
-  if (!Number.isFinite(p.slotLength) || p.slotLength <= p.slotWidth / 2)
+  guide('slotWidth', p.slotWidth, '<', p.slotLength * 2);
+  guide('bridge', p.bridge, '<', p.mountLength - p.slotWidth / 2);
+  if (!Number.isFinite(p.slotLength) || outside('slotLength', p.slotLength, '>', p.slotWidth / 2))
     throw new ParameterError('error.slotEnd', ['slotLength', 'slotWidth', 'bridge', 'mountLength']);
-  if (p.slotLength >= p.mountLength || p.slotLength > p.mountLength - p.bridge) throw new ParameterError('error.slotBridge', ['slotLength', 'bridge', 'mountLength']);
+  if (outside('slotLength', p.slotLength, '≤', p.mountLength - p.bridge,
+      p.slotLength >= p.mountLength || p.slotLength > p.mountLength - p.bridge)) throw new ParameterError('error.slotBridge', ['slotLength', 'bridge', 'mountLength']);
   // Two radial cuts intersect at the inner surface when the half-width reaches
   // the half chord between their axes. Use the smallest bore along the slots.
   const radius = Math.min(innerAt(-p.mountLength), innerAt(-p.mountLength + p.slotLength)) * cos;
-  if (p.slotWidth >= 2 * radius * Math.sin(Math.PI / Math.max(2, p.slotCount)))
+  if (outside('slotWidth', p.slotWidth, '<', 2 * radius * Math.sin(Math.PI / Math.max(2, p.slotCount))))
     throw new ParameterError('error.slotSector', ['slotWidth', 'slotCount', 'diameter', 'diameterEnd']);
-  if (p.slotCount * SLOT_PROFILE_POINTS > MAX_CANDIDATES)
+  if (outside('slotCount', p.slotCount, '≤', Math.floor(MAX_CANDIDATES / SLOT_PROFILE_POINTS)))
     throw new ParameterError('error.slotBudget', ['slotCount'], { limit: MAX_CANDIDATES });
-  if (p.clampRecess >= p.skirt) throw new ParameterError('error.clampWall', ['clampRecess', 'skirt']);
-  if (!Number.isFinite(p.clampPosition) || p.clampPosition < p.chamfer || p.clampPosition + p.clampWidth > p.slotLength - p.slotWidth / 2) throw new ParameterError('error.clampZone', ['clampPosition', 'clampWidth', 'slotLength', 'slotWidth', 'chamfer']);
-  if (p.stop !== 'none' && p.stopPosition > p.mountLength - p.slotLength) throw new ParameterError('error.stopSlots', ['stopPosition', 'slotLength', 'mountLength']);
+  guide('skirt', p.skirt, '>', p.clampRecess);
+  if (outside('clampRecess', p.clampRecess, '<', p.skirt)) throw new ParameterError('error.clampWall', ['clampRecess', 'skirt']);
+  const straight = p.slotLength - p.slotWidth / 2;
+  const misplaced = p.clampPosition < p.chamfer || p.clampPosition + p.clampWidth > straight;
+  if (!Number.isFinite(p.clampPosition) ||
+      outside('clampWidth', p.clampWidth, '≤', straight - p.chamfer, misplaced && p.clampWidth > straight - p.chamfer) ||
+      outside('clampPosition', p.clampPosition, '≥', p.chamfer) ||
+      outside('clampPosition', p.clampPosition, '≤', straight - p.clampWidth, misplaced)) throw new ParameterError('error.clampZone', ['clampPosition', 'clampWidth', 'slotLength', 'slotWidth', 'chamfer']);
+  if (p.stop !== 'none' && outside('stopPosition', p.stopPosition, '≤', p.mountLength - p.slotLength)) throw new ParameterError('error.stopSlots', ['stopPosition', 'slotLength', 'mountLength']);
 }
 
 export function clampBand(p) {

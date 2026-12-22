@@ -1,3 +1,4 @@
+import { outside } from './limits.js';
 import { dimensions, ParameterError, ModelError } from './validation.js';
 /** Pure geometry in millimetres. Independent of the DOM, Three.js and Blender. */
 export const DEFAULTS = Object.freeze({ hexSize: 3, diameter: 40, height: 8, wall: 0.6, rim: 1.2, clearance: 0.2, rotation: 0, segments: 192 });
@@ -14,7 +15,9 @@ export function validateParameters(input) {
   const radius = (p.diameter - p.clearance) / 2;
   // Inscribed inner cutter preserves at least rim at the outer polygon's flats.
   const innerRadius = radius * Math.cos(Math.PI / p.segments) - p.rim;
-  if (innerRadius <= 0 || p.hexSize >= 2 * innerRadius * Math.cos(Math.PI / p.segments)) {
+  const frame = input.construction && input.construction !== 'integral' ? 'cartridgeRim' : 'rim';
+  if (outside(frame, p.rim, '<', radius * Math.cos(Math.PI / p.segments), innerRadius <= 0) ||
+      outside('hexSize', p.hexSize, '<', 2 * innerRadius * Math.cos(Math.PI / p.segments))) {
     throw new ParameterError('error.gridSpace', ['hexSize', 'rim', 'diameter', 'clearance']);
   }
   const side = p.hexSize / Math.sqrt(3);

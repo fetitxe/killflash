@@ -27,7 +27,12 @@ export function createValidationFeedback(form, panel, status, actions) {
         settings.scrollTop += bounds.top - area.top - Math.max(80, (area.height - bounds.height) / 2);
     }
     const rect = wrapper.getBoundingClientRect();
-    const margin = panel.classList.contains('error')
+    const preview = document.getElementById('preview');
+    const pinned = preview && getComputedStyle(preview).position === 'sticky' &&
+      window.matchMedia('(max-width: 720px)').matches;
+    const margin = pinned
+      ? preview.offsetHeight + (parseFloat(getComputedStyle(preview).top) || 0) + 14
+      : panel.classList.contains('error') && getComputedStyle(panel).position === 'sticky'
       ? (parseFloat(getComputedStyle(panel).top) || 0) + panel.offsetHeight + 16
       : (parseFloat(getComputedStyle(wrapper).scrollMarginTop) || 0) + 16;
     if (rect.top < margin || rect.bottom > window.innerHeight - 20) {

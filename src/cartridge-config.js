@@ -1,3 +1,4 @@
+import { outside, guide } from './limits.js';
 import { dimensions as check, ParameterError } from './validation.js';
 import { validateParameters } from './geometry.js';
 import { automaticMark } from './branding.js';
@@ -17,19 +18,23 @@ export function plugBearings(p, c, { cartridgeRadius, drift, supportRadius, plug
   const sizing = p.openingMode === 'custom' ? 'opticalDiameter' : 'cartridgeRim';
   const fields = [sizing, 'cartridgeOverlap', 'cartridgeClearance', 'cartDiameter'];
   const requireWidth = (width, code, keys) => {
-    if (width < p.cartridgeOverlap - 1e-8 || width <= 0)
+    if (outside('cartridgeOverlap', p.cartridgeOverlap, '≤', Math.max(0, width), width < p.cartridgeOverlap - 1e-8 || width <= 0))
       throw new ParameterError(code, keys, {
         available: Math.max(0, Math.floor(width * 1e6) / 1e6), required: p.cartridgeOverlap,
       });
   };
   const seatBearing = cartridgeRadius * c - drift - supportRadius;
   requireWidth(seatBearing, 'error.seatBearing', fields);
-  if (p.retainerChamfer >= p.retainerLength)
+  guide('retainerLength', p.retainerLength, '>', p.retainerChamfer);
+  if (outside('retainerChamfer', p.retainerChamfer, '<', p.retainerLength))
     throw new ParameterError('error.retainerChamfer', ['retainerChamfer', 'retainerLength']);
   const tipWidth = (plugRadius - p.retainerChamfer - supportRadius) * c;
-  if (tipWidth <= 0 || p.retainerChamfer * c < p.retainerInterference / 2)
+  guide('retainerInterference', p.retainerInterference, '≤', 2 * p.retainerChamfer * c);
+  if (outside('retainerChamfer', p.retainerChamfer, '<', plugRadius - supportRadius, tipWidth <= 0) ||
+      outside('retainerChamfer', p.retainerChamfer, '≥', p.retainerInterference / (2 * c), p.retainerChamfer * c < p.retainerInterference / 2))
     throw new ParameterError('error.retainerWall', ['retainerChamfer', 'retainerInterference', sizing, 'cartridgeClearance']);
-  if (plugRadius >= bodyRadius * c)
+  if (outside('retainerInterference', p.retainerInterference, '<',
+      p.retainerInterference + 2 * c * (bodyRadius * c - plugRadius), plugRadius >= bodyRadius * c))
     throw new ParameterError('error.retainerBody', ['retainerInterference', 'cartridgeBodyWall', 'cartDiameter']);
   const tipBearing = Math.min(seatBearing, tipWidth);
   requireWidth(tipBearing, 'error.tipBearing', ['retainerChamfer', ...fields, 'retainerInterference']);

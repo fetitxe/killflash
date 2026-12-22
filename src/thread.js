@@ -1,3 +1,4 @@
+import { outside, guide } from './limits.js';
 import { dimensions, ParameterError } from './validation.js';
 import { entryChamfer } from './mount-profile.js';
 
@@ -37,29 +38,42 @@ export function solveThread(p) {
   const male = p.mode === 'insert', pitch = p.threadPitch, depth = p.threadDepth;
   const last = p.shape === 'cone' ? p.diameterEnd : p.diameter;
   if (!['left', 'right'].includes(p.threadHand)) throw new ParameterError('error.choice', ['threadHand'], { field: 'threadHand' });
-  if (!Number.isSafeInteger(p.threadStarts) || p.threadStarts < 1)
+  if (outside('threadStarts', p.threadStarts, '≥', 1) || !Number.isSafeInteger(p.threadStarts))
     throw new ParameterError('error.threadStarts', ['threadStarts']);
   const { flank, lowFlat } = threadSection(p);
-  if (p.threadAngle >= 180 || !(lowFlat > 0))
+  const slope = 2 * Math.tan(p.threadAngle * Math.PI / 360);
+  if (p.threadAngle < 180) {
+    guide('threadFlat', p.threadFlat, '<', pitch - 2 * flank);
+    guide('threadPitch', pitch, '>', p.threadFlat + 2 * flank);
+    guide('threadDepth', depth, '>', p.clearance / 2);
+  }
+  if (outside('threadAngle', p.threadAngle, '<', 180) ||
+      outside('threadDepth', depth, '<', (pitch - p.threadFlat) / slope, !(lowFlat > 0)))
     throw new ParameterError('error.threadProfile', ['threadFlat', 'threadPitch', 'threadDepth', 'threadAngle']);
-  if (p.clearance >= 2 * depth) throw new ParameterError('error.threadPlay', ['clearance', 'threadDepth']);
-  if (!male && Math.min(last, p.diameter) <= 2 * depth)
+  if (outside('clearance', p.clearance, '<', 2 * depth)) throw new ParameterError('error.threadPlay', ['clearance', 'threadDepth']);
+  if (!male && outside('threadDepth', depth, '<', Math.min(last, p.diameter) / 2))
     throw new ParameterError('error.threadBore', ['threadDepth', 'diameter', 'diameterEnd']);
   const bevel = entryChamfer(p);
   const start = -p.mountLength + bevel;
   const seat = p.stop === 'none' ? 0 : -p.stopPosition;
   const end = seat - p.threadRelief;
   const length = end - start, full = length - 2 * p.threadRunout;
-  if (!(full > 0)) throw new ParameterError('error.threadSpan',
+  guide('threadRelief', p.threadRelief, '<', seat - start - 2 * p.threadRunout);
+  guide('mountLength', p.mountLength, '>', bevel - seat + p.threadRelief + 2 * p.threadRunout);
+  guide('chamfer', bevel, '<', p.mountLength + seat - p.threadRelief - 2 * p.threadRunout);
+  if (outside('threadRunout', p.threadRunout, '<', length / 2, !(full > 0))) throw new ParameterError('error.threadSpan',
     ['mountLength', 'threadRunout', 'threadRelief', 'chamfer', 'stopPosition']);
   // During screw-in, phase is preserved. Compare the worst axial translation
   // on the linear taper, including the relieved tip before the first tooth.
   const rise = (last - p.diameter) / p.mountLength;
   const tipRelief = 2 * bevel * (male ? 1 : Math.cos(Math.PI / p.segments));
-  if (rise * (seat - start) > p.clearance + 1e-8 || rise * (seat + p.mountLength) > p.clearance + tipRelief + 1e-8)
+  if (outside('clearance', p.clearance, '≥', Math.max(rise * (seat - start), rise * (seat + p.mountLength) - tipRelief),
+      rise * (seat - start) > p.clearance + 1e-8 || rise * (seat + p.mountLength) > p.clearance + tipRelief + 1e-8))
     throw new ParameterError('error.threadTaper', ['diameterEnd', 'diameter', 'clearance']);
   const lead = pitch * p.threadStarts;
-  if (p.threadStarts * 4 > p.segments || (4 * Math.ceil(length / pitch) + 10) * p.segments > 100000)
+  const maxSteps = Math.floor((100000 / p.segments - 10) / 4);
+  if (outside('threadStarts', p.threadStarts, '≤', Math.floor(p.segments / 4)) ||
+      outside('threadPitch', pitch, '≥', length / maxSteps, (4 * Math.ceil(length / pitch) + 10) * p.segments > 100000))
     throw new ParameterError('error.threadBudget', ['threadPitch', 'mountLength', 'threadStarts', 'segments']);
   const precision = Math.max(1, p.mountLength) * 2 ** -22;
   if (Math.min(flank, lowFlat, p.threadFlat, p.threadRunout, full, p.threadRelief || Infinity) < precision ||
@@ -79,9 +93,9 @@ export function solveThread(p) {
 
 export function checkThreadSeat(d) {
   const { p, thread: t } = d;
-  if (t.male && p.construction === 'visor' && !p.threadRelief && !d.maxZ)
+  if (t.male && p.construction === 'visor' && !d.maxZ && outside('threadRelief', p.threadRelief, '>', 0))
     throw new ParameterError('error.threadLand', ['threadRelief']);
-  if (!t.male && p.construction === 'visor' && 2 * d.cartridgeRadius > Math.min(t.minorA, t.minorB))
+  if (!t.male && p.construction === 'visor' && outside('cartDiameter', 2 * d.cartridgeRadius, '≤', Math.min(t.minorA, t.minorB)))
     throw new ParameterError('error.threadTransit', ['cartDiameter', 'threadDepth', 'diameter', 'diameterEnd']);
 }
 

@@ -430,6 +430,14 @@ Para la referencia gráfica, el radio de cada punto de la elipse varía en
 
 ## Validación, estado y recursos
 
+El editor observa una ejecución síncrona de `validateConfig` mediante
+`observeLimits`. Cada comparación registra el campo, el valor, la desigualdad
+y la cota. Las relaciones inversas de `guide` solo orientan la edición.
+El primer error detiene el cálculo. La comparación del borrador en **Cotas**
+usa esos valores y se descarta al editar. Las cotas del conjunto proceden de
+`sectionDimensions` y solo se activan al recibir el modelo validado.
+Las comparaciones y los textos quedan fuera del JSON y del STL.
+
 Cada malla requiere coordenadas finitas, caras no degeneradas, dos incidencias
 opuestas por arista, un solo ciclo de caras alrededor de cada vértice, un
 componente conectado por aristas y volumen positivo. Su volumen se

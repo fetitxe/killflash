@@ -13,6 +13,7 @@ import { measurementPlanes } from '../src/measurement-guide.js';
 import { sectionDimensions } from '../src/section-dimensions.js';
 import { FIELDS } from '../src/controls.js';
 import { dictionaries } from '../src/i18n.js';
+import { classifyNotes, functionalSummary } from '../src/diagnostics.js';
 
 const wasm = await Module(); wasm.setup();
 const file = path => JSON.parse(fs.readFileSync(path, 'utf8'));
@@ -59,6 +60,23 @@ test('all supported presets produce the expected printable solids and fit sample
     const model = generateAssembly(wasm, toEditorConfig(example).config);
     const p = model.parameters, planes = measurementPlanes(p);
     const { items } = sectionDimensions(model);
+    const summary = functionalSummary(model);
+    const value = id => summary.find(entry => entry.id === id)?.value;
+    for (const entry of summary) {
+      assert.equal(entry.value, items.find(i => i.id === entry.id).value);
+      for (const lang of ['es', 'en']) assert.ok(dictionaries[lang][entry.key]);
+    }
+    for (const lang of ['es', 'en']) assert.ok(classifyNotes(model, lang).info.length);
+    assert.ok(Math.abs(value(p.mode === 'sleeve' ? 'innerFit' : 'fitGap') -
+      (p.mode === 'sleeve' ? p.innerFit : p.clearance) / 2) < 1e-8);
+    if (p.construction !== 'integral') {
+      assert.equal(value(p.construction === 'visor' ? 'travel' : 'cartridgeAxialPlay'), p.cartridgeAxialPlay);
+      for (const key of p.construction === 'visor' ? ['rearBearing', 'frontBearing'] : ['seatBearing', 'tipBearing'])
+        assert.ok(value(key) >= p.cartridgeOverlap - 1e-8, key);
+    }
+    if (model.dimensions.thread) assert.ok(value('threadSpan') > 0);
+    if (model.dimensions.oRings) assert.equal(value('grooveWall0') ?? value('grooveWall1'), model.dimensions.oRings.wall);
+    if (p.mode === 'slotted') assert.ok(value('continuous') >= p.bridge - 1e-8);
     if (p.mode === 'slotted') assert.ok(items.some(i => i.id === 'slotWidth'));
     assert.equal(new Set(items.map(i => i.id)).size, items.length);
     for (const item of items) {

@@ -72,6 +72,7 @@
             </div>
           </div>
           <div id="section-tools" hidden>
+            <div id="comparison" hidden></div>
             <div class="dimension-toolbar">
               <div class="dimension-picker">
                 <span id="dimension-name" aria-hidden="true"></span>
@@ -181,8 +182,10 @@
             <strong id="stat-volume">—</strong>
           </div>
         </div>
+        <div id="model-warnings" role="status" hidden></div>
         <details class="section-view">
           <summary data-i18n="inspect.results">Dimensiones del conjunto</summary>
+          <div id="functional-summary" role="group" data-i18n-attrs="aria-label:diag.nominal" aria-label="Cotas funcionales"></div>
           <div id="dimensions" class="dimensions" aria-live="polite"></div>
           <p data-i18n="ui.sectionHelp">Sección de las piezas ensambladas, aunque estén ocultas o separadas en 3D. Arriba: parte trasera; abajo: frente. Línea óxido transversal: Z=0, definido en el resumen. Oliva: cuerpo del casquillo o cartucho y referencia de lente si se ha indicado. Óxido: tapón y referencia de la cara frontal del visor. La superposición por interferencia representa dimensiones sin deformar.</p>
         </details>
@@ -219,7 +222,7 @@
         >Apoyar en Ko-fi</a>
       </section>
       <footer>
-        <span>Killflash · ALPHA TACTICAL · v3.4.3.1</span>
+        <span>Killflash · ALPHA TACTICAL · v3.4.4</span>
         <nav aria-label="Enlaces del proyecto" data-i18n-attrs="aria-label:ui.projectLinks">
           <a
             href="https://github.com/fetitxe/killflash"

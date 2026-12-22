@@ -1,3 +1,4 @@
+import { outside, guide } from './limits.js';
 import { dimensions, ParameterError } from './validation.js';
 
 export const RIB_DEFAULTS = Object.freeze({ ribCount: 0, ribHeight: 0.1, ribWidth: 1.2 });
@@ -12,18 +13,19 @@ export function solveSleeveRibs(p, settings, cos, entrance, end) {
   const { ribCount: n, ribHeight: h, ribWidth: w } = settings;
   dimensions(settings, 'ribHeight ribWidth');
   const limit = Math.floor(MAX_RIB_VERTICES / ((STEPS + 1) * p.segments));
-  if (n > limit) throw new ParameterError('error.ribBudget', ['ribCount', 'segments'], { limit });
+  if (outside('ribCount', n, '≤', limit)) throw new ParameterError('error.ribBudget', ['ribCount', 'segments'], { limit });
 
   // x starts at the skirt mouth. The lip can carry part or all of the chamfer.
   const lower = Math.max(0, p.chamfer - (p.sleeveLip ? p.lipThickness : 0));
   const upper = p.mountLength - p.sleeveFrontGap;
   const gap = (upper - lower - n * w) / (n + 1);
-  if (gap <= 0) throw new ParameterError('error.ribSpace',
+  guide('sleeveFrontGap', p.sleeveFrontGap, '<', p.mountLength - lower - n * w);
+  if (outside('ribWidth', w, '<', (upper - lower) / n, gap <= 0)) throw new ParameterError('error.ribSpace',
     ['ribWidth', 'ribCount', 'sleeveFrontGap', 'mountLength'], { available: upper - lower, required: n * w });
 
   const fit = crestFit(settings);
   const profile = [], centers = [];
-  let minimum = Infinity, previous = Math.fround(lower - p.mountLength);
+  let minimum = Infinity, heightLimit = Infinity, previous = Math.fround(lower - p.mountLength);
   for (let i = 0; i < n; i++) {
     const start = lower + gap + i * (w + gap);
     centers.push(start + w / 2);
@@ -31,8 +33,13 @@ export function solveSleeveRibs(p, settings, cos, entrance, end) {
       const x = start + w * j / STEPS, z = x - p.mountLength;
       const bore = entrance + (end - entrance) * (x / p.mountLength);
       // Raised cosine, tangent to the nominal cylinder or cone at both ends.
-      const diameter = bore - h * (1 - Math.cos(2 * Math.PI * j / STEPS));
-      if (diameter <= 0) throw new ParameterError('error.ribBore', ['ribHeight', 'innerFit', 'diameter', 'diameterEnd']);
+      const factor = 1 - Math.cos(2 * Math.PI * j / STEPS);
+      const diameter = bore - h * factor;
+      if (factor > 0) heightLimit = Math.min(heightLimit, bore / factor);
+      if (diameter <= 0) {
+        outside('ribHeight', h, '<', heightLimit, true);
+        throw new ParameterError('error.ribBore', ['ribHeight', 'innerFit', 'diameter', 'diameterEnd']);
+      }
       if (Math.fround(z) <= previous || Math.fround(z) >= Math.fround(-p.sleeveFrontGap) ||
           (j === STEPS / 2 && Math.fround(diameter / (2 * cos)) === Math.fround(bore / (2 * cos))))
         throw new ParameterError('error.ribPrecision', ['ribHeight', 'ribWidth', 'ribCount', 'mountLength']);
@@ -41,7 +48,9 @@ export function solveSleeveRibs(p, settings, cos, entrance, end) {
       profile.push([diameter / (2 * cos), z]);
     }
   }
-  if (fit < 0 && !p.interference) throw new ParameterError('error.ribInterference',
+  guide('ribHeight', h, '<', heightLimit);
+  if (!p.interference) guide('innerFit', p.innerFit, '≥', 2 * h);
+  if (!p.interference && outside('ribHeight', h, '≤', p.innerFit / 2, fit < 0)) throw new ParameterError('error.ribInterference',
     ['interference', 'ribHeight', 'innerFit'], { amount: -fit });
   return { profile, dimensions: { centers, gap, fit, minimum } };
 }

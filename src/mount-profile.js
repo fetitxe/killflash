@@ -1,3 +1,4 @@
+import { outside, guide } from './limits.js';
 import { dimensions, ParameterError } from './validation.js';
 
 // A2 is at the tip of an insert or the front of an exterior mount.
@@ -11,23 +12,27 @@ export function mountProfile(p, femaleDepth = 0) {
   const end = opticEnd(p);
   let fitEntrance = isInsert ? p.diameter - p.clearance : p.diameter + p.clearance;
   let fitEnd = isInsert ? end - p.clearance : end + p.clearance;
+  if (isInsert) guide('clearance', p.clearance, '<', Math.min(p.diameter, end));
   if (flexible) {
     dimensions(p, 'sleeveThickness');
     dimensions(p, 'innerFit outerFit', 'signed');
     dimensions(p, 'sleeveFrontGap', 'nonnegative');
-    if (p.sleeveFrontGap >= p.mountLength) throw new ParameterError('error.sleeveLength', ['sleeveFrontGap', 'mountLength']);
+    if (outside('sleeveFrontGap', p.sleeveFrontGap, '<', p.mountLength)) throw new ParameterError('error.sleeveLength', ['sleeveFrontGap', 'mountLength']);
     const sleeveLength = p.mountLength - p.sleeveFrontGap + (p.sleeveLip ? p.lipThickness : 0);
-    if (p.chamfer >= p.sleeveThickness || p.chamfer >= sleeveLength) throw new ParameterError('error.sleeveChamfer', ['chamfer', 'sleeveThickness', 'sleeveFrontGap', 'mountLength']);
-    if ((p.innerFit < 0 || p.outerFit < 0) && !p.interference) throw new ParameterError('error.interferenceRequired', ['interference', 'innerFit', 'outerFit']);
+    guide('sleeveThickness', p.sleeveThickness, '>', p.chamfer);
+    if (outside('chamfer', p.chamfer, '<', Math.min(p.sleeveThickness, sleeveLength))) throw new ParameterError('error.sleeveChamfer', ['chamfer', 'sleeveThickness', 'sleeveFrontGap', 'mountLength']);
+    if (!p.interference && (outside('innerFit', p.innerFit, '≥', 0) || outside('outerFit', p.outerFit, '≥', 0))) throw new ParameterError('error.interferenceRequired', ['interference', 'innerFit', 'outerFit']);
     sleeveInnerEntrance = p.diameter + p.innerFit; sleeveInnerEnd = end + p.innerFit;
     sleeveOuterEntrance = sleeveInnerEntrance + 2 * p.sleeveThickness;
     sleeveOuterEnd = sleeveInnerEnd + 2 * p.sleeveThickness;
     fitEntrance = sleeveOuterEntrance + p.outerFit; fitEnd = sleeveOuterEnd + p.outerFit;
-    if (Math.min(sleeveInnerEntrance, sleeveInnerEnd, fitEntrance, fitEnd) <= 0) throw new ParameterError('error.fitDiameter', ['innerFit', 'outerFit', 'diameter', 'diameterEnd']);
-    if (p.outerFit <= -2 * p.sleeveThickness) throw new ParameterError('error.sleeveWall', ['outerFit', 'sleeveThickness']);
+    if (outside('innerFit', p.innerFit, '>', -Math.min(p.diameter, end), Math.min(sleeveInnerEntrance, sleeveInnerEnd) <= 0) ||
+        outside('outerFit', p.outerFit, '>', -Math.min(sleeveOuterEntrance, sleeveOuterEnd), Math.min(fitEntrance, fitEnd) <= 0))
+      throw new ParameterError('error.fitDiameter', ['innerFit', 'outerFit', 'diameter', 'diameterEnd']);
+    if (outside('outerFit', p.outerFit, '>', -2 * p.sleeveThickness)) throw new ParameterError('error.sleeveWall', ['outerFit', 'sleeveThickness']);
     if (p.sleeveLip) {
       dimensions(p, 'lipWidth lipThickness');
-      if (p.lipWidth <= p.outerFit / (2 * Math.cos(Math.PI / p.segments)) + p.chamfer) throw new ParameterError('error.lipReach', ['lipWidth', 'outerFit', 'chamfer']);
+      if (outside('lipWidth', p.lipWidth, '>', p.outerFit / (2 * Math.cos(Math.PI / p.segments)) + p.chamfer)) throw new ParameterError('error.lipReach', ['lipWidth', 'outerFit', 'chamfer']);
     }
   }
   // New exterior bores are specified across flats; insert OD remains at vertices,

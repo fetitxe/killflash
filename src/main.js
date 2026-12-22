@@ -3,11 +3,14 @@ import './styles.css';
 import './brand.css';
 import './form.css';
 import './inspector.css';
+import './assistance.css';
+import { createAssistance } from './assistance-ui.js';
+import { describeConflict } from './diagnostics.js';
+import { observeLimits } from './limits.js';
 import { createInspector } from './inspector.js';
 import { validateConfig, toEditorConfig, serializeConfig } from './config.js';
 import { createDrafts, matrixDefaults } from './matrix.js';
 import { FIELDS, renderControls, readControls, updateControls, translateControls, switchRingSizing } from './controls.js';
-import { fieldErrorMessage } from './field-text.js';
 import { encodeSTL } from './stl.js';
 import { encodeZIP } from './zip.js';
 import { createViewer } from './viewer.js';
@@ -34,16 +37,26 @@ let visibleModel, lastEditedField, currentError, currentNotice;
 let stateKey = 'state.preparing', statusText = { key: 'status.initializing' };
 const fmt = formatNumber;
 const inspector = createInspector(form, feedback.focus);
+const assistance = createAssistance(form, inspector, feedback.focus);
+const assessDraft = () => observeLimits(() => validateConfig(readControls(form)));
 function setState(key) { stateKey = key; state.textContent = t(key); }
 function message(key, params) { currentError = null; statusText = { key, params }; feedback.clear(); status.textContent = t(key, params); }
 function showError(error, focus = false) {
   currentError = error;
   const p = readControls(form), aliases = { mode: ['position'], design: ['construction'], lensDistance: ['lensRecess'],
     visorRimOuter: p.frontFace === 'flush' ? [p.shape === 'cone' ? 'diameterEnd' : 'diameter', 'frontFace'] : ['visorRimOuter'],
+    chamfer: p.chamferMode === 'auto' ? ['chamferMode', 'skirt', 'mountLength'] : ['chamfer'],
+    cartDiameter: p.cartSizing === 'auto' ? ['cartSizing', 'cartridgeClearance', 'diameter'] : ['cartDiameter'],
+    opticalDiameter: p.openingMode === 'auto' ? ['openingMode', p.construction === 'integral' ? 'rim' : 'cartridgeRim'] : ['opticalDiameter'],
     slotLength: p.slotSizing === 'auto' ? ['mountLength', 'bridge', 'slotWidth', 'slotSizing'] : ['slotLength'],
     clampPosition: p.clampSizing === 'auto' ? ['mountLength', 'clampWidth', 'clampSizing'] : ['clampPosition'],
     stopOpening: p.shoulderSizing === 'auto' ? ['shoulderSizing', 'stopPosition', 'opticalDiameter'] : ['stopOpening'] };
-  feedback.show({ ...error, fields: (error.fields || []).flatMap(key => aliases[key] || [key]), message: fieldErrorMessage(error, p, FIELDS) }, { focus, preferredField: lastEditedField });
+  const diagnostic = describeConflict(error, error.conflict, p, FIELDS);
+  const keys = error.code === 'error.stopLength' && diagnostic.field
+    ? ['stopPosition', diagnostic.field === 'stopThickness' ? 'stopThickness' : 'mountLength'] : error.fields || [];
+  const fields = [diagnostic.field, ...keys].filter(Boolean).flatMap(key => aliases[key] || [key]);
+  feedback.show({ ...error, fields, message: diagnostic.message }, { focus, preferredField: lastEditedField });
+  assistance.compare(diagnostic, fields);
 }
 function enableFallback(reason = 'view.fallback') {
   $('oring-controls').hidden = true;
@@ -80,6 +93,7 @@ function invalidate() {
   for (const key of ['oRingID', 'oRingSecondID', 'oRingPosition', 'oRingSecondPosition']) $(key).placeholder = t('controls.auto');
   setState('state.pending');
   inspector.invalidate();
+  assistance.invalidate();
   $('results').classList.add('pending');
   $('preview').classList.add('pending');
   $('dimensions').classList.add('stale'); $('longitudinal').classList.add('stale');
@@ -99,7 +113,7 @@ function updateSummary(data, { fresh = true, resetOptions = false } = {}) {
     $('coupon-description').textContent = t('summary.coupon', { description: data.couponDescription });
     $('coupon-description').hidden = false;
   }
-  $('model-notes').textContent = data.notes.join(' ');
+  if (fresh) assistance.summary(lastModel);
   $('sleeve-controls').hidden = p.mode !== 'sleeve'; $('clamp-controls').hidden = p.mode !== 'slotted'; $('download-sleeve').hidden = p.mode !== 'sleeve';
   for (const id of ['cartridge', 'retainer']) {
     const present = data.components.some(piece => piece.id === id);
@@ -126,9 +140,14 @@ function updateSummary(data, { fresh = true, resetOptions = false } = {}) {
   if (resetOptions) for (const id of ['body', 'sleeve', 'cartridge', 'retainer']) $(`show-${id}`).checked = true;
 }
 function regenerate({ focusErrors = false, initial = false } = {}) {
-  invalidate(); let parameters;
-  try { parameters = validateConfig(readControls(form)).p; }
-  catch (error) { setState('state.invalid'); showError(error, focusErrors); analytics.error('configuration', current.mode); return; }
+  invalidate();
+  const { result, limits, conflict, error } = assessDraft();
+  assistance.setLimits(limits);
+  if (error) {
+    error.conflict = conflict;
+    setState('state.invalid'); showError(error, focusErrors); analytics.error('configuration', current.mode); return;
+  }
+  const parameters = result.p;
   const id = requestID; setState('state.generating'); loading.hidden = false;
   message('status.calculating');
   let instance;
@@ -182,6 +201,7 @@ form.addEventListener('input', event => {
     updateControls(form, current);
   }
   message('status.pending');
+  assistance.setLimits(assessDraft().limits);
   debounce = setTimeout(regenerate, 550);
 });
 form.addEventListener('submit', event => { event.preventDefault(); regenerate({ focusErrors: true }); });
@@ -206,6 +226,7 @@ $('language').addEventListener('change', event => {
   if (currentNotice) $('import-notice').textContent = t(currentNotice.key, currentNotice.params);
   viewer.refreshLabels();
   inspector.translate();
+  assistance.refresh();
 });
 
 document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => {

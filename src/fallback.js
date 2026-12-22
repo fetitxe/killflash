@@ -36,7 +36,7 @@ export function drawSection(container, model, sector = false) {
   svg.setAttribute('viewBox', `${-half - 4} ${minZ - 4} ${2 * half + 8} ${maxZ - minZ + 8}`);
   for (const c of model.pieces) {
     const cut = sector && c.sectorCut ? c.sectorCut : c.longitudinal;
-    svg.append(svgElement('path', { d: polygonPath(cut), 'fill-rule': 'evenodd', fill: c.color, stroke: PALETTE.carbon, 'stroke-width': 0.08 }));
+    svg.append(svgElement('path', { 'data-piece': c.id, d: polygonPath(cut), 'fill-rule': 'evenodd', fill: c.color, stroke: PALETTE.carbon, 'stroke-width': 0.08 }));
   }
   svg.append(svgElement('line', { x1: -half - 2, x2: half + 2, y1: 0, y2: 0, stroke: PALETTE.oxide, 'stroke-width': 0.15, 'stroke-dasharray': '0.6 0.5' }));
   if (p.lensKnown) svg.append(svgElement('line', { x1: -model.dimensions.opticalFree / 2, x2: model.dimensions.opticalFree / 2, y1: -p.lensDistance, y2: -p.lensDistance, stroke: PALETTE.olive, 'stroke-width': 0.25, 'stroke-dasharray': '0.8 0.5' }));

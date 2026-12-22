@@ -422,6 +422,25 @@ Al editar, la cota desaparece hasta que el nuevo modelo sea válido.
 Elige **3D**, **Planta** o **Alzado** para seguir editando con esa vista.
 Vuelve a **Cotas** para recuperar el seguimiento del campo.
 
+En **Cotas → Ensamblaje** del modelo completo, el selector muestra los
+ajustes que intervienen en el montaje elegido. En el casquillo, un valor
+negativo indica interferencia radial. La interferencia del tapón se expresa
+como el exceso de radio sobre el alojamiento. La rosca se comprueba por
+su perfil y avance teóricos, sin generar la rosca del visor.
+
+Selecciona el juego del cartucho para desplazarlo en la sección. **X** lo
+mueve lateralmente y **Z** hacia el visor o hacia el frente. Las cotas indican
+el margen restante. El margen radial se calcula para cualquier orientación
+del cartucho, por lo que puede quedar una pequeña separación visible entre
+facetas incluso cuando marque cero. **Centrar** recupera la posición de diseño.
+La vista 3D y los archivos conservan las coordenadas originales.
+
+En **Dimensiones del conjunto** se compara cada pareja de piezas, tanto en
+el modelo como en la probeta. Dos caras pueden tocarse sin compartir volumen.
+Los mm³ de interferencia miden el volumen común antes de deformar las piezas.
+Si hay un solape indebido o el paso del cartucho está bloqueado, se detiene
+la generación. La lente solo se comprueba si indicas su posición.
+
 Arrastra para girar y usa la rueda o un gesto de pinza para acercar. Las vistas
 Planta y Alzado facilitan comprobar la forma. Puedes ocultar componentes o
 ver las piezas separadas; estas opciones cambian la vista. Los STL mantienen las

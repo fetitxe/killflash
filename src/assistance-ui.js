@@ -1,5 +1,6 @@
 import { t, getLanguage } from './i18n.js';
 import { fieldUnit } from './field-text.js';
+import { pairResult } from './assembly-view.js';
 import { predictField } from './prediction.js';
 import { classifyNotes, functionalSummary, hintText, numberText } from './diagnostics.js';
 
@@ -128,12 +129,29 @@ export function createAssistance(form, inspector, focus, apply) {
       return button;
     });
     $('functional-summary').replaceChildren(...buttons);
+    const report = $('assembly-results');
+    report.replaceChildren();
+    const { components, coupons } = model.audit;
+    if (components.length) {
+      const table = element('table');
+      const header = table.createTHead().insertRow();
+      for (const key of ['audit.parts', 'audit.model', 'audit.sample']) header.append(element('th', t(key)));
+      const body = table.createTBody();
+      for (const [i, pair] of components.entries()) {
+        const row = body.insertRow();
+        row.append(element('th', pair.ids.map(id => t('piece.' + id)).join(' / ')),
+          element('td', pairResult(pair)), element('td', pairResult(coupons[i])));
+      }
+      report.append(table);
+    } else report.append(element('p', t('audit.single')));
+    if (!model.parameters.lensKnown) report.append(element('p', t('audit.unknown')));
   }
   function invalidate() {
     draft = undefined;
     cache.clear();
     refresh();
     $('functional-summary').replaceChildren();
+    $('assembly-results').replaceChildren();
     $('model-warnings').hidden = true;
     $('model-notes').replaceChildren();
   }

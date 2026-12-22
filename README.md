@@ -18,6 +18,9 @@ El resumen distingue las piezas impresas de los accesorios comerciales.
 En **Cotas**, selecciona una medida para verla en la sección o la planta.
 Pulsa el valor para editar el campo correspondiente. Si hay un conflicto,
 puedes elegir una corrección comprobada o deshacer la última edición numérica.
+En **Cotas → Ensamblaje** puedes revisar los ajustes y desplazar el cartucho
+en la sección. **Dimensiones del conjunto** muestra los solapes entre piezas
+del modelo y de la probeta por separado.
 El editor importa
 configuraciones v1–v5 y las guarda en JSON v5.
 

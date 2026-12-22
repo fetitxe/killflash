@@ -438,6 +438,23 @@ usa esos valores y se descarta al editar. Las cotas del conjunto proceden de
 `sectionDimensions` y solo se activan al recibir el modelo validado.
 Las comparaciones y los textos quedan fuera del JSON y del STL.
 
+`assembly-audit.js` separa las referencias dimensionales del visor de las
+piezas exportables. Reconstruye cada sólido a partir de sus triángulos
+Float32 y obtiene las intersecciones por parejas para el modelo y la probeta
+de forma independiente. El umbral numérico para distinguir el solape del
+contacto es 10⁻⁶ mm³. Solo se admite interferencia en la banda del tapón
+o entre cuerpo y casquillo con interferencia explícita y ajuste exterior
+negativo. Se comprueban los límites axiales y el perfil radial por facetas.
+
+Para comprobar la carga se recortan las caras del cuerpo al intervalo axial
+entre la entrada y el asiento. La distancia mínima al eje en la proyección
+de cada polígono debe permitir el paso centrado del cartucho. En el recorrido
+axial completo se exige además el semijuego diametral en cualquier dirección
+frente a cada pieza fija. El cálculo usa los planos de contacto redondeados
+a Float32 y un margen numérico radial de cuatro épsilon de Float32 a escala
+del radio. Las juntas y el casquillo pueden requerir cargar el cartucho
+primero. Los desplazamientos de la sección se aplican solo al SVG.
+
 `prediction.js` contrasta las relaciones inversas con el validador del
 formulario. Solo varía el campo activo y vuelve a resolver los valores
 automáticos. Si una relación cambia al mover el campo, acota localmente

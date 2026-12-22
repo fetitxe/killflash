@@ -1,4 +1,5 @@
 import { outside, guide } from './limits.js';
+import { assemblyFit } from './assembly-audit.js';
 import { checkBearing, checkEntry, checkPrecision, faceLimit, lensClearance, lensDatum, seatDiameter } from './mount-checks.js';
 import { sizeSlots } from './slotted.js';
 import { dimensions as check, ParameterError } from './validation.js';
@@ -148,7 +149,11 @@ function choice(p, key, values) {
   if (!values.includes(p[key])) throw new ParameterError('error.choice', [key], { field: key });
 }
 export function validateConfig(input) {
-  if (![4, SCHEMA_VERSION].includes(input?.schemaVersion)) return checkAssembly(validateLegacy(input));
+  if (![4, SCHEMA_VERSION].includes(input?.schemaVersion)) {
+    const legacy = checkAssembly(validateLegacy(input));
+    legacy.assemblyFit = assemblyFit(legacy);
+    return legacy;
+  }
   const p = decodeInput(input).config;
   choice(p, 'oRingCount', supportsORings(p) ? ['none', 'one', 'two'] : ['none']);
   if (outside('ribCount', p.ribCount, '≥', 0) || !Number.isSafeInteger(p.ribCount) || (p.mode !== 'sleeve' && p.ribCount !== 0))
@@ -172,6 +177,7 @@ export function validateConfig(input) {
   }
   checkAssembly(d);
   d.oRings = solveORings(d);
+  d.assemblyFit = assemblyFit(d);
   if (p.mode === 'insert' && p.construction === 'visor') {
     // The cartridge is inside the insertion length. Keep engraving off
     // the entry bevel, the O-ring seats and the change of slope at Z=0.

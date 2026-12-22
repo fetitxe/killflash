@@ -94,6 +94,33 @@
   line-height: 1.35; overflow-wrap: anywhere;
 }
 #dimension-edit:hover { text-decoration: underline; }
+#fit-inspection {
+  margin: 0 14px; padding: 8px 10px; border-radius: 6px;
+  background: var(--alpha-mineral); color: var(--alpha-carbon);
+  font-size: 12px; line-height: 1.4;
+}
+#fit-readout { margin: 0; }
+#cart-motion {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  gap: 12px; margin-bottom: 6px; align-items: center;
+}
+#cart-motion label { display: flex; gap: 6px; align-items: center; font-weight: 650; }
+#cart-motion input { min-width: 0; flex: 1; accent-color: var(--accent); height: 26px; padding: 0; margin: 0; }
+#cart-motion output { font-variant-numeric: tabular-nums; min-width: 6em; text-align: right; }
+#cart-motion button { color: var(--accent); font-weight: 650; background: var(--alpha-surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+#assembly-results { margin-top: 12px; font-size: 12px; }
+#assembly-results table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+#assembly-results :is(th,td) { text-align: left; padding: 7px 5px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+#assembly-results thead { color: var(--accent); background: var(--alpha-mineral); }
+#assembly-results p { margin: 6px 0; }
+@media (max-width: 940px) {
+  #fit-inspection { margin-inline: 8px; padding: 5px 8px; font-size: 11px; }
+  #cart-motion { gap: 6px; }
+  #cart-motion label { display: grid; grid-template-columns: auto 1fr; gap: 0; }
+  #cart-motion input { width: 100%; grid-column: span 2; grid-row: 2; }
+  #cart-motion output { grid-row: 1; }
+  #preview:has(#assembly-mode[aria-pressed=true]):not(.enlarged) #longitudinal { height: clamp(95px, 18dvh, 185px); }
+}
 @media (min-width: 721px) {
   #settings {
     position: sticky;

@@ -3,6 +3,7 @@ import { drawSection, polygonPath, svgElement } from './fallback.js';
 import { t, formatNumber } from './i18n.js';
 import { fullLengthCoupon } from './designs.js';
 import { metricSelection } from './thread.js';
+import { assemblyItems, displacement } from './assembly-view.js';
 
 const $ = id => document.getElementById(id);
 
@@ -10,6 +11,11 @@ export function createInspector(form, focus) {
   const panel = $('preview'), tab = $('inspect'), tools = $('section-tools');
   const choice = $('dimension-choice'), edit = $('dimension-edit'), zoom = $('dimension-zoom');
   const plot = $('longitudinal'), badge = $('dimension-value');
+  const mode = $('assembly-mode'), inspection = $('fit-inspection');
+  const lateral = $('motion-x'), axial = $('motion-z');
+  let nominal = [], auditing = false, previous;
+  const offset = () => displacement(model.audit.travel, lateral.valueAsNumber, axial.valueAsNumber);
+  const relations = () => assemblyItems(model, nominal, model.audit.travel ? offset() : undefined);
   const views = [...panel.querySelectorAll('[data-view]')];
   let model, planes, items = [], selected = 'total', expanded = false, coupon = false;
   let follow = true, returning = false, desired, svg, geometry, overlay;
@@ -18,6 +24,40 @@ export function createInspector(form, focus) {
   const title = item => item.title ? t('inspect.' + item.title) : label(item.field);
   const active = () => items.find(item => item.id === selected);
   const canEdit = item => item?.field && !control(item.field)?.disabled && !control(item.field)?.closest('[hidden]');
+
+  function resetMotion() {
+    lateral.value = axial.value = '0';
+    geometry?.querySelector('[data-piece="cartridge"]')?.removeAttribute('transform');
+  }
+  function setAudit(enabled) {
+    if (enabled === auditing) return;
+    auditing = enabled;
+    mode.setAttribute('aria-pressed', String(enabled));
+    inspection.hidden = !enabled;
+    resetMotion();
+    desired = null;
+    expanded = false;
+    if (enabled) {
+      previous = selected;
+      selected = relations()[0].id;
+    } else {
+      items = nominal;
+      selected = previous;
+    }
+    translate();
+  }
+  mode.addEventListener('click', () => setAudit(!auditing));
+  function move(event) {
+    if (!auditing || !model?.audit.travel) return;
+    if (event.target === lateral) selected = 'play';
+    else if (event.target === axial) selected = offset().z >= model.audit.travel.high / 2 ? 'frontPlay' : 'rearPlay';
+    else resetMotion();
+    items = relations();
+    render();
+  }
+  lateral.addEventListener('input', move);
+  axial.addEventListener('input', move);
+  $('motion-reset').addEventListener('click', move);
 
   function selectView(open) {
     tools.hidden = !open;
@@ -51,6 +91,7 @@ export function createInspector(form, focus) {
   zoom.addEventListener('click', () => { expanded = !expanded; render(); });
   choice.addEventListener('change', () => {
     selected = choice.value; expanded = false;
+    if (auditing && !active().moving) { resetMotion(); items = relations(); }
     desired = null;
     render();
   });
@@ -59,6 +100,7 @@ export function createInspector(form, focus) {
   form.addEventListener('focusin', e => {
     const key = e.target.id === 'metric-pitch' ? 'threadPitch' : e.target.name;
     if (returning || coupon || !key) return;
+    setAudit(false);
     desired = key;
     const target = forKey(key);
     if (!target || !follow || !model) return;
@@ -106,8 +148,10 @@ export function createInspector(form, focus) {
   new ResizeObserver(() => { if (!tools.hidden && model) position(); }).observe(plot);
 
   function update(data, sample) {
+    setAudit(false);
     model = data;
     coupon = sample;
+    mode.hidden = sample;
     if (sample) {
       const from = Math.min(...data.pieces.map(c => c.bounds.min[2]));
       const to = Math.max(...data.pieces.map(c => c.bounds.max[2]));
@@ -116,6 +160,13 @@ export function createInspector(form, focus) {
       planes = null;
     } else {
       ({ planes, items } = sectionDimensions(data));
+    }
+    nominal = items;
+    const travel = model.audit.travel;
+    if (travel) {
+      axial.min = travel.low < 0 ? '-100' : '0';
+      axial.disabled = !travel.high;
+      lateral.disabled = !travel.radial;
     }
     const target = desired && forKey(desired);
     const next = target || active() || items[0];
@@ -129,12 +180,16 @@ export function createInspector(form, focus) {
   }
   function translate() {
     if (!model) return;
+    if (auditing) items = relations();
     choice.replaceChildren(...items.map(i => new Option(title(i), i.id)));
     choice.value = selected;
     if (!tools.hidden) render();
   }
   function invalidate() {
     model = null;
+    setAudit(false);
+    mode.hidden = true;
+    $('fit-readout').textContent = '';
     panel.classList.remove('showing-conflict');
     $('comparison').hidden = true;
     $('comparison').replaceChildren();
@@ -183,11 +238,25 @@ export function createInspector(form, focus) {
       ['skirt', 'chamfer', 'clampRecess', 'clampPosition', 'clampWidth', 'bandSpace', 'fitGap'].includes(item.id);
     const view = ['plan', 'slot'].includes(item.axis) ? item.axis : sector ? 'sector' : 'section';
     if (!svg || svg.dataset.cut !== view) buildGeometry(view);
+    if (auditing) {
+      $('fit-readout').textContent = item.detail;
+      $('cart-motion').hidden = !item.moving;
+      if (model.audit.travel) {
+        const { x, z } = offset();
+        const dz = item.lensLimit ? model.audit.travel.low : z;
+        geometry.querySelector('[data-piece="cartridge"]').setAttribute('transform', 'translate(' + x + ' ' + dz + ')');
+        for (const [slider, n] of [[lateral, x], [axial, z]]) {
+          const text = formatNumber(n || 0, 6) + ' mm';
+          slider.nextElementSibling.value = text;
+          slider.setAttribute('aria-valuetext', text);
+        }
+      }
+    }
     choice.value = selected;
     $('dimension-name').textContent = title(item);
     const field = canEdit(item) && item.field;
     overlay.classList.toggle('editable', Boolean(field));
-    const kind = t('inspect.' + view) + ' · ' +
+    const kind = auditing ? t('audit.mode') : t('inspect.' + view) + ' · ' +
       t(item.title ? 'inspect.derived' : 'inspect.entered');
     $('dimension-kind').textContent = kind;
     edit.hidden = !field; edit.disabled = !field;
@@ -268,6 +337,7 @@ export function createInspector(form, focus) {
     if (follow || !tools.hidden) selectView(true);
   }
   function select(id) {
+    setAudit(false);
     if (!model || !items.some(i => i.id === id)) return;
     follow = true; desired = null; selected = id; expanded = false;
     panel.classList.remove('enlarged');
@@ -275,5 +345,5 @@ export function createInspector(form, focus) {
     document.querySelector('.workspace').scrollIntoView({ block: 'start' });
     choice.focus({ preventScroll: true });
   }
-  return { update, translate, invalidate, compare, select, close() { follow = false; selectView(false); } };
+  return { update, translate, invalidate, compare, select, close() { follow = false; selectView(false); setAudit(false); } };
 }

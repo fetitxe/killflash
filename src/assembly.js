@@ -1,4 +1,5 @@
 import { threadedBody } from './thread-mesh.js';
+import { auditAssembly } from './assembly-audit.js';
 import { fullLengthCoupon } from './designs.js';
 import { enclosingDiameter } from './thread.js';
 import { buildSleeve, sleeveDimensions, sleeveNote } from './sleeve.js';
@@ -51,7 +52,8 @@ export function generateAssembly(wasm, input) {
       bounds: solid.boundingBox(), plan, longitudinal, slotCut, sectorCut };
   }
   try {
-    if (p.construction !== 'integral') return buildCartridge(wasm, d, { own, cross, revolve, buildBody, subtract, ring, exportPiece });
+    if (p.construction !== 'integral') return auditAssembly(wasm, d,
+      buildCartridge(wasm, d, { own, cross, revolve, buildBody, subtract, ring, exportPiece }));
     const section = createSection(d.gridInput);
     const sheet = subtract(cross([section.outer]), cross(section.holes));
     let body = own(sheet.extrude(p.height));
@@ -161,14 +163,14 @@ export function generateAssembly(wasm, input) {
     const diameter = d.thread ? enclosingDiameter(components)
       : Math.max(...components.flatMap(c => [c.bounds.max[0] - c.bounds.min[0], c.bounds.max[1] - c.bounds.min[1]]));
     const minZ = Math.min(...components.map(c => c.bounds.min[2])), maxZ = Math.max(...components.map(c => c.bounds.max[2]));
-    return { parameters: p, components, coupons, stats: { diameter, height: p.height, mountLength: p.mountLength,
+    return auditAssembly(wasm, d, { parameters: p, components, coupons, stats: { diameter, height: p.height, mountLength: p.mountLength,
       totalLength: maxZ - minZ, minZ, maxZ, cells: section.holes.length, closedResiduals: section.closedResiduals,
       volume: components.reduce((s, c) => s + c.volume, 0), triangles: components.reduce((s, c) => s + c.triangles, 0) },
       dimensions: { mode: MODES[p.mode], lens: d.lens, fitEntrance: d.fitEntrance, fitEnd: d.fitEnd, thread: d.thread, oRings: d.oRings,
         opticalFree: d.opticalFree, skirtOuterEntrance: 2 * d.outerAt(-p.mountLength), skirtOuterEnd: 2 * d.outerAt(0),
         ...sleeveDimensions(d),
         taperDegrees: p.shape === 'cone' ? Math.atan((p.diameterEnd - p.diameter) / (2 * p.mountLength)) * 180 / Math.PI : 0 },
-      notes, couponDescription: { key: d.thread ? 'coupon.thread' : d.ribs ? 'coupon.ribs' : d.oRings ? couponKey : fullContact ? 'coupon.full' : 'coupon.band', params: { length: couponSpan } } };
+      notes, couponDescription: { key: d.thread ? 'coupon.thread' : d.ribs ? 'coupon.ribs' : d.oRings ? couponKey : fullContact ? 'coupon.full' : 'coupon.band', params: { length: couponSpan } } });
   } finally {
     for (const object of allocated.reverse()) object.delete();
   }

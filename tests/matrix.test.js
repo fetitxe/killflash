@@ -11,6 +11,7 @@ import { localizeModel, packageNotes, summaryLines } from '../src/model-text.js'
 import { setLanguage } from '../src/i18n.js';
 import { measurementPlanes } from '../src/measurement-guide.js';
 import { sectionDimensions } from '../src/section-dimensions.js';
+import { assemblyItems, pairResult } from '../src/assembly-view.js';
 import { FIELDS } from '../src/controls.js';
 import { dictionaries } from '../src/i18n.js';
 import { classifyNotes, functionalSummary } from '../src/diagnostics.js';
@@ -47,8 +48,32 @@ test('v5: accept exactly the supported assemblies, surfaces, stops and ring coun
   assert.equal(valid, 90);
 });
 
+// Cross-check the analytical limits against the exact triangles sent to STL.
+// Align the touching planes in Float32, as in the actual mesh.
+function checkTravel(model, axes) {
+  const { audit: { travel }, parameters: p, dimensions: d } = model;
+  const allocated = [];
+  function own(s) { allocated.push(s); return s; }
+  try {
+    const [body, cart, ...others] = model.components.map(piece =>
+      own(new wasm.Manifold(new wasm.Mesh({ numProp: 3, vertProperties: piece.positions, triVerts: piece.indices }))));
+    const tip = d.gridStart + p.height, a = Math.PI / p.segments;
+    const rotated = own(cart.rotate([0, 0, 180 / p.segments]));
+    for (const [sign, plane, limit] of [[-1, d.ringStart, travel.low], [1, tip, travel.high]]) {
+      const z = Math.fround(plane + limit) - Math.fround(plane);
+      const r = sign * travel.radial;
+      const moved = own(rotated.translate([r * Math.cos(a), r * Math.sin(a), z]));
+      for (const part of [body, ...others]) {
+        const hit = own(part.intersect(moved));
+        assert.equal(hit.status(), 'NoError');
+        assert.ok(Math.abs(hit.volume()) < 1e-6, JSON.stringify({ axes, z, r, volume: hit.volume() }));
+      }
+    }
+  } finally { for (const s of allocated.reverse()) s.delete(); }
+}
+
 test('all supported presets produce the expected printable solids and fit samples after JSON import', () => {
-  let presets = 0, files = 0;
+  let presets = 0, files = 0, pairs = 0, press = 0, moving = 0;
   for (const axes of combinations) {
     let resolved;
     try { resolved = resolveMatrix(axes); }
@@ -60,6 +85,30 @@ test('all supported presets produce the expected printable solids and fit sample
     const model = generateAssembly(wasm, toEditorConfig(example).config);
     const p = model.parameters, planes = measurementPlanes(p);
     const { items } = sectionDimensions(model);
+    for (const lang of ['es', 'en']) {
+      const fits = assemblyItems(model, items, undefined, lang);
+      assert.ok(fits.length);
+      const has = id => fits.some(item => item.id === id);
+      assert.equal(has('threadSpan'), axes.retention === 'threaded');
+      assert.equal(has('outerFit') && has('innerFit'), p.mode === 'sleeve');
+      assert.equal(has('clampWidth'), p.mode === 'slotted');
+      assert.equal(has('grooveWall0'), axes.oRingCount !== 'none');
+      assert.equal(has('grooveWall1'), axes.oRingCount === 'two');
+      assert.equal(has('plugFit'), axes.construction === 'retainer');
+      assert.equal(has('engaged'), p.stop !== 'none');
+      if (p.stop === 'shoulder') assert.ok(has('stopOpening') && model.audit.shoulder > 0);
+      if (p.stop === 'flange' || (p.mode === 'insert' && axes.construction === 'retainer'))
+        assert.ok(has('flangeWidth') && model.audit.flange > 0);
+      if (model.audit.entry !== undefined) assert.ok(model.audit.entry >= -1e-8);
+      if (model.audit.land !== undefined) assert.ok(model.audit.land > 0);
+      if (model.audit.bandMargin !== undefined) assert.ok(model.audit.bandMargin >= 0);
+      for (const i of fits) {
+        assert.ok(i.detail && !/undefined|NaN|Infinity|\{/.test(i.detail), i.detail);
+        assert.ok([i.value, i.at, i.from, i.to].every(Number.isFinite));
+        if (i.title) assert.ok(dictionaries[lang]['inspect.' + i.title], i.title);
+      }
+    }
+    if (p.construction !== 'integral') { checkTravel(model, axes); moving++; }
     const summary = functionalSummary(model);
     const value = id => summary.find(entry => entry.id === id)?.value;
     for (const entry of summary) {
@@ -115,6 +164,18 @@ test('all supported presets produce the expected printable solids and fit sample
     if (axes.construction !== 'integral') ids.push('cartridge');
     if (axes.construction === 'retainer') ids.push('retainer');
     if (axes.retention === 'sleeve') ids.push('sleeve');
+    for (const group of ['components', 'coupons']) {
+      const expected = ids.flatMap((id, i) => ids.slice(i + 1).map(next => [id, next]));
+      assert.deepEqual(model.audit[group].map(pair => pair.ids), expected);
+      for (const pair of model.audit[group]) {
+        pairs++;
+        const intentional = pair.ids.join('/') === 'body/retainer';
+        assert.equal(pair.interference, intentional);
+        assert.equal(pair.volume > 0, intentional);
+        if (intentional) press++;
+        for (const lang of ['es', 'en']) assert.ok(pairResult(pair, lang).length > 0);
+      }
+    }
     for (const pieces of [model.components, model.coupons]) {
       assert.deepEqual(pieces.map(piece => piece.id), ids, JSON.stringify(axes));
       for (const piece of pieces) {
@@ -128,6 +189,7 @@ test('all supported presets produce the expected printable solids and fit sample
   }
   assert.equal(presets, 90);
   assert.equal(files, 340);
+  assert.deepEqual({ pairs, press, moving }, { pairs: 220, press: 48, moving: 48 });
 });
 
 test('every selectable single change from an example produces a valid starting point', () => {

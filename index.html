@@ -78,11 +78,20 @@
                 <span id="dimension-name" aria-hidden="true"></span>
                 <select id="dimension-choice" data-i18n-attrs="aria-label:inspect.choose" aria-label="Cota"></select>
               </div>
+              <button type="button" id="assembly-mode" hidden aria-pressed="false" data-i18n="audit.mode">Ensamblaje</button>
               <button type="button" id="dimension-zoom" aria-pressed="false" data-i18n="inspect.zoom">Ampliar</button>
             </div>
             <div class="section-plot">
               <div id="longitudinal"></div>
               <button type="button" id="dimension-value" hidden></button>
+            </div>
+            <div id="fit-inspection" hidden>
+              <div id="cart-motion" hidden>
+                <label>X <input type="range" id="motion-x" min="-100" max="100" value="0" data-i18n-attrs="aria-label:audit.lateral"><output for="motion-x"></output></label>
+                <label>Z <input type="range" id="motion-z" min="0" max="100" value="0" data-i18n-attrs="aria-label:audit.axial"><output for="motion-z"></output></label>
+                <button type="button" id="motion-reset" data-i18n="audit.reset">Centrar</button>
+              </div>
+              <p id="fit-readout"></p>
             </div>
             <div class="dimension-footer">
               <span id="dimension-kind"></span>
@@ -186,6 +195,7 @@
         <details class="section-view">
           <summary data-i18n="inspect.results">Dimensiones del conjunto</summary>
           <div id="functional-summary" role="group" data-i18n-attrs="aria-label:diag.nominal" aria-label="Cotas funcionales"></div>
+          <div id="assembly-results"></div>
           <div id="dimensions" class="dimensions" aria-live="polite"></div>
           <p data-i18n="ui.sectionHelp">Sección de las piezas ensambladas, aunque estén ocultas o separadas en 3D. Arriba: parte trasera; abajo: frente. Línea óxido transversal: Z=0, definido en el resumen. Oliva: cuerpo del casquillo o cartucho y referencia de lente si se ha indicado. Óxido: tapón y referencia de la cara frontal del visor. La superposición por interferencia representa dimensiones sin deformar.</p>
         </details>
@@ -222,7 +232,7 @@
         >Apoyar en Ko-fi</a>
       </section>
       <footer>
-        <span>Killflash · ALPHA TACTICAL · v3.4.5</span>
+        <span>Killflash · ALPHA TACTICAL · v3.4.6</span>
         <nav aria-label="Enlaces del proyecto" data-i18n-attrs="aria-label:ui.projectLinks">
           <a
             href="https://github.com/fetitxe/killflash"

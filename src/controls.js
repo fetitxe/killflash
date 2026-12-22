@@ -60,7 +60,7 @@ export const GROUPS = [
     number('ribHeight', 'field.ribHeight', 0.05, '', withRibs),
     number('ribWidth', 'field.ribWidth', 0.1, '', withRibs),
     check('interference', 'field.interference', 'hint.interference', p => sleeve(p) && (p.innerFit < 0 || p.outerFit < 0 || p.interference ||
-      (detachable(p) && p.shape === 'cone' && p.diameterEnd > p.diameter) || (withRibs(p) && crestFit(p) < 0))),
+      (p.shape === 'cone' && p.diameterEnd > p.diameter) || (withRibs(p) && crestFit(p) < 0))),
   ], true],
   ['group.fits', [
     number('clearance', 'field.clearance', 0.05, 'hint.clearance', p => !sleeve(p)),

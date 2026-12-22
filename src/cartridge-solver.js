@@ -3,6 +3,7 @@ import { validateParameters } from './geometry.js';
 import { automaticMark } from './branding.js';
 import { extendedRing } from './designs.js';
 import { plugBearings } from './cartridge-config.js';
+import { checkEntry, sleeveLimits } from './mount-checks.js';
 import { femaleDepth } from './thread.js';
 import { entryChamfer, mountProfile } from './mount-profile.js';
 import { solveSleeveRibs, withRibs } from './sleeve-ribs.js';
@@ -19,7 +20,8 @@ function solveExtendedRing(p, c, pocketRadius, cartridgeRadius, drift, sleevePla
     fail('error.ringSize', [sizing, 'cartDiameter', 'diameter', ...(p.construction === 'visor' ? ['visorRimOuter'] : [])]);
   if (custom) p.cartridgeRim = thickness;
   else p.opticalDiameter = 2 * R * c;
-  if (p.construction === 'retainer') return { openingRadius: R, frame: p.cartridgeRim, shift: drift + sleevePlay };
+  const opticDrift = p.mode === 'sleeve' ? sleevePlay : p.clearance / (2 * c);
+  if (p.construction === 'retainer') return { openingRadius: R, frame: p.cartridgeRim, shift: drift + opticDrift };
 
   const width = p.cartridgeOverlap;
   const checkBearing = (available, code, fields) => {
@@ -34,7 +36,6 @@ function solveExtendedRing(p, c, pocketRadius, cartridgeRadius, drift, sleevePla
 
   // The optic may also move in the skirt. Its cylindrical face must still
   // reach the body stop. Reserve a bearing band even with a flush frame.
-  const opticDrift = p.mode === 'sleeve' ? sleevePlay : p.clearance / (2 * c);
   const fits = p.mode === 'sleeve' ? ['innerFit', 'outerFit'] : ['clearance'];
   if (p.visorRimOuter / 2 - opticDrift <= pocketRadius)
     fail('error.bodyStopPlay', [...fits, 'cartridgeOverlap', 'visorRimOuter', 'cartDiameter']);
@@ -43,25 +44,6 @@ function solveExtendedRing(p, c, pocketRadius, cartridgeRadius, drift, sleevePla
   checkBearing(rear, 'error.cartridgeBearingWidth',
     ['visorRimOpening', 'cartridgeOverlap', 'cartridgeClearance', ...fits, 'visorRimOuter', 'cartDiameter', sizing]);
   return { openingRadius: R, frame: p.cartridgeRim, shift };
-}
-
-// A nominal fit at the final position is insufficient. During axial assembly
-// the leading end crosses every section up to its seat. On a linear taper
-// the two ends of the entry bevel bound the limiting rigid section.
-function checkPath(p, profile, fail) {
-  const { cos, outerAt, innerAt } = profile;
-  const rear = -p.mountLength, after = rear + p.chamfer;
-  if (Math.min(innerAt(rear), innerAt(0)) <= 0)
-    fail('error.skirtBore', ['skirt', 'diameter', 'diameterEnd', 'clearance']);
-  if (p.mode === 'insert') {
-    const tip = 2 * Math.max(outerAt(rear) - p.chamfer, outerAt(after));
-    if (tip > p.diameter + 1e-8)
-      fail('error.insertCartPath', ['diameterEnd', 'diameter', 'clearance', 'chamfer'], { tip, mouth: p.diameter });
-  } else if (p.shape === 'cone') {
-    const mouth = 2 * cos * Math.min(innerAt(rear) + p.chamfer, innerAt(after));
-    if (p.diameterEnd - 2 * femaleDepth(p) > mouth + 1e-8)
-      fail('error.outerCartPath', ['diameterEnd', 'diameter', 'clearance', 'chamfer', 'innerFit', 'outerFit'], { mouth });
-  }
 }
 
 /** Resolve physical fits first, then the grid inside the fixed cartridge. */
@@ -90,7 +72,8 @@ export function solveCartridge(p) {
   const profile = mountProfile(p, femaleDepth(p));
   if (p.chamfer >= p.skirt) fail('error.chamferWall', ['chamfer', 'skirt']);
   if (p.chamfer >= p.mountLength) fail('error.chamferLength', ['chamfer', 'mountLength']);
-  if (insert || cone) checkPath(p, profile, fail);
+  if (Math.min(profile.innerAt(-p.mountLength), profile.innerAt(0)) <= 0)
+    fail('error.skirtBore', ['skirt', 'diameter', 'diameterEnd', 'clearance']);
   if (slotted) {
     sizeSlots(p);
     validateSlots(p, profile);
@@ -98,28 +81,11 @@ export function solveCartridge(p) {
   const c = profile.cos, inner = profile.innerAt(0), rear = -p.mountLength;
   const narrow = Math.min(inner, profile.innerAt(rear));
   const outer = profile.outerAt(0) + (insert && !visor ? p.flangeWidth : 0);
-  if (insert && !visor && outer * c <= p.diameter / 2)
-    fail('error.ringFlangeReach', ['flangeWidth', 'clearance', 'diameter'], { diameter: p.diameter });
   const ribs = withRibs(p) ? solveSleeveRibs(p, p, c, profile.sleeveInnerEntrance, profile.sleeveInnerEnd) : null;
-  // On a reverse taper the largest end crosses the mouth first. Use the
-  // minimum bore along the bevel, smooth wall and sampled rib profiles.
-  let sleeveTransit = 0;
-  if (sleeve && cone && faceDiameter > p.diameter) {
-    const rise = (faceDiameter - p.diameter) / p.mountLength;
-    const bevelEnd = Math.max(0, p.chamfer - (p.sleeveLip ? p.lipThickness : 0));
-    const sleeveMouth = Math.min(profile.sleeveInnerEntrance + 2 * p.chamfer * c,
-      profile.sleeveInnerEntrance + rise * bevelEnd, ribs?.dimensions.minimum ?? Infinity);
-    const skirtMouth = profile.fitEntrance + Math.min(2 * c, rise) * p.chamfer;
-    const sleeveTip = profile.sleeveOuterEnd - rise * p.sleeveFrontGap;
-    sleeveTransit = Math.max(0, faceDiameter - sleeveMouth, sleeveTip - skirtMouth);
-    if (sleeveTransit > 1e-8 && !p.interference)
-      fail('error.sleeveTransit', ['interference', 'diameterEnd', 'diameter', 'innerFit', 'outerFit'], { amount: sleeveTransit });
-  }
+  const sleeveTransit = checkEntry(p, profile, ribs);
   // Only free diametral gaps contribute to the nominal radial offset.
   // Do not assume that ribs centre the optic or that interference cancels play.
   const sleevePlay = sleeve ? (Math.max(0, p.innerFit) + Math.max(0, p.outerFit)) / (2 * c) : 0;
-  if (sleeve && profile.fitEntrance <= p.diameter)
-    fail('error.sleeveRigidBore', ['sleeveThickness', 'innerFit', 'outerFit']);
   const gap = p.cartridgeClearance, bearing = p.cartridgeOverlap;
   let pocketRadius;
   if (visor) {
@@ -163,8 +129,6 @@ export function solveCartridge(p) {
   if (p.hexSize / Math.sqrt(3) > openingRadius * c) fail('error.centralCell', ['hexSize', 'opticalDiameter', 'cartridgeRim']);
   if ((insert || cone) && !recessed && openingRadius > narrow * c + 1e-7)
     fail('error.cartPassage', ['opticalDiameter', 'cartridgeRim', 'cartDiameter', 'skirt', 'diameterEnd', 'diameter']);
-  if (cone && !insert && !visor && supportRadius >= faceDiameter / 2)
-    fail('error.coneSeat', ['diameterEnd', 'cartDiameter', 'cartridgeRim', 'opticalDiameter', 'clearance']);
   const plugRadius = visor ? undefined : pocketRadius + p.retainerInterference / (2 * c);
   if (!visor && extended && supportRadius > inner + 1e-8)
     fail('error.seatOpening', [p.openingMode === 'custom' ? 'opticalDiameter' : 'cartridgeRim', 'cartDiameter', 'diameter']);
@@ -183,8 +147,7 @@ export function solveCartridge(p) {
   const gridDiameter = 2 * openingRadius * c;
   const opticalFree = extended && visor ? Math.min(gridDiameter, p.visorRimOpening) : gridDiameter;
   if (sleeve) {
-    const sleeveFront = profile.sleeveInnerEnd + (profile.sleeveInnerEntrance - profile.sleeveInnerEnd) * p.sleeveFrontGap / p.mountLength;
-    const bore = Math.min(profile.sleeveInnerEntrance, sleeveFront, ribs?.dimensions.minimum ?? Infinity);
+    const { front: sleeveFront, minimum: bore } = sleeveLimits(p, profile, ribs);
     if (bore * c < opticalFree - 1e-7)
       fail(ribs ? 'error.ribOptical' : 'error.sleeveOptical',
         ['innerFit', 'ribHeight', 'cartridgeRim', 'opticalDiameter', 'cartDiameter'], { limit: bore * c });

@@ -11,6 +11,8 @@ la previsualización y las descargas.
 | `matrix.js` | Compatibilidad entre opciones, valores iniciales y memoria de las selecciones. |
 | `config.js`, `designs.js` | Esquema v5, resolución automática y migración de configuraciones. |
 | `mount-profile.js` | Diámetros de ajuste en ambos extremos, perfil axial y chaflán de entrada. |
+| `mount-checks.js` | Recorrido de montaje, apoyo efectivo, paso del casquillo, distancia a la lente y precisión de cotas. |
+| `thread.js`, `thread-mesh.js` | Perfil, avance y malla helicoidal del cuerpo rígido. |
 | `sleeve.js`, `sleeve-ribs.js` | Perfil del casquillo, nervios, pestaña y sólido independiente. |
 | `slotted.js` | Dimensiones de las ranuras, banda de abrazadera y cortadores compartidos. |
 | `legacy-config.js`, `cartridge-config.js` | Cálculo v1–v3 para conservar importaciones y regresiones. |
@@ -81,6 +83,13 @@ El diámetro exterior del inserto se mide entre vértices; los agujeros de los
 acoples exteriores se especifican entre caras. Esta discretización explica las
 pequeñas diferencias entre el exterior resultante y D+2t.
 
+El apoyo está en Z = −P, con P = 0 si no hay tope adicional. Para un cono,
+el diámetro en ese plano es `A1 + (A2 − A1)·u`, con u = P/L en un inserto
+y u = 1 − P/L en una falda. El reborde debe sobresalir incluso entre caras.
+Los vértices interiores del hombro o del asiento del cuerpo con tapón deben
+quedar dentro de la cara frontal continua del visor. El diámetro exterior del
+casquillo no sirve de referencia para comprobar el apoyo sobre el visor.
+
 En casquillo: `D_interior = D_visor + innerFit`,
 `D_exterior = D_interior + 2·sleeveThickness` y
 `D_interior_falda = D_exterior + outerFit`. Cuerpo y casquillo comparten fase
@@ -125,6 +134,12 @@ la estimación de vértices de la superficie helicoidal a 100 000 por malla.
 Son límites de discretización y recursos. Las pruebas de malla no caracterizan
 la resistencia ni el par de apriete.
 
+En el plano más ancho del tramo a plena altura se compara la cresta del
+inserto entre caras o la de la falda entre vértices con el diámetro del
+visor. Si el facetado puede consumir el solape radial se avisa sin variar
+las cotas. Con holgura cero, dos perfiles nominalmente coincidentes pueden
+interferir entre posiciones angulares de la discretización.
+
 ## Rejilla y sólidos
 
 Para abertura s y pared normal w, el lado del hexágono es s/√3 y el paso normal
@@ -150,7 +165,8 @@ Se resuelven las superficies mecánicas antes del paso óptico. Sean K=cos(π/N)
 g la holgura diametral cartucho–cuerpo, b el apoyo radial solicitado, r el aro
 mínimo y q=C/2, donde C es la abertura frontal medida del visor.
 B es el límite exterior del apoyo rígido. Con `frontFace: flush` se usa A
-en un cilindro y A2 en un cono.
+en un cilindro y A2 en un cono. En la falda roscada se resta 2h para obtener
+el diámetro menor del visor.
 
 En dos piezas exteriores, `extendedRing` y el cálculo anterior `housing` usan
 
@@ -240,7 +256,7 @@ Con tapón, el frente se ensancha a `Rf=O(0)+flangeWidth`. Debe cumplir
 `min(M, Rf·K−cartridgeBodyWall)`. La lente se mide desde Z=0. En ambos
 insertos las gargantas quedan en el exterior entre el chaflán y Z=0.
 
-**Recorrido de entrada en un cono**
+**Recorrido de entrada en un cono con panal integrado o cartucho**
 
 Los perfiles varían linealmente entre chaflán y apoyo. Para un inserto
 el diámetro que debe atravesar A1 se comprueba en la punta achaflanada y
@@ -248,7 +264,17 @@ al terminar el chaflán. En exterior se comprueba el paso del frente A2 por
 la boca y el final del chaflán. Las ranuras y las juntas no se utilizan
 para justificar el paso de un diámetro rígido incompatible. Si A2 es mayor
 que A1, el casquillo también se comprueba durante la entrada, incluyendo
-los nervios. Una interferencia requiere aceptación explícita.
+los nervios. Una interferencia requiere aceptación explícita. Si hay un
+tope a distancia P se comprueba el diámetro en su plano en lugar del extremo
+nominal oculto. En una rosca se comprueba el avance helicoidal.
+
+El paso lateral estimado en las construcciones con tapón y aro de espesor
+efectivo descuenta tanto el juego del cartucho como el del acople en el visor.
+Una vez fijados los planos de montaje, la separación mínima del panal a la
+lente es `Z_inicio_panal − Z_lente`, menos j/2 si el cartucho se centra entre
+el cuerpo y el visor. La distancia axial desde la punta del inserto es
+`−L − Z_lente`. Una distancia negativa indica que la punta rebasa el plano.
+La forma y el diámetro de la lente son desconocidos.
 
 El plano de apoyo no se mueve al cambiar j, H o E. Las configuraciones antiguas
 importadas mantienen el origen original mediante `calculation: legacy`.
@@ -378,7 +404,8 @@ Para la referencia gráfica, el radio de cada punto de la elipse varía en
 ## Validación, estado y recursos
 
 Cada malla requiere coordenadas finitas, caras no degeneradas, dos incidencias
-opuestas por arista, un componente conectado y volumen positivo. Su volumen se
+opuestas por arista, un solo ciclo de caras alrededor de cada vértice, un
+componente conectado por aristas y volumen positivo. Su volumen se
 contrasta con el del kernel usando tolerancia max(0,01 mm³, volumen·10⁻⁴).
 El radio del recorte efectivo determina la búsqueda de celdas. Se mantienen los
 límites de 12.000 candidatos y 2.000 aberturas. En las ranuras se aplica por

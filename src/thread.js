@@ -50,23 +50,19 @@ export function solveThread(p) {
       Math.max(p.diameter, last) * 2 ** -22 >= depth)
     throw new ParameterError('error.threadResolution', ['threadDepth', 'threadPitch', 'threadFlat', 'threadRunout', 'threadRelief']);
   const minor = a => male ? a - p.clearance : a + p.clearance - 2 * depth;
-  return { male, start, end, length, full, lead, flank, lowFlat, turns: full / lead,
+  // Compare crest envelopes at the widest full-depth plane. Flat-to-vertex
+  // variation can exhaust a small nominal engagement even with c < 2h.
+  const widest = Math.max(...[start + p.threadRunout, end - p.threadRunout].map(z =>
+    p.diameter + rise * (male ? -z : z + p.mountLength)));
+  const k = Math.cos(Math.PI / p.segments);
+  const crestOverlap = (male ? (minor(widest) + 2 * depth) * k - widest : widest - minor(widest) / k) / 2;
+  return { male, start, end, length, full, lead, flank, lowFlat, turns: full / lead, crestOverlap,
     minorA: minor(p.diameter), majorA: minor(p.diameter) + 2 * depth,
     minorB: minor(last), majorB: minor(last) + 2 * depth };
 }
 
 export function checkThreadSeat(d) {
-  const { p, thread: t, cos } = d;
-  if (!t) return;
-  const z = p.stop === 'none' ? 0 : -p.stopPosition;
-  if (p.stop === 'flange' || (t.male && p.construction === 'retainer')) {
-    if ((d.outerAt(z) + p.flangeWidth) * cos <= d.outerAt(z) + p.clearance / 2 + p.threadDepth)
-      throw new ParameterError('error.threadFlange', ['flangeWidth', 'threadDepth', 'clearance']);
-  }
-  if (p.stop === 'shoulder' && p.stopOpening / cos >= d.fitAt(z) - p.clearance - 2 * p.threadDepth)
-    throw new ParameterError('error.threadShoulder', ['stopOpening', 'threadDepth', 'clearance']);
-  if (!t.male && p.construction === 'retainer' && 2 * d.supportRadius >= t.minorB - p.clearance)
-    throw new ParameterError('error.threadSeat', ['cartridgeRim', 'opticalDiameter', 'cartDiameter', 'threadDepth']);
+  const { p, thread: t } = d;
   if (t.male && p.construction === 'visor' && !p.threadRelief && !d.maxZ)
     throw new ParameterError('error.threadLand', ['threadRelief']);
   if (!t.male && p.construction === 'visor' && 2 * d.cartridgeRadius > Math.min(t.minorA, t.minorB))

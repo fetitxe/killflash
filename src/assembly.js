@@ -141,9 +141,10 @@ export function generateAssembly(wasm, input) {
     const slottedRings = p.mode === 'slotted' && d.oRings;
     const ringNote = slottedRings ? 'note.slottedRings' : d.oRings?.external ? 'note.insertRings' : 'note.integratedRings';
     const couponKey = slottedRings ? 'coupon.slottedRings' : d.oRings?.onRim ? 'coupon.rimRings' : d.oRings?.external ? 'coupon.insertRings' : 'coupon.rings';
-    const notes = [{ key: d.thread ? 'note.thread' : d.oRings ? ringNote : p.mode === 'insert' ? 'note.insert' : 'note.outer' }, { key: 'note.nominal' },
+    const notes = [sleeve ? sleeveNote(d) : { key: d.thread ? 'note.thread' : d.oRings ? ringNote : p.mode === 'insert' ? 'note.insert' : 'note.outer' }, { key: 'note.nominal' },
       { key: 'note.mark', params: { height: Number(p.markHeight.toFixed(3)), depth: Number(p.markDepth.toFixed(3)) } }];
-    if (sleeve) notes.push(sleeveNote(d));
+    if (d.sleeveTransit > 1e-8) notes.push({ key: 'note.sleeveTransit', params: { amount: d.sleeveTransit } });
+    if (d.lens?.tipGap != null && d.lens.tipGap <= 0) notes.push({ key: 'note.tipAtLens' });
     if (p.mode === 'slotted' && !slottedRings) notes.push({ key: 'note.slotted' });
     const diameter = d.thread ? enclosingDiameter(components)
       : Math.max(...components.flatMap(c => [c.bounds.max[0] - c.bounds.min[0], c.bounds.max[1] - c.bounds.min[1]]));
@@ -151,7 +152,7 @@ export function generateAssembly(wasm, input) {
     return { parameters: p, components, coupons, stats: { diameter, height: p.height, mountLength: p.mountLength,
       totalLength: maxZ - minZ, minZ, maxZ, cells: section.holes.length, closedResiduals: section.closedResiduals,
       volume: components.reduce((s, c) => s + c.volume, 0), triangles: components.reduce((s, c) => s + c.triangles, 0) },
-      dimensions: { mode: MODES[p.mode], fitEntrance: d.fitEntrance, fitEnd: d.fitEnd, thread: d.thread, oRings: d.oRings,
+      dimensions: { mode: MODES[p.mode], lens: d.lens, fitEntrance: d.fitEntrance, fitEnd: d.fitEnd, thread: d.thread, oRings: d.oRings,
         opticalFree: d.opticalFree, skirtOuterEntrance: 2 * d.outerAt(-p.mountLength), skirtOuterEnd: 2 * d.outerAt(0),
         ...sleeveDimensions(d),
         taperDegrees: p.shape === 'cone' ? Math.atan((p.diameterEnd - p.diameter) / (2 * p.mountLength)) * 180 / Math.PI : 0 },

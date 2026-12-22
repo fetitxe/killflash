@@ -148,7 +148,9 @@ test('cell depth and coupling length are independent; rear bore has no grid', ()
 
 test('cone surface and minimum radial wall are measured from triangles throughout the coupling', () => {
   for (const mode of ['insert', 'outer', 'sleeve']) for (const end of [36, 44]) {
-    const p = config(mode, { shape: 'cone', diameterEnd: end, mountLength: 14, opticalDiameter: 28, skirt: 1.8 });
+    const p = config(mode, { shape: 'cone', diameterEnd: end, mountLength: 14, opticalDiameter: 28, skirt: 1.8,
+      // The larger far end must pass through the mouth during assembly.
+      ...(end > 40 ? mode === 'sleeve' ? { innerFit: 4.1, outerFit: 4.1 } : { clearance: 4.1 } : {}) });
     const d = validateConfig(p), m = generateAssembly(wasm, p);
     for (const z of [-12.5, -8.2, -3.7, -0.1]) {
       const ray = rayX(m.components[0], z); assert.equal(ray.length, 2); near(ray[0], d.innerAt(z)); near(ray[1], d.outerAt(z));
@@ -232,7 +234,7 @@ test('tapered ribs follow the local bore, clear the lip and chamfer and stop bef
   for (const end of [38, 42]) {
     const p = { ...defaultsForDesign('sleeve'), shape: 'cone', diameterEnd: end,
       ribCount: 3, ribHeight: 0.1, ribWidth: 2, sleeveFrontGap: 3, sleeveLip: true,
-      lipThickness: 0.2, stop: 'shoulder', stopPosition: 2, couponLength: NaN };
+      lipThickness: 0.2, stop: 'shoulder', stopPosition: 2, couponLength: NaN, interference: end > 40 };
     const m = generateAssembly(wasm, p), c = Math.cos(Math.PI / p.segments);
     const sleeve = m.coupons[1];
     near(sleeve.bounds.min[2], -14.2);

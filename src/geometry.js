@@ -144,33 +144,62 @@ export function generateMesh(wasm, input) {
 
 /** Independent checks on the exact float32 data exported to STL. */
 export function validateMesh(positions, indices) {
-  if (!positions.length || indices.length % 3 || !indices.length) throw new ModelError('error.meshEmpty');
+  if (!positions.length || positions.length % 3 || indices.length % 3 || !indices.length) throw new ModelError('error.meshEmpty');
   if (!positions.every(Number.isFinite)) throw new ModelError('error.meshFinite');
-  const edges = new Map(), adjacency = Array.from({ length: positions.length / 3 }, () => []);
+  const vertices = positions.length / 3;
+  const edges = new Map(), opposite = new Int32Array(indices.length).fill(-1);
+  const next = i => i % 3 === 2 ? i - 2 : i + 1;
   let volume = 0;
   for (let t = 0; t < indices.length; t += 3) {
     const ids = [indices[t], indices[t + 1], indices[t + 2]];
-    if (new Set(ids).size !== 3 || ids.some(i => i >= adjacency.length)) throw new ModelError('error.triangleInvalid');
+    if (new Set(ids).size !== 3 || ids.some(i => !Number.isInteger(i) || i < 0 || i >= vertices)) throw new ModelError('error.triangleInvalid');
     const a = ids.map(i => Array.from(positions.subarray(i * 3, i * 3 + 3)));
     const ab = a[1].map((v, k) => v - a[0][k]), ac = a[2].map((v, k) => v - a[0][k]);
     const cross = [ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]];
     if (Math.hypot(...cross) <= 1e-12) throw new ModelError('error.triangleDegenerate');
     volume += (a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) + a[0][1] * (a[1][2] * a[2][0] - a[1][0] * a[2][2]) + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0])) / 6;
     for (let j = 0; j < 3; j++) {
-      const u = ids[j], v = ids[(j + 1) % 3], key = `${Math.min(u, v)},${Math.max(u, v)}`;
-      const edge = edges.get(key) ?? { count: 0, direction: 0 };
-      edge.count++;
-      edge.direction += u < v ? 1 : -1;
-      edges.set(key, edge);
-      adjacency[u].push(v);
-      adjacency[v].push(u);
+      const i = t + j, u = ids[j], v = ids[(j + 1) % 3];
+      const key = Math.min(u, v) * vertices + Math.max(u, v);
+      const other = edges.get(key);
+      if (other === undefined) edges.set(key, i);
+      else {
+        if (opposite[other] !== -1 || indices[other] !== v) throw new ModelError('error.meshClosed');
+        opposite[i] = other;
+        opposite[other] = i;
+      }
     }
   }
-  if ([...edges.values()].some(e => e.count !== 2 || e.direction !== 0)) throw new ModelError('error.meshClosed');
-  const visited = new Set([0]), stack = [0];
-  while (stack.length) {
-    for (const v of adjacency[stack.pop()]) if (!visited.has(v)) { visited.add(v); stack.push(v); }
+  if (opposite.includes(-1)) throw new ModelError('error.meshClosed');
+
+  // Around each vertex, the outgoing half-edges must form exactly one
+  // cycle. An edge-count check alone accepts two shells touching at a point.
+  const seen = new Uint8Array(indices.length), used = new Uint8Array(vertices);
+  for (let i = 0; i < indices.length; i++) {
+    if (seen[i]) continue;
+    if (used[indices[i]]) throw new ModelError('error.meshConnected');
+    used[indices[i]] = 1;
+    let j = i;
+    do {
+      seen[j] = 1;
+      j = next(opposite[j]);
+    } while (j !== i);
   }
-  if (visited.size !== adjacency.length || volume <= 0) throw new ModelError('error.meshConnected');
+
+  // Test connectivity across shared edges of faces, including all handles.
+  const faces = indices.length / 3, stack = [0];
+  seen.fill(0, 0, faces);
+  seen[0] = 1;
+  let count = 0;
+  while (stack.length) {
+    const t = 3 * stack.pop();
+    count++;
+    for (let i = t; i < t + 3; i++) {
+      const face = Math.floor(opposite[i] / 3);
+      if (!seen[face]) { seen[face] = 1; stack.push(face); }
+    }
+  }
+  if (count !== faces || used.includes(0) || !Number.isFinite(volume) || volume <= 0)
+    throw new ModelError('error.meshConnected');
   return volume;
 }

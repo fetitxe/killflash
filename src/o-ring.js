@@ -73,24 +73,6 @@ export function solveORings({ p, cos: c, innerAt, outerAt, openingRadius, minZ =
   const initial = cone && external ? p.diameterEnd : p.diameter;
   const slope = cone ? (external ? -1 : 1) * (p.diameterEnd - p.diameter) / (2 * p.mountLength) : 0;
   const diameterAt = x => initial + 2 * slope * x;
-  const frontDiameter = diameterAt(span);
-  if (external && stopped) {
-    const flange = 2 * (outerAt(-p.stopPosition) + p.flangeWidth) * c;
-    if (flange <= frontDiameter)
-      throw new ParameterError('error.ringFlangeReach', ['flangeWidth', 'clearance', 'segments'], { diameter: frontDiameter });
-    const tip = 2 * Math.max(outerAt(minZ) - p.chamfer, outerAt(minZ + p.chamfer));
-    if (slope < 0 && tip > frontDiameter + 1e-8)
-      throw new ParameterError('error.insertRingEntry', ['diameterEnd', 'diameter', 'stopPosition', 'clearance'], { tip, diameter: frontDiameter });
-  }
-  if (p.stop === 'shoulder' && p.stopOpening >= frontDiameter)
-    throw new ParameterError('error.ringStopOpening', ['stopOpening', 'shoulderSizing', 'clearance', 'stopPosition']);
-  // A widening cone must pass the narrowest rigid section during insertion.
-  if (!external && slope > 0) {
-    const entry = 2 * c * Math.min(innerAt(minZ) + p.chamfer, innerAt(minZ + p.chamfer));
-    if (frontDiameter > entry + 1e-8)
-      throw new ParameterError('error.ringEntry', ['diameterEnd', 'diameter', 'stopPosition', 'clearance'], { frontDiameter, entry });
-  }
-
   check(p, 'oRingSection oRingSqueeze');
   if (p.oRingSqueeze >= 100) throw new ParameterError('error.ringSqueeze', ['oRingSqueeze']);
   const d = p.oRingSection, q = 1 - p.oRingSqueeze / 100;

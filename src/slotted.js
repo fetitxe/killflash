@@ -38,6 +38,18 @@ export function clampBand(p) {
   };
 }
 
+// The commercial clamp has no specified thickness. Show its contact zone
+// on the nominal skirt, including both ramps, without inventing a diameter.
+export function clampContact(p, { skirtOuterEntrance, skirtOuterEnd }) {
+  const band = clampBand(p);
+  const start = p.clampPosition - p.mountLength;
+  const nodes = band.nodes.length ? band.nodes : [start, start + p.clampWidth];
+  return nodes.map(z => {
+    const u = (z + p.mountLength) / p.mountLength;
+    return [(skirtOuterEntrance + u * (skirtOuterEnd - skirtOuterEntrance)) / 2 - band.depth(z), z];
+  });
+}
+
 // Apply the same rounded openings to the body and its full-length fit sample.
 export function cutSlots(d, solids, { own, cross, subtract }) {
   const { p } = d, z0 = -p.mountLength;

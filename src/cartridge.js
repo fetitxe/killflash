@@ -91,7 +91,9 @@ export function buildCartridge(wasm, d, { own, cross, revolve, buildBody, subtra
   }
   const notes = [{ key: recessed ? 'note.recessed' : visor ? (sleeve ? 'note.visorSleeve' : d.oRings || slotted || d.thread ? 'note.visorRings' : 'note.cartridgeVisor') : 'note.cartridgeRetainer' }];
   if (insert && !visor) notes.push({ key: 'note.insertPlug' });
-  if (insert && !visor && p.lensKnown && p.lensRecess <= p.mountLength)
+  if (p.lensKnown && p.lensRecess === 0)
+    notes.push({ key: 'note.seatAtLens' });
+  if (!recessed && d.lens?.tipGap != null && d.lens.tipGap <= 0)
     notes.push({ key: 'note.tipAtLens' });
   if (!insert && p.shape === 'cone' && !d.thread) notes.push({ key: 'note.cartCone' });
   if (slotted) notes.push({ key: 'note.clampCartridge' });
@@ -120,7 +122,7 @@ export function buildCartridge(wasm, d, { own, cross, revolve, buildBody, subtra
       totalLength: d.maxZ - minZ, minZ, maxZ: d.maxZ, cells: section.holes.length,
       closedResiduals: section.closedResiduals, volume: components.reduce((sum, c) => sum + c.volume, 0),
       triangles: components.reduce((sum, c) => sum + c.triangles, 0) },
-    dimensions: { mode: 'mode.' + p.mode, fitEntrance: d.fitEntrance, fitEnd: d.fitEnd, thread: d.thread, oRings: d.oRings,
+    dimensions: { mode: 'mode.' + p.mode, lens: d.lens, fitEntrance: d.fitEntrance, fitEnd: d.fitEnd, thread: d.thread, oRings: d.oRings,
       ...sleeveDimensions(d), sleevePlay: d.sleevePlay,
       opticalFree: d.opticalFree, skirtOuterEntrance: 2 * d.outerAt(z0), skirtOuterEnd: 2 * d.outerAt(0),
       cartridgeDiameter: 2 * d.cartridgeRadius, pocketDiameter: 2 * d.pocketRadius * d.cos,

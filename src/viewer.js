@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PALETTE } from './palette.js';
 import { t } from './i18n.js';
+import { clampContact } from './slotted.js';
 import { FEATURE_ANGLE, createSilhouetteTopology, writeSilhouette } from './silhouette.js';
 
 export function createViewer(container, onUnavailable = () => {}) {
@@ -140,11 +141,11 @@ export function createViewer(container, onUnavailable = () => {}) {
       reference.position.z = r.z; addReference(reference, true);
     }
     if (p.mode === 'slotted' && options.clamp) {
-      const { skirtOuterEntrance, skirtOuterEnd } = model.dimensions;
-      const radiusAt = x => (skirtOuterEntrance + x / p.mountLength * (skirtOuterEnd - skirtOuterEntrance)) / 2 + 0.4;
-      const band = new THREE.CylinderGeometry(radiusAt(p.clampPosition + p.clampWidth), radiusAt(p.clampPosition), p.clampWidth, 64, 1, true);
-      const reference = new THREE.Mesh(band, new THREE.MeshBasicMaterial({ color: PALETTE.oxide, transparent: true, opacity: 0.5, side: THREE.DoubleSide, wireframe: true }));
-      reference.rotation.x = Math.PI / 2; reference.position.z = -p.mountLength + p.clampPosition + p.clampWidth / 2;
+      const points = clampContact(p, model.dimensions).map(([r, z]) => new THREE.Vector2(r, z));
+      const band = new THREE.LatheGeometry(points, p.segments);
+      const reference = new THREE.Mesh(band, new THREE.MeshBasicMaterial({ color: PALETTE.oxide, transparent: true,
+        opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+      reference.rotation.x = Math.PI / 2;
       addReference(reference);
     }
     if (p.lensKnown) {

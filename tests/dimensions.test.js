@@ -57,7 +57,7 @@ test('geometric dimensions below and above the former form presets generate vali
   build('insert', { diameter: 4, clearance: .01, hexSize: .4, wall: .15, height: .35, rim: .2, rotation: 375, couponLength: .2 });
   build('insert', { diameter: 180, hexSize: 28, height: 51, rim: 12, wall: 6, frameDepth: 11, lensRecess: 250 });
   build('outer', { shape: 'cone', diameterEnd: 40.1, mountLength: .9, skirt: .7, chamferMode: 'custom', chamfer: .55 });
-  build('outer', { stop: 'shoulder', stopPosition: .3, stopThickness: .1, shoulderSizing: 'custom', stopOpening: 40 });
+  build('outer', { stop: 'shoulder', stopPosition: .3, stopThickness: .1, shoulderSizing: 'custom', stopOpening: 39.99 });
   build('sleeve', { sleeveThickness: .25, sleeveFrontGap: 0, chamferMode: 'custom', chamfer: .1, innerFit: 3.2,
     sleeveLip: true, lipWidth: .25, lipThickness: .2 });
   build('slotted', { slotCount: 18, slotWidth: .3, bridge: .5, clampRecess: 1.3, clampWidth: .35 });

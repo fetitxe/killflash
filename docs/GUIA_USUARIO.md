@@ -77,6 +77,11 @@ montajes integrales se mide desde la cara del tope orientada al visor, o desde
 el plano trasero del panal si no hay tope. La ayuda del campo identifica la
 referencia activa; el resumen define el origen Z de la sección.
 
+En un inserto, comprueba también la distancia entre la punta del tubo y el
+plano de la lente. Por ejemplo, sin tope, con un tubo de 14 mm y la lente
+a 10 mm del panal, la punta rebasa ese plano en 4 mm. Para saber si hay
+contacto hace falta comprobar el espacio radial alrededor de la lente.
+
 El chaflán, las ranuras, la posición de abrazadera y el paso del hombro admiten
 cálculo automático o medida exacta. El automático respeta los límites geométricos;
 los valores resultantes aparecen en el resumen. No añade compensaciones de impresión.
@@ -88,6 +93,12 @@ igual alivio radial y longitud axial en la entrada del acople.
 En el casquillo, los ajustes positivos dejan holgura y los negativos requieren
 activar «Interferencia intencionada». El espesor indicado es el nominal sin
 comprimir. Una pestaña opcional limita su desplazamiento axial.
+
+Un cono puede encajar en su posición final y atascarse al intentar montarlo
+o extraerlo. La comprobación tiene en cuenta la entrada, el chaflán y el
+plano del tope. Si el casquillo necesita deformarse durante el recorrido,
+se indica la interferencia diametral prevista. Autorizarla solo afecta al
+casquillo. La falda rígida debe seguir dejando pasar el visor.
 
 En **Sujeción al visor** elige **Casquillo flexible**. Deja el número de nervios
 en 0 para un interior liso. Con uno o más nervios, ajusta la altura radial

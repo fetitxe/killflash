@@ -1,3 +1,4 @@
+import { checkBearing, checkEntry, checkPrecision, lensClearance, seatDiameter } from './mount-checks.js';
 import { sizeSlots } from './slotted.js';
 import { dimensions as check, ParameterError } from './validation.js';
 import { migrateConfig as migrateLegacy, validateConfig as validateLegacy } from './legacy-config.js';
@@ -140,7 +141,7 @@ function choice(p, key, values) {
   if (!values.includes(p[key])) throw new ParameterError('error.choice', [key], { field: key });
 }
 export function validateConfig(input) {
-  if (![4, 5].includes(input?.schemaVersion)) return validateLegacy(input);
+  if (![4, 5].includes(input?.schemaVersion)) return checkAssembly(validateLegacy(input));
   const p = migrateConfig(input).config;
   choice(p, 'oRingCount', supportsORings(p) ? ['none', 'one', 'two'] : ['none']);
   if (!Number.isSafeInteger(p.ribCount) || p.ribCount < 0 || (p.mode !== 'sleeve' && p.ribCount !== 0))
@@ -161,6 +162,7 @@ export function validateConfig(input) {
     if (!thread.male) d.innerAt = mountProfile(d.p).innerAt;
     checkThreadSeat(d);
   }
+  checkAssembly(d);
   d.oRings = solveORings(d);
   if (p.mode === 'insert' && p.construction === 'visor') {
     // The cartridge is inside the insertion length. Keep engraving off
@@ -189,6 +191,13 @@ export function validateConfig(input) {
   }
   return d;
 }
+function checkAssembly(d) {
+  if (d.p.construction === 'integral') d.sleeveTransit = checkEntry(d.p, d, d.ribs);
+  checkBearing(d);
+  checkPrecision(d);
+  d.lens = lensClearance(d);
+  return d;
+}
 function solveIntegrated(p) {
   if (p.calculation !== 'legacy' && p.lensRecess === 0) throw new ParameterError('error.lensContact', ['lensRecess']);
   const raw = { ...p, schemaVersion: 3, opticalDiameter: p.openingMode === 'auto' ? 0 : p.opticalDiameter };
@@ -205,8 +214,12 @@ function solveIntegrated(p) {
     check(p, 'stopPosition stopThickness');
     const base = validateLegacy({ ...raw, stop: 'none', lensKnown: false, opticalDiameter: 0 }, { femaleDepth: femaleDepth(p) });
     let available = 2 * base.cos * Math.min(base.innerAt(-p.stopPosition), base.innerAt(-p.stopPosition + p.stopThickness));
-    if (threaded(p)) available = Math.min(available, (base.fitAt(-p.stopPosition) - p.clearance - 2 * p.threadDepth) * base.cos);
-    raw.stopOpening = Math.max(available - 0.6, available / 2, raw.opticalDiameter / base.cos);
+    // Preserve an existing usable shoulder. If the skirt is wider than
+    // the optic (notably with a liner), size from the real bearing face.
+    const face = (seatDiameter(p) - 2 * femaleDepth(p)) * base.cos;
+    const automatic = size => Math.max(size - 0.6, size / 2, raw.opticalDiameter / base.cos);
+    if (threaded(p) || automatic(available) >= face) available = Math.min(available, face);
+    raw.stopOpening = automatic(available);
   }
   try {
     const d = validateLegacy(raw, { sleeveRibs, femaleDepth: femaleDepth(p) });

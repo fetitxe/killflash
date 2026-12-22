@@ -198,7 +198,7 @@ material a ambos lados y entre juntas.
 | --- | --- | --- |
 | `openingMode` | En `extendedRing`, usa el espesor del aro. En los demás, mayor paso compatible con marco, falda y apoyos. | Usa `opticalDiameter`. |
 | `chamferMode` | Hasta 0,4 mm, limitado por longitud y espesor. | Usa `chamfer`; cero lo elimina. |
-| `shoulderSizing` | Busca 0,3 mm de apoyo radial y lo adapta al espacio y paso elegidos. | Usa `stopOpening`. |
+| `shoulderSizing` | Reduce la abertura disponible en 0,6 mm de diámetro como punto de partida y la adapta al paso óptico y a la cara del visor. | Usa `stopOpening` entre caras. |
 | `slotSizing` | `mountLength − bridge`. | Usa `slotLength`. |
 | `clampSizing` | Centra la banda entre chaflán y terminación redondeada. | Usa `clampPosition`. |
 
@@ -212,6 +212,9 @@ muestran en el resumen y se conservan en el JSON junto con la opción elegida.
 - El chaflán deja pared y un tramo sin achaflanar en cada pieza.
 - El apoyo cabe en el acople y respeta el chaflán, las ranuras y el casquillo.
   El hombro debe sobresalir radialmente sin invadir el paso óptico.
+- En el casquillo, el límite de paso se obtiene entre la entrada y el extremo
+  real en Z = −`sleeveFrontGap`, incluyendo las crestas de los nervios.
+  La interferencia del recorrido puede ser mayor que la del ajuste final.
 - `slotLength ≤ mountLength − bridge`. Las ranuras conservan material entre
   ellas. La abrazadera queda en la parte recta ranurada, fuera del chaflán.
   Su rebaje debe dejar pared.

@@ -3,6 +3,7 @@ import { DEFAULTS, validateParameters } from './geometry.js';
 import { automaticMark } from './branding.js';
 import { CARTRIDGE_DEFAULTS, validateCartridge } from './cartridge-config.js';
 import { solveSleeveRibs } from './sleeve-ribs.js';
+import { sleeveLimits } from './mount-checks.js';
 import { mountProfile } from './mount-profile.js';
 import { validateSlots } from './slotted.js';
 
@@ -74,12 +75,12 @@ export function validateConfig(input, { sleeveRibs, femaleDepth = 0 } = {}) {
   // Nest the clipping polygon within the inscribed bore circle. This preserves
   // the optical path throughout the cone and avoids coincident cutter edges.
   let autoRadius = p.mountLength ? Math.min(maxOpeningRadius, innerAt(-p.mountLength) * cos, innerAt(0) * cos) : maxOpeningRadius;
-  if (flexible) autoRadius = Math.min(autoRadius, Math.min(sleeveInnerEntrance, sleeveInnerEnd) / 2);
+  const sleeveBore = flexible ? sleeveLimits(p, { sleeveInnerEntrance, sleeveInnerEnd, cos }, ribs).minimum : Infinity;
+  if (flexible) autoRadius = Math.min(autoRadius, sleeveBore / 2);
   if (ribs) {
     const available = ribs.dimensions.minimum;
     if (p.opticalDiameter > available * cos)
       throw new ParameterError('error.ribOptical', ['opticalDiameter', 'ribHeight', 'innerFit'], { limit: available * cos });
-    autoRadius = Math.min(autoRadius, available / 2);
   }
   if (p.stop === 'shoulder') {
     dimensions(p, 'stopOpening');
@@ -94,7 +95,7 @@ export function validateConfig(input, { sleeveRibs, femaleDepth = 0 } = {}) {
   if (p.hexSize / Math.sqrt(3) > openingRadius * cos) throw new ParameterError('error.centralCell', ['hexSize', 'opticalDiameter']);
   const opticalFree = 2 * openingRadius * cos;
   if (p.mountLength && Math.min(innerAt(-p.mountLength), innerAt(0)) * 2 * cos < opticalFree - 1e-7) throw new ParameterError('error.skirtOptical', ['opticalDiameter', 'skirt']);
-  if (flexible && Math.min(sleeveInnerEntrance, sleeveInnerEnd) * cos < opticalFree - 1e-7) throw new ParameterError('error.sleeveOptical', ['opticalDiameter', 'innerFit', 'diameter', 'diameterEnd']);
+  if (flexible && sleeveBore * cos < opticalFree - 1e-7) throw new ParameterError('error.sleeveOptical', ['opticalDiameter', 'innerFit', 'diameter', 'diameterEnd']);
   if (!['none', 'shoulder', 'flange'].includes(p.stop)) throw new ParameterError('error.invalidStop', ['stop']);
   if (p.stop !== 'none') {
     if ((isInsert && p.stop !== 'flange') || (!isInsert && p.stop !== 'shoulder')) throw new ParameterError('error.stopMode', ['stop']);

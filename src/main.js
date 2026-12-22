@@ -5,6 +5,7 @@ import './form.css';
 import './inspector.css';
 import './assistance.css';
 import './optical.css';
+import './workspace.css';
 import { createOpticalView } from './optical-view.js';
 import { workerSlot } from './worker-slot.js';
 import { createAssistance } from './assistance-ui.js';
@@ -171,18 +172,20 @@ function invalidate() {
   optics.invalidate();
   assistance.invalidate();
   $('results').classList.add('pending');
+  for (const value of $('results').querySelectorAll('.stats strong')) value.textContent = '—';
+  $('dimensions').replaceChildren();
   $('preview').classList.add('pending');
   $('dimensions').classList.add('stale'); $('longitudinal').classList.add('stale');
 }
 function updateSummary(data, { fresh = true, resetOptions = false } = {}) {
   const s = data.stats, p = data.parameters;
-  $('stat-diameter').textContent = `${fmt(s.diameter)} mm`;
-  $('stat-height').textContent = `${fmt(s.totalLength)} mm`;
-  $('stat-cells').textContent = fmt(s.cells, 0); $('stat-volume').textContent = `${fmt(s.volume / 1000)} cm³`;
-  $('dimensions').replaceChildren(...summaryLines(data, getLanguage()).map(text => {
-    const line = document.createElement('p'); line.textContent = text; return line;
-  }));
   if (fresh) {
+    $('stat-diameter').textContent = `${fmt(s.diameter)} mm`;
+    $('stat-height').textContent = `${fmt(s.totalLength)} mm`;
+    $('stat-cells').textContent = fmt(s.cells, 0); $('stat-volume').textContent = `${fmt(s.volume / 1000)} cm³`;
+    $('dimensions').replaceChildren(...summaryLines(data, getLanguage()).map(text => {
+      const line = document.createElement('p'); line.textContent = text; return line;
+    }));
     $('results').classList.remove('pending');
     $('preview').classList.remove('pending');
     $('dimensions').classList.remove('stale'); $('longitudinal').classList.remove('stale');

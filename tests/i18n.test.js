@@ -37,7 +37,7 @@ test('ES and EN cover the same keys, placeholders, controls and static page cont
 
 test('literal page text and accessible labels cannot bypass the dictionaries', () => {
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const neutral = new Set(['Killflash · ALPHA TACTICAL', 'KILLFLASH', 'Killflash.', 'Español', 'English', 'mm', '3D', 'X', 'Z', 'Z ↑', '—', 'Killflash · ALPHA TACTICAL · v3.4.8']);
+  const neutral = new Set(['Killflash · ALPHA TACTICAL', 'KILLFLASH', 'Killflash.', 'Español', 'English', 'mm', '3D', 'X', 'Z', 'Z ↑', '—', 'Killflash · ALPHA TACTICAL · v3.4.9']);
   // These live regions are translated by main.js according to the current job state.
   const liveRegions = /\bid="(?:status|model-state)"/;
   for (const [, tag, attrs, content] of html.matchAll(/<([a-z][\w-]*)([^>]*)>([^<>]+)</gi)) {

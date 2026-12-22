@@ -581,6 +581,32 @@ El reborde del visor se representa siempre como contorno discontinuo, sin cara
 rellena: comparte plano con el apoyo del cuerpo y dibujar ambos planos producía
 interferencias visuales de profundidad. Esta referencia no pertenece a los STL.
 
+## Pruebas de navegador
+
+Playwright sirve `dist/` bajo `/killflash/` en el puerto local 4191
+(configurable con `PLAYWRIGHT_PORT`). Cada prueba usa un contexto nuevo.
+Los errores de página y las peticiones HTTP fuera de la aplicación hacen
+fallar la prueba. El conjunto básico de Chromium se ejecuta con
+`npx playwright test --project=chromium --grep "@smoke"`.
+
+- `npm run test:browser` prueba la edición, las correcciones, el cambio de
+  idioma, la navegación con teclado y táctil y las descargas en los tres
+  motores. Comprueba WebGL en Chromium y la alternativa SVG en todos.
+  Los recorridos de diseño cubren nueve tamaños de ventana desde 320 × 568
+  hasta 1920 × 1080. Las comprobaciones con axe cubren reglas automatizables
+  de WCAG A y AA hasta 2.2 en estados concretos del editor.
+- `npm run test:full` añade la importación de las 90 combinaciones y descarga
+  sus conjuntos y probetas. Compara los STL byte a byte con la generación en
+  Node, verifica los CRC del ZIP y coteja la configuración con el esquema actual.
+- Las referencias de `browser/references/` comparan el dibujo a escala fija en
+  Chromium. Las etiquetas se comprueban por separado para evitar diferencias
+  tipográficas entre sistemas. Para revisar un cambio intencionado, ejecuta
+  `npx playwright test visual.spec.js --project=chromium --update-snapshots`
+  e inspecciona el cambio en los PNG antes de aceptarlos.
+
+Las pruebas automáticas se complementan con revisión manual del foco, lector
+de pantalla, teclado virtual y gestos en dispositivos reales.
+
 ## Mediciones locales
 
 - `npm run benchmark` recorre la matriz una vez tras el calentamiento. Informa

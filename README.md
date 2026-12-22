@@ -66,10 +66,17 @@ npm run dev
 | `npm test` | Ejecuta las pruebas geométricas y de exportación. |
 | `npm run benchmark` | Mide el cálculo y la exportación de las 90 configuraciones. |
 | `npm run memory` | Comprueba la memoria del motor con una rejilla densa y 100 generaciones. |
-| `npm run stress` | Prueba el build en Chromium con Playwright disponible en el entorno de desarrollo. |
+| `npm run test:browser` | Comprueba edición, accesibilidad y descargas en Chromium, Firefox y WebKit. |
+| `npm run test:full` | Añade la verificación de los archivos de las 90 configuraciones en cada motor. |
+| `npm run stress` | Repite ediciones, importaciones y cambios de incidencia en Chromium. |
 | `npm run build` | Compila la aplicación en `dist/`. |
 | `npm run preview:subpath` | Sirve el build en `http://127.0.0.1:4175/hexa/`. |
 | `npm run examples` | Genera STL y ZIP de los ejemplos en `artifacts/examples/v5/`. |
+
+Para las pruebas de navegador instala los motores con
+`npx playwright install --only-shell chromium firefox webkit` y ejecuta
+`npm run build` después de cada cambio. Las pruebas sirven esa compilación
+en local. El informe se abre con `npx playwright show-report artifacts/browser-report`.
 
 Los informes de rendimiento se guardan en `artifacts/`. Para comparar los STL,
 JSON y resultados ópticos con otra ejecución, conserva su informe y ejecuta

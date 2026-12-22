@@ -186,7 +186,7 @@
 #parameters .form-actions { margin-top: 6px; }
 #parameters .form-actions button { padding: 12px 8px; font-size: 12px; flex: 1; justify-content: center; }
 .form-actions .secondary { border: 1px solid var(--line); }
-.preview-panel.pending :is(.stats, .model-notes) { opacity: .45; }
+.preview-panel.pending .stats strong { color: var(--alpha-muted); }
 .model-feedback.error { max-height: 38dvh; overflow-y: auto; }
 .error-fields details { padding: 0; margin: 0; border: 0; }
 .error-fields summary { font-size: 12px; color: var(--alpha-oxide); line-height: 1.6; margin: 0; }

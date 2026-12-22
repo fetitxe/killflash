@@ -7,6 +7,7 @@ import { FEATURE_ANGLE, createSilhouetteTopology, writeSilhouette } from './silh
 
 export function createViewer(container, onUnavailable = () => {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); renderer.setClearColor(PALETTE.carbon, 1);
   const refreshLabels = () => renderer.domElement.setAttribute('aria-label', t('view.canvas'));
   refreshLabels();
@@ -14,6 +15,8 @@ export function createViewer(container, onUnavailable = () => {}) {
   const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-30, 30, 30, -30, 0.1, 3000);
   camera.up.set(0, 0, 1);
   let controls = new OrbitControls(camera, renderer.domElement);
+  const adaptMotion = () => { controls.enableDamping = !reduced.matches; };
+  reduced.addEventListener('change', adaptMotion);
   scene.add(new THREE.HemisphereLight(PALETTE.mineral, PALETTE.carbon, 2.3));
   const light = new THREE.DirectionalLight(PALETTE.mineral, 3.2); light.position.set(40, -50, 100); scene.add(light);
   const fill = new THREE.DirectionalLight(PALETTE.mineral, 1); fill.position.set(-50, 20, 25); scene.add(fill);
@@ -105,7 +108,7 @@ export function createViewer(container, onUnavailable = () => {}) {
     controls.removeEventListener('change', requestRender);
     controls.dispose(); controls = new OrbitControls(camera, renderer.domElement);
     controls.addEventListener('change', requestRender);
-    controls.enableDamping = true; controls.minZoom = 0.35; controls.maxZoom = 8; controls.enableRotate = view === 'perspective';
+    adaptMotion(); controls.minZoom = 0.35; controls.maxZoom = 8; controls.enableRotate = view === 'perspective';
     controls.target.copy(center); camera.lookAt(center); camera.zoom = 1; controls.update(); size();
   }
   function build() {
@@ -178,6 +181,18 @@ export function createViewer(container, onUnavailable = () => {}) {
   document.addEventListener('visibilitychange', requestRender);
   renderer.domElement.addEventListener('webglcontextlost', event => { event.preventDefault(); onUnavailable(); });
   renderer.domElement.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const direction = { ArrowRight: [-1, 0], ArrowLeft: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[event.key];
+    if (direction) {
+      event.preventDefault();
+      const [x, y] = direction;
+      if (event.shiftKey || !controls.enableRotate) controls.pan(x * 24, y * 24);
+      else if (x) controls.rotateLeft(x * Math.PI / 24);
+      else controls.rotateUp(y * Math.PI / 24);
+      requestRender();
+      return;
+    }
+    if (event.key === 'Home') { event.preventDefault(); setView(currentView); return; }
     if (event.key === '+' || event.key === '=') camera.zoom = Math.min(camera.zoom * 1.15, 8);
     else if (event.key === '-') camera.zoom = Math.max(camera.zoom / 1.15, 0.35); else return;
     event.preventDefault(); camera.updateProjectionMatrix(); requestRender();
@@ -213,6 +228,7 @@ export function createViewer(container, onUnavailable = () => {}) {
     dispose() {
       disposed = true; cancelAnimationFrame(frame); observer.disconnect();
       document.removeEventListener('visibilitychange', requestRender);
+      reduced.removeEventListener('change', adaptMotion);
       controls.removeEventListener('change', requestRender);
       controls.dispose(); clear(); renderer.dispose(); renderer.domElement.remove();
     },

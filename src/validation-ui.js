@@ -18,26 +18,7 @@ export function createValidationFeedback(form, panel, status, actions) {
     let parent = input.parentElement;
     while (parent && parent !== form) { if (parent.tagName === 'DETAILS') parent.open = true; parent = parent.parentElement; }
     input.focus({ preventScroll: true });
-    const wrapper = input.closest('[data-field]') || input;
-    const settings = form.closest('.settings');
-    if (settings && settings.scrollHeight > settings.clientHeight + 1) {
-      const area = settings.getBoundingClientRect();
-      const bounds = wrapper.getBoundingClientRect();
-      if (bounds.top < area.top + 76 || bounds.bottom > area.bottom - 12)
-        settings.scrollTop += bounds.top - area.top - Math.max(80, (area.height - bounds.height) / 2);
-    }
-    const rect = wrapper.getBoundingClientRect();
-    const preview = document.getElementById('preview');
-    const pinned = preview && getComputedStyle(preview).position === 'sticky' &&
-      window.matchMedia('(max-width: 720px)').matches;
-    const margin = pinned
-      ? preview.offsetHeight + (parseFloat(getComputedStyle(preview).top) || 0) + 14
-      : panel.classList.contains('error') && getComputedStyle(panel).position === 'sticky'
-      ? (parseFloat(getComputedStyle(panel).top) || 0) + panel.offsetHeight + 16
-      : (parseFloat(getComputedStyle(wrapper).scrollMarginTop) || 0) + 16;
-    if (rect.top < margin || rect.bottom > window.innerHeight - 20) {
-      window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - margin), behavior: 'instant' });
-    }
+    // The workspace reveals this control after the help and error text reflow.
   }
   function show(error, { focus: moveFocus = false, preferredField } = {}) {
     clear(); panel.classList.add('error');

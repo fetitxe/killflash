@@ -61,7 +61,14 @@ El resto de apartados aparece según el montaje elegido.
 En escritorio puedes desplazar el formulario mientras observas la pieza a su
 derecha. En móvil la vista queda encima de los campos. Usa **Ver modelo**
 para ampliarla y manejar la cámara o las piezas. **Configurar** recupera
-la vista compacta. **Descargas** lleva directamente a los archivos.
+la vista compacta y vuelve al último control del formulario si sigue disponible.
+Si el teclado deja poco espacio, la vista deja de estar fija para que puedas
+seguir editando. **Descargas** lleva directamente a los archivos.
+
+Con el visor 3D enfocado, las flechas giran la pieza y **Mayús + flechas**
+desplaza la vista. En planta y alzado las flechas desplazan directamente.
+Usa **+** y **−** para acercar o alejar y **Inicio** para recuperar el
+encuadre de la vista actual.
 
 **Importar JSON** admite las versiones 1 a 5. Al abrir un archivo anterior,
 el editor actualiza la configuración en memoria y conserva las referencias

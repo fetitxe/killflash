@@ -1,3 +1,4 @@
+import { setupWorkspace } from './workspace.js';
 import { sectionDimensions } from './section-dimensions.js';
 import { drawSection, polygonPath, svgElement } from './fallback.js';
 import { t, formatNumber } from './i18n.js';
@@ -110,42 +111,7 @@ export function createInspector(form, focus, onOpen) {
     selectView(true);
   });
 
-  // Mobile keeps the same viewer in place. The large view is optional and
-  // entering the editor returns to the small, pinned view.
-  const nav = document.querySelector('.workspace-nav');
-  nav.addEventListener('click', event => {
-    const link = event.target.closest('a');
-    if (!link) return;
-    const large = link.hash === '#preview';
-    panel.classList.toggle('enlarged', large);
-    if (link.hash === '#settings' || large) {
-      event.preventDefault();
-      if (large || panel.getBoundingClientRect().top > nav.offsetHeight + 8 ||
-          $('settings').getBoundingClientRect().bottom < window.innerHeight / 3)
-        document.querySelector('.workspace').scrollIntoView({ block: 'start' });
-      if (large) panel.focus({ preventScroll: true });
-    }
-  });
-  form.addEventListener('focusin', event => {
-    panel.classList.remove('enlarged');
-    if (returning || !event.target.matches('input[type=number],select')) return;
-    const settings = $('settings').getBoundingClientRect();
-    if (window.matchMedia('(min-width: 721px)').matches) {
-      if (settings.top < 0 || settings.top + panel.offsetHeight > window.innerHeight)
-        document.querySelector('.workspace').scrollIntoView({ block: 'start' });
-    } else if (event.target.getBoundingClientRect().top < panel.getBoundingClientRect().bottom) {
-      event.target.closest('[data-field],.metric-preset')?.scrollIntoView({ block: 'center' });
-    }
-  });
-  new ResizeObserver(() => {
-    document.documentElement.style.setProperty('--preview-height', panel.offsetHeight + 'px');
-    const input = document.activeElement;
-    if (!panel.classList.contains('showing-conflict') || !form.contains(input) ||
-        input.type !== 'number' || !window.matchMedia('(max-width: 720px)').matches) return;
-    const top = input.getBoundingClientRect().top;
-    const bottom = panel.getBoundingClientRect().bottom + 12;
-    if (top >= 0 && top < bottom) window.scrollBy({ top: top - bottom, behavior: 'instant' });
-  }).observe(panel);
+  setupWorkspace(form, panel);
   new ResizeObserver(() => { if (!tools.hidden && model) position(); }).observe(plot);
 
   function update(data, sample) {
@@ -197,7 +163,7 @@ export function createInspector(form, focus, onOpen) {
     choice.disabled = edit.disabled = zoom.disabled = true;
     badge.hidden = true;
     $('dimension-name').textContent = '—';
-    svg?.removeAttribute('aria-label');
+    svg?.setAttribute('aria-hidden', 'true');
     overlay?.replaceChildren();
     $('dimension-kind').textContent = t('state.pending');
     edit.hidden = true;

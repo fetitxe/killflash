@@ -52,9 +52,9 @@
         <section id="settings" class="settings" aria-labelledby="settings-title" tabindex="-1">
           <div class="section-heading">
             <h2 id="settings-title" data-i18n="ui.settings">Configuración</h2>
-            <button id="choose-config" type="button" data-i18n="controls.import" aria-label="Importar configuración JSON (v1–v5)" data-i18n-attrs="aria-label:ui.import">Importar JSON</button>
+            <button id="choose-config" type="button" data-i18n="controls.import" aria-label="Importar JSON de configuración (v1–v5)" data-i18n-attrs="aria-label:ui.import">Importar JSON</button>
           </div>
-          <input id="import-config" type="file" accept=".json,application/json" hidden aria-label="Importar configuración JSON (v1–v5)" data-i18n-attrs="aria-label:ui.import">
+          <input id="import-config" type="file" accept=".json,application/json" hidden aria-label="Importar JSON de configuración (v1–v5)" data-i18n-attrs="aria-label:ui.import">
           <p id="import-notice" role="status"></p>
           <form id="parameters" novalidate></form>
         </section>
@@ -68,7 +68,7 @@
               <button data-view="perspective" aria-pressed="true">3D</button>
               <button data-view="top" aria-pressed="false" data-i18n="ui.top">Planta</button>
               <button data-view="front" aria-pressed="false" data-i18n="ui.front">Alzado</button>
-              <button id="inspect" type="button" aria-pressed="false" data-i18n="inspect.tab">Cotas</button>
+              <button id="inspect" type="button" aria-controls="section-tools" aria-pressed="false" data-i18n="inspect.tab">Cotas</button>
               <button id="optics" type="button" aria-pressed="false" aria-controls="optical-tools" data-i18n="opt.tab" disabled>Paso óptico</button>
             </div>
           </div>
@@ -154,7 +154,7 @@
                 <label>Z <input type="range" id="motion-z" min="0" max="100" value="0" data-i18n-attrs="aria-label:audit.axial"><output for="motion-z"></output></label>
                 <button type="button" id="motion-reset" data-i18n="audit.reset">Centrar</button>
               </div>
-              <p id="fit-readout"></p>
+              <p id="fit-readout" role="status" aria-atomic="true"></p>
             </div>
             <div class="dimension-footer">
               <span id="dimension-kind"></span>
@@ -259,7 +259,7 @@
           <summary data-i18n="inspect.results">Dimensiones del conjunto</summary>
           <div id="functional-summary" role="group" data-i18n-attrs="aria-label:diag.nominal" aria-label="Cotas funcionales"></div>
           <div id="assembly-results"></div>
-          <div id="dimensions" class="dimensions" aria-live="polite"></div>
+          <div id="dimensions" class="dimensions"></div>
           <p data-i18n="ui.sectionHelp">Sección de las piezas ensambladas, aunque estén ocultas o separadas en 3D. Arriba: parte trasera; abajo: frente. Línea óxido transversal: Z=0, definido en el resumen. Oliva: cuerpo del casquillo o cartucho y referencia de lente si se ha indicado. Óxido: tapón y referencia de la cara frontal del visor. La superposición por interferencia representa dimensiones sin deformar.</p>
         </details>
         <div class="export-row" id="downloads" tabindex="-1">
@@ -295,7 +295,7 @@
         >Apoyar en Ko-fi</a>
       </section>
       <footer>
-        <span>Killflash · ALPHA TACTICAL · v3.4.8</span>
+        <span>Killflash · ALPHA TACTICAL · v3.4.9</span>
         <nav aria-label="Enlaces del proyecto" data-i18n-attrs="aria-label:ui.projectLinks">
           <a
             href="https://github.com/fetitxe/killflash"

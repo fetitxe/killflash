@@ -8,6 +8,8 @@ node_modules/
 /public/examples/
 /public/licenses/HEXA-LICENSE.txt
 /artifacts/
+/playwright-report/
+/test-results/
 /examples/*.stl
 /examples/v2/*.stl
 /examples/v2/*.zip

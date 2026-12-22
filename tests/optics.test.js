@@ -157,23 +157,33 @@ test('the map attributes clipping by internal ribs, a shoulder and female thread
 test('changing angle or leaving the view cancels queued results and late errors', () => {
   const workers = [], replies = [];
   const jobs = opticalJobs(() => {
-    const task = { postMessage() {}, terminate() { task.stopped = true; } };
+    const task = { postMessage(data) { task.last = data; }, terminate() { task.stopped = true; } };
     workers.push(task);
     return task;
   });
-  const start = () => jobs.run({ chart: true }, data => replies.push(data));
+  const model = {};
+  const start = () => jobs.run({ chart: true, model }, ({ id, ...data }) => replies.push(data));
   start();
-  workers[0].onmessage({ data: { result: 1 } });
+  workers[0].onmessage({ data: { id: 1, result: 1 } });
   start();
   assert.ok(workers[0].stopped);
-  workers[0].onmessage({ data: { samples: [1] } });
+  workers[0].onmessage({ data: { id: 1, samples: [1] } });
   workers[0].onerror();
-  workers[1].onmessage({ data: { result: 2 } });
-  workers[1].onmessage({ data: { samples: [2] } });
-  assert.ok(workers[1].stopped);
+  workers[1].onmessage({ data: { id: 2, result: 2 } });
+  workers[1].onmessage({ data: { id: 2, samples: [2] } });
+  assert.equal(workers[1].last.model, model);
+  start();
+  assert.equal(workers.length, 2);
+  assert.equal(workers[1].last.model, undefined);
+  workers[1].onmessage({ data: { id: 2, samples: [2] } });
+  workers[1].onmessage({ data: { id: 3, result: 3 } });
+  workers[1].onmessage({ data: { id: 3, samples: [3] } });
+  jobs.dispose();
+  assert.deepEqual(workers[1].last, { release: true });
   start(); jobs.cancel();
-  workers[2].onmessage({ data: { result: 3 } });
-  assert.deepEqual(replies, [{ result: 1 }, { result: 2 }, { samples: [2] }]);
+  workers[2].onmessage({ data: { id: 4, result: 4 } });
+  assert.ok(workers[2].stopped);
+  assert.deepEqual(replies, [{ result: 1 }, { result: 2 }, { samples: [2] }, { result: 3 }, { samples: [3] }]);
 });
 
 test('curve, translation and inspection leave STL buffers and JSON unchanged', () => {

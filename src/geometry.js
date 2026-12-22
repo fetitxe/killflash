@@ -1,3 +1,4 @@
+import { positiveSection, extrudeSection } from './sections.js';
 import { outside } from './limits.js';
 import { dimensions, ParameterError, ModelError } from './validation.js';
 /** Pure geometry in millimetres. Independent of the DOM, Three.js and Blender. */
@@ -126,10 +127,10 @@ export function generateMesh(wasm, input) {
   const allocated = [];
   const own = object => { allocated.push(object); return object; };
   try {
-    const contour = own(new wasm.CrossSection([outer], 'Positive'));
-    const openings = own(new wasm.CrossSection(holes, 'Positive'));
+    const contour = own(positiveSection(wasm, [outer]));
+    const openings = own(positiveSection(wasm, holes));
     const section = own(contour.subtract(openings));
-    const solid = own(section.extrude(p.height));
+    const solid = own(extrudeSection(wasm, section, p.height));
     if (solid.status() !== 'NoError' || solid.isEmpty()) throw new ModelError('error.meshKernel');
     const mesh = solid.getMesh();
     const positions = new Float32Array(mesh.numVert * 3);
@@ -157,15 +158,23 @@ export function validateMesh(positions, indices) {
   const next = i => i % 3 === 2 ? i - 2 : i + 1;
   let volume = 0;
   for (let t = 0; t < indices.length; t += 3) {
-    const ids = [indices[t], indices[t + 1], indices[t + 2]];
-    if (new Set(ids).size !== 3 || ids.some(i => !Number.isInteger(i) || i < 0 || i >= vertices)) throw new ModelError('error.triangleInvalid');
-    const a = ids.map(i => Array.from(positions.subarray(i * 3, i * 3 + 3)));
-    const ab = a[1].map((v, k) => v - a[0][k]), ac = a[2].map((v, k) => v - a[0][k]);
-    const cross = [ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]];
-    if (Math.hypot(...cross) <= 1e-12) throw new ModelError('error.triangleDegenerate');
-    volume += (a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) + a[0][1] * (a[1][2] * a[2][0] - a[1][0] * a[2][2]) + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0])) / 6;
-    for (let j = 0; j < 3; j++) {
-      const i = t + j, u = ids[j], v = ids[(j + 1) % 3];
+    const x = indices[t], y = indices[t + 1], z = indices[t + 2];
+    if (x === y || y === z || z === x || !Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(z) ||
+        x < 0 || y < 0 || z < 0 || x >= vertices || y >= vertices || z >= vertices)
+      throw new ModelError('error.triangleInvalid');
+    // Keep the same determinant and summation order without allocating
+    // vertex arrays, edge vectors or a Set for every triangle.
+    const a = x * 3, b = y * 3, c = z * 3;
+    const ax = positions[a], ay = positions[a + 1], az = positions[a + 2];
+    const bx = positions[b], by = positions[b + 1], bz = positions[b + 2];
+    const cx = positions[c], cy = positions[c + 1], cz = positions[c + 2];
+    const ux = bx - ax, uy = by - ay, uz = bz - az;
+    const vx = cx - ax, vy = cy - ay, vz = cz - az;
+    if (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) <= 1e-12)
+      throw new ModelError('error.triangleDegenerate');
+    volume += (ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)) / 6;
+    for (let i = t; i < t + 3; i++) {
+      const u = indices[i], v = indices[next(i)];
       const key = Math.min(u, v) * vertices + Math.max(u, v);
       const other = edges.get(key);
       if (other === undefined) edges.set(key, i);

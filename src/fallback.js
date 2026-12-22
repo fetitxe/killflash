@@ -25,7 +25,10 @@ export function createFallback(container) {
       svg.append(svgElement('path', { d: polygonPath(c.plan), transform: `translate(${x} 0)`, 'fill-rule': 'evenodd', fill: c.color, stroke: PALETTE.carbon, 'stroke-width': radius * 0.002 }));
     }
   }
-  return { setMesh(data) { model = data; draw(); }, setOptions(value) { options = { ...options, ...value }; draw(); }, refreshLabels() { svg.setAttribute('aria-label', t('view.plan')); }, setView() {}, setEdges() {}, dispose() { svg.remove(); } };
+  return { setMesh(data, value) { model = data; options = { ...options, ...value }; draw(); },
+    setOptions(value) { options = { ...options, ...value }; draw(); },
+    refreshLabels() { svg.setAttribute('aria-label', t('view.plan')); },
+    setView() {}, setEdges() {}, setWireframe() {}, dispose() { svg.remove(); } };
 }
 /** Meridional section through the axis or the middle of a slotted sector. */
 export function drawSection(container, model, sector = false) {

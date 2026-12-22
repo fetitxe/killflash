@@ -1,3 +1,4 @@
+import { positiveSection, polygonsOf, extrudeSection, revolveSection } from './sections.js';
 import { threadedBody } from './thread-mesh.js';
 import { auditAssembly } from './assembly-audit.js';
 import { fullLengthCoupon } from './designs.js';
@@ -17,10 +18,11 @@ export function generateAssembly(wasm, input) {
   const d = validateConfig(input), { p, cos } = d;
   const allocated = [];
   const own = object => { allocated.push(object); return object; };
-  const cross = polygons => own(new wasm.CrossSection(polygons, 'Positive'));
+  const cross = polygons => own(positiveSection(wasm, polygons));
+  const extrude = (section, height) => own(extrudeSection(wasm, section, height));
   const revolve = profile => {
     const points = polygonArea(profile) < 0 ? [...profile].reverse() : profile;
-    return own(cross([points]).revolve(p.segments));
+    return own(revolveSection(wasm, cross([points]), p.segments));
   };
   const buildBody = d.thread ? profile => threadedBody(wasm, d, profile, own) : revolve;
   const subtract = (a, b) => own(a.subtract(b));
@@ -29,34 +31,37 @@ export function generateAssembly(wasm, input) {
     if (solid.status() !== 'NoError' || solid.isEmpty()) throw new ModelError('error.pieceInvalid', { piece: labelKey });
     const raw = solid.getMesh();
     const positions = new Float32Array(raw.numVert * 3);
-    for (let i = 0; i < raw.numVert; i++) positions.set(raw.vertProperties.subarray(i * raw.numProp, i * raw.numProp + 3), i * 3);
+    if (raw.numProp === 3) positions.set(raw.vertProperties);
+    else for (let i = 0; i < raw.numVert; i++) {
+      for (let k = 0; k < 3; k++) positions[3 * i + k] = raw.vertProperties[i * raw.numProp + k];
+    }
     const indices = new Uint32Array(raw.triVerts);
     const volume = validateMesh(positions, indices);
     // Independent comparison after float32 conversion, on the final boolean solid.
     if (Math.abs(volume - solid.volume()) > Math.max(0.01, volume * 1e-4)) throw new ModelError('error.piecePrecision', { piece: labelKey });
-    const plan = own(solid.project()).toPolygons();
+    const plan = polygonsOf(own(solid.project()));
     const rotated = own(solid.rotate([90, 0, 0]));
-    const longitudinal = own(rotated.slice(0)).toPolygons(); // local Y = -Z
+    const longitudinal = polygonsOf(own(rotated.slice(0))); // local Y = -Z
     let slotCut, sectorCut;
     if (p.mode === 'slotted' && labelKey === 'piece.body') {
       // The first cutter runs along +X. Section its straight part, then
       // bisect the adjacent sector to see the wall and the clamp recess.
       const z = -p.mountLength + (p.slotLength - p.slotWidth / 2) / 2;
-      slotCut = own(solid.slice(z)).toPolygons();
+      slotCut = polygonsOf(own(solid.slice(z)));
     }
     if (p.mode === 'slotted' && ['piece.body', 'piece.cartridge', 'piece.retainer'].includes(labelKey)) {
       const sector = own(solid.rotate([0, 0, -180 / p.slotCount]));
-      sectorCut = own(own(sector.rotate([90, 0, 0])).slice(0)).toPolygons();
+      sectorCut = polygonsOf(own(own(sector.rotate([90, 0, 0])).slice(0)));
     }
     return { id, labelKey, color, positions, indices, volume, triangles: indices.length / 3,
       bounds: solid.boundingBox(), plan, longitudinal, slotCut, sectorCut };
   }
   try {
     if (p.construction !== 'integral') return auditAssembly(wasm, d,
-      buildCartridge(wasm, d, { own, cross, revolve, buildBody, subtract, ring, exportPiece }));
+      buildCartridge(wasm, d, { own, cross, extrude, revolve, buildBody, subtract, ring, exportPiece }));
     const section = createSection(d.gridInput);
     const sheet = subtract(cross([section.outer]), cross(section.holes));
-    let body = own(sheet.extrude(p.height));
+    let body = extrude(sheet, p.height);
     const expected = (polygonArea(section.outer) - section.holes.reduce((v, h) => v + polygonArea(h), 0)) * p.height;
     if (Math.abs(body.volume() - expected) > Math.max(0.01, expected * 1e-4)) throw new ModelError('error.gridVolume');
     const frontProfile = [
@@ -70,7 +75,7 @@ export function generateAssembly(wasm, input) {
     if (!p.mountLength && (p.frameDepth || d.oRings)) {
       const outside = [[d.outerAt(0), 0], ...grooveProfile(d.oRings)];
       const blank = revolve([...outside, ...frontProfile]);
-      body = subtract(blank, own(cross(section.holes).extrude(p.height)));
+      body = subtract(blank, extrude(cross(section.holes), p.height));
       if (d.oRings) mount = revolve([...outside, [d.outerAt(0), p.height],
         [d.openingRadius, p.height], [d.openingRadius, 0]]);
     }
@@ -106,8 +111,8 @@ export function generateAssembly(wasm, input) {
       // A single revolved blank avoids almost-coincident trig coordinates at the
       // grid/skirt seam. Only the hex apertures are subtracted from this blank.
       const blank = buildBody([...outside, ...frontProfile, ...inside]);
-      body = subtract(blank, own(cross(section.holes).extrude(p.height)));
-      if (p.mode === 'slotted') [mount, body] = cutSlots(d, [mount, body], { own, cross, subtract });
+      body = subtract(blank, extrude(cross(section.holes), p.height));
+      if (p.mode === 'slotted') [mount, body] = cutSlots(d, [mount, body], { own, cross, extrude, subtract });
     }
     const sleeve = buildSleeve(d, revolve);
     {
@@ -117,7 +122,7 @@ export function generateAssembly(wasm, input) {
       // leaving all optical apertures and the coupling/sleeve untouched.
       const radius = d.outerAt(0);
       const profile = cross([manadaSection(p.markHeight)]);
-      const prism = own(own(own(profile.extrude(radius + 1)).rotate([90, 0, 0])).translate([0, 0, d.markZ ?? p.height / 2]));
+      const prism = own(own(extrude(profile, radius + 1).rotate([90, 0, 0])).translate([0, 0, d.markZ ?? p.height / 2]));
       const shell = ring(0, p.height, radius - p.markDepth, radius - p.markDepth, radius + 1, radius + 1);
       const engraving = own(prism.intersect(shell));
       if (engraving.isEmpty()) throw new ModelError('error.markIntersection');

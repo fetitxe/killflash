@@ -92,6 +92,8 @@ function checkOptics(model, axes) {
     assert.equal(normal.total, model.stats.cells);
     assert.ok(normal.open > 0 && normal.open <= normal.aperture);
     const oblique = audit.measure({ angle: 9, azimuth: 37, radial: 100, axial: 100, direction: 121 });
+    const fast = audit.measure({ angle: 9, azimuth: 37, radial: 100, axial: 100, direction: 121 }, true, false);
+    assert.deepEqual(fast, { ...oblique, losses: [] });
     for (const r of [normal, oblique]) {
       assert.ok(r.hidden >= 0 && r.hidden <= r.total && r.hidden >= r.gridHidden);
       assert.ok(r.net >= 0 && r.net <= r.angular && r.angular <= r.open);

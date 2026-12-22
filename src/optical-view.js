@@ -1,6 +1,7 @@
 import { svgElement, polygonPath } from './fallback.js';
 import { t, formatNumber } from './i18n.js';
 import { opticalOffset, opticalInput } from './optics.js';
+import { workerSlot } from './worker-slot.js';
 
 const $ = id => document.getElementById(id);
 const fmt = value => formatNumber(Math.abs(value) < 0.000005 ? 0 : value, Math.abs(value) < 0.01 ? 5 : 2);
@@ -106,33 +107,19 @@ function breakdown(result, isolated) {
 // A model edit, a different angle or a view change invalidates both replies
 // (the map and the optional curve), including messages already in the queue.
 export function opticalJobs(spawn = () => new Worker(new URL('./optical.worker.js', import.meta.url), { type: 'module' })) {
-  let task, watchdog;
-  function cancel() {
-    clearTimeout(watchdog);
-    task?.terminate();
-    task = null;
+  const slot = workerSlot(spawn, { release: worker => worker.postMessage({ release: true }) });
+  function run({ model, ...request }, receive) {
+    slot.run(request, receive, () => receive({ failed: true }), {
+      model, more: data => request.chart && !!data.result,
+    });
   }
-  function run(request, receive) {
-    cancel();
-    try {
-      const current = task = spawn();
-      const reply = data => {
-        if (task !== current) return;
-        if (data.failed || !request.chart || data.samples) cancel();
-        receive(data);
-      };
-      current.onmessage = ({ data }) => reply(data);
-      current.onerror = () => reply({ failed: true });
-      watchdog = setTimeout(current.onerror, 25000);
-      current.postMessage(request);
-    } catch { cancel(); receive({ failed: true }); }
-  }
-  return { run, cancel };
+  return { run, cancel: slot.cancel, dispose: slot.dispose };
 }
 
 export function createOpticalView(inspector) {
   const tab = $('optics'), panel = $('preview'), tools = $('optical-tools');
   const grid = $('opt-grid'), assembly = $('opt-assembly'), curve = $('opt-curve');
+  const report = $('opt-report');
   const controls = ['angle', 'azimuth', 'radial', 'direction', 'axial'];
   const control = key => $('opt-' + key);
   const jobs = opticalJobs();
@@ -178,7 +165,10 @@ export function createOpticalView(inspector) {
     if (!isolated) line('loss', r.extra);
     $('opt-delta').textContent = t('opt.delta', { area: area(r.net - (r.centered ?? r.net)) });
     map(model.grid, r, isolated);
-    breakdown(r, isolated);
+    if (report.open) {
+      if (isolated || r.attributed) breakdown(r, isolated);
+      else $('opt-values').textContent = t(failed ? 'opt.failed' : 'opt.working');
+    }
     if (curve.open) {
       if (samples) graph(samples, r);
       else $('opt-plot').textContent = t(failed ? 'opt.failed' : 'opt.working');
@@ -190,20 +180,25 @@ export function createOpticalView(inspector) {
     for (const id of ['opt-map', 'opt-ratio', 'opt-key', 'opt-hidden', 'opt-delta', 'opt-values', 'opt-plot', 'opt-net'])
       $(id).replaceChildren();
   }
-  function compute(debounce = 0) {
-    clear();
+  function compute(debounce = 0, keepMap = false) {
+    if (!keepMap || !result) clear();
+    else { clearTimeout(timer); jobs.cancel(); failed = false; }
     if (tools.hidden || !model) return;
     const settings = options();
     const cache = [settings.azimuth, settings.radial, settings.direction, settings.axial].join(',');
     if (cache !== lastCurve) samples = null;
     const chart = curve.open && !samples;
+    const attribute = report.open && !isolated;
+    const reuse = result && (!attribute || result.attributed);
     render();
+    if (reuse && !chart) return;
     timer = setTimeout(() => {
-      jobs.run({ model, options: settings, chart }, data => {
+      jobs.run({ model, options: settings, chart, chartOnly: !!reuse, report: attribute }, data => {
         if (data.failed) failed = true;
-        if (data.result) result = data.result;
+        if (data.result) result = { ...data.result, attributed: attribute };
         if (data.samples) { samples = data.samples; lastCurve = cache; }
-        render();
+        if (data.samples && result && curve.open) graph(samples, result);
+        else render();
       });
     }, debounce);
   }
@@ -213,6 +208,7 @@ export function createOpticalView(inspector) {
     tab.setAttribute('aria-pressed', 'false');
     panel.classList.remove('optical');
     clear();
+    jobs.dispose();
   }
   tab.addEventListener('click', () => {
     const kind = $('preview-kind');
@@ -230,20 +226,21 @@ export function createOpticalView(inspector) {
   });
   for (const key of controls) control(key).addEventListener('input', () => compute(90));
   grid.addEventListener('click', () => { isolated = true; render(); });
-  assembly.addEventListener('click', () => { isolated = false; render(); });
+  assembly.addEventListener('click', () => {
+    isolated = false;
+    if (report.open && !result?.attributed) compute(0, true);
+    else render();
+  });
   $('opt-reset').addEventListener('click', () => {
     for (const key of controls) control(key).value = '0';
     isolated = false;
     compute();
   });
-  curve.addEventListener('toggle', () => {
-    if (curve.open && !tools.hidden && model) {
-      if (samples) render();
-      else compute();
-    }
+  for (const section of [curve, report]) section.addEventListener('toggle', () => {
+    if (section.open && !tools.hidden && model) compute(0, true);
   });
   function invalidate() {
-    clear(); samples = null; model = null;
+    clear(); jobs.dispose(); samples = null; model = null;
     tab.disabled = true;
     render();
   }

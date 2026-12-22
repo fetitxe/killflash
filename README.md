@@ -64,11 +64,19 @@ npm run dev
 | Comando | Resultado |
 | --- | --- |
 | `npm test` | Ejecuta las pruebas geométricas y de exportación. |
+| `npm run benchmark` | Mide el cálculo y la exportación de las 90 configuraciones. |
+| `npm run memory` | Comprueba la memoria del motor con una rejilla densa y 100 generaciones. |
+| `npm run stress` | Prueba el build en Chromium con Playwright disponible en el entorno de desarrollo. |
 | `npm run build` | Compila la aplicación en `dist/`. |
 | `npm run preview:subpath` | Sirve el build en `http://127.0.0.1:4175/hexa/`. |
 | `npm run examples` | Genera STL y ZIP de los ejemplos en `artifacts/examples/v5/`. |
 
-`src/` contiene la aplicación; `tests/`, las pruebas y mallas de referencia.
+Los informes de rendimiento se guardan en `artifacts/`. Para comparar los STL,
+JSON y resultados ópticos con otra ejecución, conserva su informe y ejecuta
+`npm run benchmark -- ruta/al/informe.json`. La [arquitectura](docs/ARQUITECTURA.md#mediciones-locales)
+detalla cómo reproducir las mediciones.
+
+`src/` contiene la aplicación y `tests/` las pruebas y mallas de referencia.
 La geometría se calcula en el navegador mediante Manifold WASM y se visualiza con
 Three.js. Los módulos y el archivo WASM se sirven por HTTP o HTTPS.
 

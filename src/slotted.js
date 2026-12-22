@@ -78,7 +78,7 @@ export function clampContact(p, { skirtOuterEntrance, skirtOuterEnd }) {
 }
 
 // Apply the same rounded openings to the body and its full-length fit sample.
-export function cutSlots(d, solids, { own, cross, subtract }) {
+export function cutSlots(d, solids, { own, cross, extrude, subtract }) {
   const { p } = d, z0 = -p.mountLength;
   const r = p.slotWidth / 2, end = z0 + p.slotLength - r;
   const profile = [[-r, z0 - 1], [r, z0 - 1]];
@@ -86,7 +86,7 @@ export function cutSlots(d, solids, { own, cross, subtract }) {
     const angle = Math.PI * i / SLOT_ARC_SEGMENTS;
     profile.push([r * Math.cos(angle), end + r * Math.sin(angle)]);
   }
-  const radial = own(cross([profile]).extrude(Math.max(d.outerAt(z0), d.outerAt(0)) + 2));
+  const radial = extrude(cross([profile]), Math.max(d.outerAt(z0), d.outerAt(0)) + 2);
   const cutter = own(radial.transform([0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1]));
   for (let i = 0; i < p.slotCount; i++) {
     const rotated = own(cutter.rotate([0, 0, 360 * i / p.slotCount]));

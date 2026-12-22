@@ -27,19 +27,19 @@ function insertProfile(d) {
 }
 
 /** Separate printable solids, all in their nominal assembled coordinates. */
-export function buildCartridge(wasm, d, { own, cross, revolve, buildBody, subtract, ring, exportPiece }) {
+export function buildCartridge(wasm, d, { own, cross, extrude, revolve, buildBody, subtract, ring, exportPiece }) {
   const { p } = d, visor = p.construction === 'visor';
   const section = createSection(d.gridInput);
   const gridStart = d.gridStart || 0, ringStart = d.ringStart || 0, standOff = p.gridStandOff || 0;
   const at = (solid, z) => z ? own(solid.translate([0, 0, z])) : solid;
-  let cartridge = at(own(subtract(cross([section.outer]), cross(section.holes)).extrude(p.height)), gridStart);
+  let cartridge = at(extrude(subtract(cross([section.outer]), cross(section.holes)), p.height), gridStart);
   const annulus = subtract(cross([section.outer]), cross([Array.from({ length: p.segments }, (_, i) => {
     const a = i * 2 * Math.PI / p.segments;
     const radius = standOff || extendedRing(p) ? d.openingRadius / d.cos : d.openingRadius;
     return [radius * Math.cos(a), radius * Math.sin(a)];
   })]));
-  const couponCartridge = at(own(annulus.extrude(p.height + standOff)), ringStart);
-  if (standOff) cartridge = own(cartridge.add(at(own(annulus.extrude(standOff)), ringStart)));
+  const couponCartridge = at(extrude(annulus, p.height + standOff), ringStart);
+  if (standOff) cartridge = own(cartridge.add(at(extrude(annulus, standOff), ringStart)));
   const insert = p.mode === 'insert', recessed = insert && visor;
   const rin = d.innerAt(0), rout = d.bodyRadius, z0 = d.minZ, zb = d.supportZ;
   const entry = p.chamfer ? [[d.innerAt(z0 + p.chamfer), z0 + p.chamfer], [d.innerAt(z0) + p.chamfer, z0]] : [[d.innerAt(z0), z0]];
@@ -56,7 +56,7 @@ export function buildCartridge(wasm, d, { own, cross, revolve, buildBody, subtra
     [d.supportRadius, zb], ...skirt,
   ];
   let body = buildBody(profile);
-  if (slotted) [body] = cutSlots(d, [body], { own, cross, subtract });
+  if (slotted) [body] = cutSlots(d, [body], { own, cross, extrude, subtract });
   const retainer = visor ? null : revolve([
     [d.supportRadius, d.retainerZ], [d.plugRadius - p.retainerChamfer, d.retainerZ],
     [d.plugRadius, d.retainerZ + p.retainerChamfer], [d.plugRadius, d.bodyFront],
@@ -71,7 +71,7 @@ export function buildCartridge(wasm, d, { own, cross, revolve, buildBody, subtra
   const b = recessed ? markZ + p.markHeight * 0.65 : gridStart + p.height;
   const ra = recessed ? d.outerAt(a) : rout, rb = recessed ? d.outerAt(b) : rout;
   const reach = Math.max(ra, rb) + 1;
-  const prism = own(own(own(mark.extrude(reach)).rotate([90, 0, 0])).translate([0, 0, markZ]));
+  const prism = own(own(extrude(mark, reach).rotate([90, 0, 0])).translate([0, 0, markZ]));
   const shell = ring(a, b, ra - p.markDepth, rb - p.markDepth, reach, reach);
   const engraving = own(prism.intersect(shell));
   if (engraving.isEmpty()) throw new ModelError('error.markIntersection');

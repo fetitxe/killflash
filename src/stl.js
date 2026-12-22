@@ -6,11 +6,24 @@ export function encodeSTL(positions, indices) {
   view.setUint32(80, indices.length / 3, true);
   let offset = 84;
   for (let i = 0; i < indices.length; i += 3) {
-    const [a, b, c] = [0, 1, 2].map(k => positions.subarray(indices[i + k] * 3, indices[i + k] * 3 + 3));
-    const u = b.map((v, k) => v - a[k]), v = c.map((w, k) => w - a[k]);
-    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    const length = Math.hypot(...n);
-    for (const value of [...n.map(v => v / length), ...a, ...b, ...c]) { view.setFloat32(offset, value, true); offset += 4; }
+    const a = indices[i] * 3, b = indices[i + 1] * 3, c = indices[i + 2] * 3;
+    // Preserve the rounding of the old Float32Array edge vectors.
+    const ux = Math.fround(positions[b] - positions[a]);
+    const uy = Math.fround(positions[b + 1] - positions[a + 1]);
+    const uz = Math.fround(positions[b + 2] - positions[a + 2]);
+    const vx = Math.fround(positions[c] - positions[a]);
+    const vy = Math.fround(positions[c + 1] - positions[a + 1]);
+    const vz = Math.fround(positions[c + 2] - positions[a + 2]);
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const length = Math.hypot(nx, ny, nz);
+    view.setFloat32(offset, nx / length, true);
+    view.setFloat32(offset + 4, ny / length, true);
+    view.setFloat32(offset + 8, nz / length, true);
+    offset += 12;
+    for (let j = i; j < i + 3; j++) {
+      const vertex = indices[j] * 3;
+      for (let k = 0; k < 3; k++, offset += 4) view.setFloat32(offset, positions[vertex + k], true);
+    }
     view.setUint16(offset, 0, true);
     offset += 2;
   }

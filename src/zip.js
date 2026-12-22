@@ -1,4 +1,9 @@
 /** ZIP STORE (no compression), UTF-8 filenames, CRC32. No network dependency. */
+const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
+  for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
+  return value;
+});
+
 export function encodeZIP(files) {
   const encoder = new TextEncoder();
   let offset = 0;
@@ -6,10 +11,7 @@ export function encodeZIP(files) {
     const filename = encoder.encode(name);
     const bytes = typeof data === 'string' ? encoder.encode(data) : data instanceof ArrayBuffer ? new Uint8Array(data) : data;
     let crc = 0xffffffff;
-    for (const byte of bytes) {
-      crc ^= byte;
-      for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
-    }
+    for (let i = 0; i < bytes.length; i++) crc = (crc >>> 8) ^ crcTable[(crc ^ bytes[i]) & 255];
     const record = { filename, bytes, crc: (crc ^ 0xffffffff) >>> 0, offset };
     offset += 30 + filename.length + bytes.length;
     return record;

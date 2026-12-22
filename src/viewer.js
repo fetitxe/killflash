@@ -21,6 +21,17 @@ export function createViewer(container, onUnavailable = () => {}) {
   let disposed = false, frame, extent = 40, center = new THREE.Vector3(), wireframeVisible = false;
   const silhouetteCache = new WeakMap(), viewDirection = new THREE.Vector3(), lastDirection = new THREE.Vector3();
   let silhouetteDirty = true;
+  function requestRender() {
+    if (!disposed && frame == null && !document.hidden) frame = requestAnimationFrame(render);
+  }
+  function render() {
+    frame = undefined;
+    if (disposed || document.hidden || !container.clientWidth || !container.clientHeight) return;
+    // OrbitControls emits change while inertia still moves the camera.
+    controls.update();
+    updateSilhouettes();
+    renderer.render(scene, camera);
+  }
   function stylePiece(mesh) {
     const data = mesh.userData;
     if (!data.surfaceMaterial) return;
@@ -77,11 +88,13 @@ export function createViewer(container, onUnavailable = () => {}) {
     objects = [];
   }
   function size() {
+    if (disposed || !container.clientWidth || !container.clientHeight) return;
     const w = Math.max(1, container.clientWidth), h = Math.max(1, container.clientHeight), aspect = w / h;
     const span = extent * 0.75 / Math.min(1, aspect);
     camera.near = extent / 1000; camera.far = extent * 5;
     camera.left = -span * aspect; camera.right = span * aspect; camera.top = span; camera.bottom = -span;
     camera.updateProjectionMatrix(); renderer.setSize(w, h);
+    requestRender();
   }
   function setView(view) {
     currentView = view; const d = extent;
@@ -89,7 +102,9 @@ export function createViewer(container, onUnavailable = () => {}) {
     if (view === 'top') { camera.position.copy(center).add(new THREE.Vector3(0, 0, d * 3)); camera.up.set(0, 1, 0); }
     else if (view === 'front') camera.position.copy(center).add(new THREE.Vector3(0, -d * 3, 0));
     else camera.position.copy(center).add(new THREE.Vector3(d, -d * 1.4, d * 1.55));
+    controls.removeEventListener('change', requestRender);
     controls.dispose(); controls = new OrbitControls(camera, renderer.domElement);
+    controls.addEventListener('change', requestRender);
     controls.enableDamping = true; controls.minZoom = 0.35; controls.maxZoom = 8; controls.enableRotate = view === 'perspective';
     controls.target.copy(center); camera.lookAt(center); camera.zoom = 1; controls.update(); size();
   }
@@ -152,21 +167,54 @@ export function createViewer(container, onUnavailable = () => {}) {
       const reference = new THREE.Mesh(new THREE.CircleGeometry(model.dimensions.opticalFree / 2, 64), new THREE.MeshBasicMaterial({ color: PALETTE.olive, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false }));
       reference.position.z = -p.lensDistance; addReference(reference);
     }
+    fit(bounds);
+  }
+  function fit(bounds) {
     if (bounds.isEmpty()) { center.set(0, 0, 0); extent = model.stats.diameter; }
     else { bounds.getCenter(center); const s = bounds.getSize(new THREE.Vector3()); extent = Math.max(s.x, s.y, s.z); }
     setView(currentView);
   }
   const observer = new ResizeObserver(size); observer.observe(container);
-  const render = () => { if (disposed) return; controls.update(); updateSilhouettes(); renderer.render(scene, camera); frame = requestAnimationFrame(render); };
+  document.addEventListener('visibilitychange', requestRender);
   renderer.domElement.addEventListener('webglcontextlost', event => { event.preventDefault(); onUnavailable(); });
   renderer.domElement.addEventListener('keydown', event => {
     if (event.key === '+' || event.key === '=') camera.zoom = Math.min(camera.zoom * 1.15, 8);
     else if (event.key === '-') camera.zoom = Math.max(camera.zoom / 1.15, 0.35); else return;
-    event.preventDefault(); camera.updateProjectionMatrix();
+    event.preventDefault(); camera.updateProjectionMatrix(); requestRender();
   });
-  setView('perspective'); render();
-  return { setMesh(data) { model = data; build(); }, setView, refreshLabels, setOptions(value) { options = { ...options, ...value }; build(); },
-    setEdges(value) { edgesVisible = value; objects.forEach(stylePiece); },
-    setWireframe(value) { wireframeVisible = value; silhouetteDirty = true; objects.forEach(stylePiece); },
-    dispose() { disposed = true; cancelAnimationFrame(frame); observer.disconnect(); controls.dispose(); clear(); renderer.dispose(); renderer.domElement.remove(); } };
+  setView('perspective');
+  return {
+    setMesh(data, value) { model = data; options = { ...options, ...value }; build(); },
+    setView, refreshLabels,
+    setOptions(value) {
+      const previous = options;
+      options = { ...options, ...value };
+      if (!model) return;
+      if (previous.clamp !== options.clamp || previous.oRings !== options.oRings ||
+          (model.reference && previous.body !== options.body)) { build(); return; }
+      const bounds = new THREE.Box3();
+      for (const mesh of objects) {
+        const data = mesh.userData;
+        if (!data.piece) continue;
+        if (!data.reference) {
+          const x = options.separated ? data.pieceIndex * model.stats.diameter * 1.15 : 0;
+          mesh.position.x = data.edge.position.x = x;
+          if (data.silhouette) data.silhouette.position.x = x;
+          mesh.visible = options[data.piece.id];
+          stylePiece(mesh);
+        }
+        if (mesh.visible) bounds.expandByObject(mesh);
+      }
+      silhouetteDirty = true;
+      fit(bounds);
+    },
+    setEdges(value) { edgesVisible = value; objects.forEach(stylePiece); requestRender(); },
+    setWireframe(value) { wireframeVisible = value; silhouetteDirty = true; objects.forEach(stylePiece); requestRender(); },
+    dispose() {
+      disposed = true; cancelAnimationFrame(frame); observer.disconnect();
+      document.removeEventListener('visibilitychange', requestRender);
+      controls.removeEventListener('change', requestRender);
+      controls.dispose(); clear(); renderer.dispose(); renderer.domElement.remove();
+    },
+  };
 }

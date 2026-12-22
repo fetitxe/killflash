@@ -6,6 +6,7 @@ import './inspector.css';
 import './assistance.css';
 import './optical.css';
 import { createOpticalView } from './optical-view.js';
+import { workerSlot } from './worker-slot.js';
 import { createAssistance } from './assistance-ui.js';
 import { describeConflict } from './diagnostics.js';
 import { assess, planCorrections } from './prediction.js';
@@ -40,6 +41,7 @@ let stateKey = 'state.preparing', statusText = { key: 'status.initializing' };
 const fmt = formatNumber;
 const inspector = createInspector(form, feedback.focus, () => optics.close());
 const optics = createOpticalView(inspector);
+const generation = workerSlot(() => new Worker(new URL('./generator.worker.js', import.meta.url), { type: 'module' }));
 const assistance = createAssistance(form, inspector, feedback.focus, applyCorrection);
 const assessDraft = () => assess(readControls(form));
 let lastValid, undo, editing, applying = false;
@@ -140,7 +142,7 @@ function enableFallback(reason = 'view.fallback') {
   $('edges').disabled = true; $('wireframe').disabled = true; $('show-clamp').disabled = true;
   const help = document.querySelector('.viewer-bottom > span'); help.dataset.i18n = 'view.planHelp'; help.textContent = t('view.planHelp');
   viewer = createFallback($('viewport'));
-  if (visibleModel) { viewer.setMesh(visibleModel); viewer.setOptions(viewOptions()); }
+  if (visibleModel) viewer.setMesh(visibleModel, viewOptions());
 }
 try {
   if (new URL(window.location.href).searchParams.get('view') === 'svg') enableFallback('view.requested');
@@ -152,12 +154,13 @@ function showModel() {
   const data = localizeModel(lastModel, getLanguage());
   const pieces = $('preview-kind').value === 'coupon' ? data.coupons : data.components;
   visibleModel = { ...data, pieces };
-  try { viewer.setMesh(visibleModel); viewer.setOptions(viewOptions()); }
+  try { viewer.setMesh(visibleModel, viewOptions()); }
   catch (error) { console.warn(error); enableFallback(); }
   inspector.update(visibleModel, pieces === data.coupons);
   optics.update(visibleModel, pieces === data.coupons);
 }
 function invalidate() {
+  generation.cancel();
   requestID++; clearTimeout(timeout); clearTimeout(debounce); worker?.terminate(); worker = null;
   lastModel = null; currentError = null;
   exportButtons.forEach(b => { b.disabled = true; }); loading.hidden = true;
@@ -217,6 +220,7 @@ function regenerate({ focusErrors = false, initial = false } = {}) {
   const draft = assessDraft(), { result, error } = draft;
   assistance.setDraft(draft);
   if (error) {
+    generation.dispose();
     const { conflict, choices } = planCorrections(draft, lastEditedField, FIELDS, lastValid);
     Object.assign(error, { conflict, verified: [], checking: choices.length > 0 });
     setState('state.invalid'); showError(error, focusErrors);
@@ -226,20 +230,18 @@ function regenerate({ focusErrors = false, initial = false } = {}) {
   const parameters = result.p;
   const id = requestID; setState('state.generating'); loading.hidden = false;
   message('status.calculating');
-  let instance;
-  try { instance = new Worker(new URL('./generator.worker.js', import.meta.url), { type: 'module' }); worker = instance; }
-  catch { loading.hidden = true; setState('state.unavailable'); showError(new ModelError('error.workerStart'), focusErrors); analytics.error('worker', current.mode); return; }
   const fail = error => {
-    if (id !== requestID || worker !== instance) return;
-    clearTimeout(timeout); loading.hidden = true; instance.terminate(); worker = null;
-    setState('state.failed'); showError(error, focusErrors);
-    analytics.error(error.code === 'error.timeout' ? 'timeout' : error.code === 'error.workerRun' ? 'worker' : 'geometry', current.mode);
+    if (id !== requestID) return;
+    loading.hidden = true;
+    setState(error.code === 'error.workerStart' ? 'state.unavailable' : 'state.failed');
+    showError(error, focusErrors);
+    const workerError = ['error.workerStart', 'error.workerRun'].includes(error.code);
+    analytics.error(error.code === 'error.timeout' ? 'timeout' : workerError ? 'worker' : 'geometry', current.mode);
   };
-  instance.onerror = event => { event.preventDefault(); fail(new ModelError('error.workerRun')); };
-  instance.onmessage = ({ data }) => {
-    if (data.id !== requestID || worker !== instance) return;
+  generation.run({ parameters }, data => {
+    if (id !== requestID) return;
     if (!data.ok) { fail(data.error); return; }
-    clearTimeout(timeout); loading.hidden = true; instance.terminate(); worker = null;
+    loading.hidden = true;
     lastModel = displayedModel = data;
     lastValid = draft.input;
     editing = undefined;
@@ -248,9 +250,7 @@ function regenerate({ focusErrors = false, initial = false } = {}) {
     message('status.ready', { count: data.components.length + data.coupons.length, triangles: fmt(data.stats.triangles, 0) });
     exportButtons.forEach(b => { b.disabled = false; });
     analytics.generated(data.parameters, { initial });
-  };
-  timeout = setTimeout(() => fail(new ModelError('error.timeout')), 25000);
-  instance.postMessage({ id, parameters });
+  }, code => fail(new ModelError(code)));
 }
 function loadDraft(p, notice) {
   setUndo(); lastValid = editing = undefined;
@@ -373,6 +373,9 @@ $('import-config').addEventListener('change', async event => {
     analytics.error('import', current.mode);
   } finally { event.target.value = ''; }
 });
-window.addEventListener('pagehide', () => { clearTimeout(timeout); clearTimeout(debounce); worker?.terminate(); viewer?.dispose(); });
+window.addEventListener('pagehide', () => {
+  requestID++; clearTimeout(timeout); clearTimeout(debounce); worker?.terminate();
+  generation.dispose(); optics.close(); viewer?.dispose();
+});
 window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });
 regenerate({ initial: true });

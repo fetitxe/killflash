@@ -491,9 +491,25 @@ se inicia tras 550 ms; los identificadores de trabajo descartan respuestas
 obsoletas. El tiempo máximo es 25 s. Los errores dimensionales incluyen claves
 `fields` que la interfaz asocia a los controles y a sus ayudas accesibles.
 
-Los objetos nativos de Manifold y CrossSection se registran en `own()` y se
-liberan con `.delete()` en `finally`. El visor libera geometrías y materiales
-al sustituirlos. Las URL de descarga se revocan tras su uso.
+El generador y el análisis óptico tienen cada uno un worker reutilizable.
+`worker-slot.js` permite una sola solicitud activa por worker. La siguiente
+puede reutilizar el motor tras una respuesta completa. Un error o la cancelación
+de trabajo en curso descartan el worker. Tras 24 solicitudes o 30 segundos
+de inactividad se libera la instancia para acotar la memoria retenida por WASM.
+Estos valores regulan la reutilización y no limitan las dimensiones del modelo.
+
+Los objetos nativos temporales de Manifold y CrossSection se liberan
+con `.delete()` en `finally`. El adaptador `sections.js` controla también
+las copias de vectores de contornos al convertir, extruir y revolucionar
+secciones. Usa los enlaces nativos de Manifold 3.5.5. Al cambiar de versión,
+revisa el constructor, la regla de relleno positivo y la propiedad de las
+copias con las pruebas de memoria y equivalencia.
+
+Los sólidos ópticos se conservan mientras
+se inspecciona el mismo modelo. Al cerrar la vista o cambiar de modelo
+se liberan los sólidos y se cierra el worker. Si está ocupado, se termina
+directamente para descartar el cálculo y su memoria. Las URL de descarga
+se revocan tras su uso.
 
 Los STL contienen los buffers validados de cada pieza, en coordenadas nominales.
 El ZIP STORE añade la configuración y las notas, con CRC32 y nombres UTF-8.
@@ -541,9 +557,18 @@ La vista inicia un worker independiente bajo demanda. La curva toma 17
 muestras hasta el límite geométrico de la diagonal máxima del hexágono,
 `atan(2s / (√3·H))`. La incidencia seleccionada se calcula por separado.
 Cambiar de vista, de modelo o de dirección cancela el trabajo anterior.
-Las transformaciones de inspección no se serializan.
+Solo la primera solicitud de cada instancia envía las mallas. El mapa
+descuenta la proyección completa de cada sólido. La atribución de pérdidas
+por zonas se calcula al desplegar el informe. La curva se reutiliza al variar
+solo la incidencia y se descarta al cambiar la orientación, el desplazamiento
+o el modelo. Las transformaciones de inspección no se serializan.
 
 ## Contornos de presentación
+
+WebGL dibuja bajo demanda. La cámara, la inercia de los controles, el cambio
+de tamaño y la edición de la escena solicitan fotogramas. Al separar piezas
+se actualizan sus transformaciones y el encuadre. El visor libera las
+geometrías y los materiales al sustituirlos.
 
 «Solo aristas» combina las aristas con cambio de normal ≥25° con la silueta de
 las superficies suaves según la cámara ortográfica. Esta última utiliza aristas
@@ -555,6 +580,32 @@ de cámara. Los buffers exportables se leen sin modificarlos.
 El reborde del visor se representa siempre como contorno discontinuo, sin cara
 rellena: comparte plano con el apoyo del cuerpo y dibujar ambos planos producía
 interferencias visuales de profundidad. Esta referencia no pertenece a los STL.
+
+## Mediciones locales
+
+- `npm run benchmark` recorre la matriz una vez tras el calentamiento. Informa
+  de mediana, percentil 95 y máximo en ms entre configuraciones. Mide la
+  generación con probetas y auditorías, preparación óptica, mapa detallado
+  a 9° de incidencia y 37° de orientación, curva, STL y empaquetado de mallas.
+  Con un informe anterior como argumento compara las huellas SHA-256 de cada
+  STL, la configuración y los resultados ópticos. El informe lleva la versión
+  del proyecto en el nombre y se reemplaza en cada ejecución.
+- `npm run memory` observa la capacidad de la memoria lineal WASM y la memoria
+  de Node tras la recolección de basura. Repite cinco modelos en el mismo
+  motor después de una rejilla densa. La capacidad reservada puede permanecer
+  en su máximo aunque el motor reutilice el espacio liberado.
+- Para `npm run stress`, ejecuta antes `npm run build` y ten disponibles
+  Playwright y Chromium en el entorno local. Puedes usar una instalación
+  de Chrome con la variable `CHROME_CHANNEL=chrome`. La prueba sirve el
+  build en la interfaz local bajo `/killflash/`. Ejecuta 100 ediciones con
+  envío inmediato, 100 importaciones y 100 cambios de incidencia. Mide
+  memoria JS del hilo principal tras recolección, nodos y workers activos.
+  Con `--compare` reduce cada serie a seis muestras. Usa
+  `npm run stress -- --compare --build=directorio` para otra compilación.
+
+Compara ejecuciones en la misma máquina con una carga similar. Los tiempos
+del navegador incluyen la interacción, el envío de datos y la actualización
+de la página. Las mediciones de Node aíslan el cálculo.
 
 ## Métricas de uso
 

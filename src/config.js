@@ -2,7 +2,7 @@ import { checkBearing, checkEntry, checkPrecision, lensClearance, seatDiameter }
 import { sizeSlots } from './slotted.js';
 import { dimensions as check, ParameterError } from './validation.js';
 import { migrateConfig as migrateLegacy, validateConfig as validateLegacy } from './legacy-config.js';
-import { DESIGNS, defaultsForDesign, designFor } from './designs.js';
+import { DESIGNS, defaultsForDesign, designFor, fullLengthCoupon } from './designs.js';
 import { solveCartridge } from './cartridge-solver.js';
 import { O_RING_DEFAULTS, solveORings, supportsORings, withORings } from './o-ring.js';
 import { automaticMark } from './branding.js';
@@ -202,7 +202,7 @@ function solveIntegrated(p) {
   if (p.calculation !== 'legacy' && p.lensRecess === 0) throw new ParameterError('error.lensContact', ['lensRecess']);
   const raw = { ...p, schemaVersion: 3, opticalDiameter: p.openingMode === 'auto' ? 0 : p.opticalDiameter };
   const sleeveRibs = withRibs(p) ? p : null;
-  if ((withORings(p) || sleeveRibs || threaded(p)) && !(Number.isFinite(raw.couponLength) && raw.couponLength > 0)) raw.couponLength = p.mountLength || p.height;
+  if (fullLengthCoupon(p) && !(Number.isFinite(raw.couponLength) && raw.couponLength > 0)) raw.couponLength = p.mountLength || p.height;
   if (p.shape === 'cylinder') raw.diameterEnd = p.diameter;
   if (p.perimeterPolicy === 'clip') raw.residualWidth = 0.8;
   raw.lensKnown = p.calculation === 'legacy' && p.lensRecess !== null;

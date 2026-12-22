@@ -20,7 +20,7 @@ export function createValidationFeedback(form, panel, status, actions) {
     input.focus({ preventScroll: true });
     const wrapper = input.closest('[data-field]') || input;
     const rect = wrapper.getBoundingClientRect();
-    const margin = panel.offsetHeight + 28;
+    const margin = (parseFloat(getComputedStyle(panel).top) || 0) + panel.offsetHeight + 16;
     if (rect.top < margin || rect.bottom > window.innerHeight - 20) {
       window.scrollTo({ top: Math.max(0, window.scrollY + rect.top - margin), behavior: 'instant' });
     }
@@ -35,6 +35,7 @@ export function createValidationFeedback(form, panel, status, actions) {
       const item = form.elements.namedItem(key);
       return item && !item.closest ? Array.from(item).find(input => input.checked) : item;
     }).filter(input => input && !input.disabled && !input.closest('[hidden]'));
+    let remaining;
     for (const input of controls) {
       const message = document.createElement('p');
       message.id = `error-${input.name}`; message.className = 'field-error'; message.textContent = error.message;
@@ -43,8 +44,19 @@ export function createValidationFeedback(form, panel, status, actions) {
       input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-errormessage', messageID);
       input.setAttribute('aria-describedby', [input.getAttribute('aria-describedby'), messageID].filter(Boolean).join(' '));
       const button = document.createElement('button'); button.type = 'button'; button.className = 'error-field';
-      button.textContent = t('controls.review', { field: input.labels[0].textContent.trim() });
-      button.addEventListener('click', () => focus(input)); actions.append(button);
+      const label = input.closest('[data-field]').querySelector('[data-control-label]');
+      button.textContent = t('controls.review', { field: label.textContent.trim() });
+      if (controls.length > 2 && input === controls[1]) {
+        remaining = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = t('controls.moreErrors', { count: controls.length - 1 });
+        remaining.append(summary); actions.append(remaining);
+      }
+      button.addEventListener('click', () => {
+        if (remaining) remaining.open = false;
+        focus(input);
+      });
+      (remaining || actions).append(button);
     }
     actions.hidden = controls.length === 0;
     if (moveFocus) {

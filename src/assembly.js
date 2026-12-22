@@ -1,4 +1,5 @@
 import { threadedBody } from './thread-mesh.js';
+import { fullLengthCoupon } from './designs.js';
 import { enclosingDiameter } from './thread.js';
 import { buildSleeve, sleeveDimensions, sleeveNote } from './sleeve.js';
 import { clampBand, cutSlots } from './slotted.js';
@@ -114,7 +115,7 @@ export function generateAssembly(wasm, input) {
 
     // Cylinders can be sampled at the mouth. Cones, slots and stops need their
     // full functional length: shortening them would change contact or connectivity.
-    const fullContact = !!d.oRings || p.shape === 'cone' || p.mode === 'slotted' || p.stop !== 'none';
+    const fullContact = fullLengthCoupon(p);
     let couponBody, couponSleeve, couponSpan;
     if (d.oRings || d.ribs || d.thread) {
       couponBody = mount;

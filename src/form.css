@@ -1,0 +1,200 @@
+/* Compact measurement rows keep the label and unit next to the value. */
+.workspace-nav { display: none; }
+.workspace { grid-template-columns: clamp(356px, 32vw, 414px) minmax(0, 1fr); }
+@media (min-width: 721px) {
+  main { padding-top: 26px; }
+  .intro { margin-bottom: 20px; }
+  .intro h1 { font-size: clamp(42px, 4vw, 58px); margin: 10px 0; }
+  .model-feedback { margin-bottom: 16px; padding: 11px 18px; }
+  .model-feedback .export-description { margin-top: 3px; }
+}
+.settings { min-width: 0; padding: 20px; }
+.section-heading { gap: 8px; margin-bottom: 18px; }
+#choose-config {
+  border: 1px solid var(--line);
+  background: var(--alpha-surface);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+  border-radius: 6px;
+  padding: 9px 10px;
+}
+#choose-config:hover, .form-actions .secondary:hover { background: var(--alpha-mineral); }
+#import-notice { margin: -4px 0 16px; font-size: 13px; color: var(--alpha-muted); }
+#import-notice:empty { display: none; }
+#parameters { --value-width: clamp(102px, 8vw, 116px); }
+#parameters > fieldset { margin: 0; padding: 14px 0 18px; }
+#parameters > fieldset > legend { font-size: 15px; }
+#parameters [data-field] { margin: 0; }
+#parameters [data-field]:not([hidden]) ~ [data-field] { margin-top: 12px; }
+#parameters [data-field]:not(:has(.matrix-options)) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 6px;
+}
+#parameters [data-field]:has(> input[type=number]) {
+  grid-template-columns: minmax(0, 1fr) var(--value-width) auto;
+}
+#parameters label, #parameters fieldset legend { line-height: 1.4; }
+#parameters label { margin: 0; font-size: 13px; }
+#parameters [data-field] > label { grid-area: 1 / 1; }
+#parameters [data-field] > select { grid-column: 1 / -1; margin-top: 5px; }
+#parameters [data-field] > input[type=number] {
+  grid-area: 1 / 2;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#parameters input[type=number], #parameters select {
+  height: 40px;
+  padding: 7px 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+#parameters input:focus-visible, #parameters select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+#parameters .field-help {
+  grid-row: 1;
+  grid-column: -2 / -1;
+  width: 30px;
+  height: 36px;
+  padding: 0;
+  justify-self: end;
+  font-weight: 700;
+  font-size: 12px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  position: relative;
+}
+.field-help::before {
+  content: "";
+  position: absolute;
+  inset: 7px 4px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+}
+.field-help:hover::before, .field-help[aria-expanded=true]::before { border-color: var(--accent); }
+.field-help[aria-expanded=true]::before { background: var(--alpha-accent-halo); }
+.field-help:focus-visible { outline-offset: -2px; border-radius: 6px; }
+#parameters .hint, #parameters .field-error { grid-column: 1 / -1; font-size: 12px; line-height: 1.5; }
+#parameters .hint:not(#zero-length) { background: var(--alpha-mineral); padding: 10px 12px; border-radius: 6px; }
+#parameters .matrix-help { margin-top: 12px; }
+#parameters .matrix-options { padding: 3px; gap: 2px; }
+#parameters .matrix-options span { min-height: 34px; padding: 7px 9px; }
+#parameters .matrix-options label { font-weight: 550; }
+#parameters [data-field=construction] .matrix-options span { padding-inline: 12px; }
+.measure-help { border: none; margin: 0 0 12px; padding: 0; }
+.measure-help > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--accent);
+  margin: 0;
+  padding: 6px 0;
+}
+.measurement-guide { margin: 6px 0 0; }
+.measurement-guide figcaption { font-size: 12px; }
+.advanced-options { margin: 0; padding: 0; }
+.advanced-options > summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 3px 8px;
+  font-size: 14px;
+  line-height: 1.4;
+  padding: 14px 2px;
+  margin: 0;
+}
+.advanced-options[open] > summary { color: var(--accent); margin: 0; }
+.advanced-options > summary::-webkit-details-marker, .measure-help summary::-webkit-details-marker { display: none; }
+.advanced-options > summary:hover, .measure-help > summary:hover { color: var(--accent); }
+.advanced-options > summary::after, .measure-help > summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  margin: 0 5px 4px;
+  grid-area: 1 / 2 / 3;
+}
+.advanced-options[open] > summary::after, .measure-help[open] > summary::after {
+  transform: rotate(225deg);
+  margin-block: 4px 0;
+}
+.advanced-options > fieldset { border: 0; margin: 0; padding: 0 0 18px; }
+.setting-values { color: var(--alpha-muted); font-weight: 400; font-size: 12px; }
+.advanced-options[open] .setting-values, .invalid-setting { display: none; }
+.advanced-options:has([aria-invalid]) .invalid-setting { display: block; grid-column: 1; font-size: 12px; }
+.advanced-options:has([aria-invalid]) > summary { color: var(--alpha-oxide); }
+.advanced-options:has([aria-invalid]) .setting-values { display: none; }
+.matrix-options input[aria-invalid=true] + span { box-shadow: inset 0 0 0 2px var(--alpha-oxide); }
+#parameters .form-actions { margin-top: 6px; }
+#parameters .form-actions button { padding: 12px 8px; font-size: 12px; flex: 1; justify-content: center; }
+.form-actions .secondary { border: 1px solid var(--line); }
+.preview-panel.pending :is(.stats, .model-notes) { opacity: .45; }
+.model-feedback.error { max-height: 38dvh; overflow-y: auto; }
+.error-fields details { padding: 0; margin: 0; border: 0; }
+.error-fields summary { font-size: 12px; color: var(--alpha-oxide); line-height: 1.6; margin: 0; }
+.error-fields details button { display: block; margin-top: 6px; }
+@media (max-width: 1000px) {
+  .workspace { grid-template-columns: 322px minmax(0, 1fr); }
+  .settings { padding: 16px; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .stats > div:nth-child(odd) { padding-left: 0; }
+  .stats > div:nth-child(even) { border: 0; }
+}
+@media (max-width: 720px) {
+  .workspace-nav {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    margin-bottom: 10px;
+    background: var(--alpha-mineral);
+    padding-block: 6px;
+  }
+  .workspace-nav a {
+    flex: 1;
+    text-align: center;
+    font-weight: 650;
+    font-size: 13px;
+    padding: 12px 2px;
+    text-decoration: none;
+    color: var(--accent);
+    background: var(--alpha-surface);
+    border: 1px solid var(--line);
+  }
+  .workspace-nav a:first-child { border-radius: 8px 0 0 8px; }
+  .workspace-nav a:last-child { border-radius: 0 8px 8px 0; }
+  .workspace-nav a + a { border-left: 0; }
+  .workspace-nav a:active { background: var(--accent); color: var(--alpha-surface); }
+  #settings, #preview, #downloads, #parameters [data-field] { scroll-margin-top: 62px; }
+  .model-feedback.error { top: 56px; }
+  #parameters { --value-width: clamp(102px, 27vw, 122px); }
+  #parameters input[type=number], #parameters select { height: 44px; font-size: 16px; }
+  #parameters .matrix-options span { min-height: 42px; }
+  #parameters .field-help { height: 40px; width: 34px; }
+  .field-help::before { inset: 8px 5px; }
+  .advanced-options > summary { padding-block: 16px; }
+  #parameters input[type=number] { padding-inline: 5px; }
+  #parameters [data-field] > select { font-size: 15px; }
+}
+@media (max-width: 380px) {
+  .settings { padding-inline: 13px; }
+  .section-heading h2 { font-size: 15px; }
+  #choose-config { padding-inline: 7px; }
+  #parameters label { font-size: 12px; }
+  #parameters [data-field] > select { font-size: 14px; }
+  #parameters .form-actions button { padding: 11px 5px; }
+  .workspace-nav a { font-size: 12px; }
+}
+@media (max-width: 345px) {
+  #parameters [data-field]:has(> input[type=number]) { grid-template-columns: minmax(0, 1fr) auto; }
+  #parameters [data-field] > input[type=number] { grid-area: 2 / 1 / 3 / -1; text-align: left; }
+  #parameters [data-field] > label { padding-block: 4px; }
+}

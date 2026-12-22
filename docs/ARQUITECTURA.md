@@ -49,6 +49,16 @@ comercial y la falda ranurada añade una abrazadera al recuento del conjunto.
 
 ## Referencias de interfaz
 
+`groupsFor` distribuye los controles de `controls.js` según la construcción
+y la sujeción. Los campos conservan su identificador y su valor al plegar
+los apartados. La visibilidad de cada campo depende de su condición `show`.
+`groupSummary` resume el borrador actual. Las cotas del visor y los archivos
+proceden de la última generación validada.
+
+`fullLengthCoupon` determina qué montajes necesitan conservar todo el tramo
+de ajuste. El editor, la validación y la generación comparten ese criterio
+para evitar que una longitud de probeta inactiva bloquee otro montaje.
+
 A identifica el diámetro de montaje del visor antes de aplicar ajustes; A1/A2,
 los extremos de un tramo cónico L. B/C identifican los límites exterior/interior
 de su cara frontal rígida en dos piezas.

@@ -42,6 +42,21 @@ La misma holgura diametral se aplica en ambos extremos.
 
 ## 2. Configura la pieza
 
+El formulario muestra primero **Montaje**, **Visor y zona de montaje** y
+**Panal**. Abre **Dónde medir** para consultar el esquema. El botón **?**
+junto a una medida explica su referencia y cómo se aplica al modelo.
+Puedes consultar la ayuda sin interrumpir el cálculo.
+
+Debajo del panal, cada apartado cerrado indica sus ajustes principales.
+Abre **Cuerpo y ajuste** para cambiar la holgura, las paredes o el chaflán.
+Si eliges una rosca, su holgura está en **Perfil de la rosca**. Con casquillo,
+los ajustes interior y exterior se encuentran en **Casquillo flexible**.
+El resto de apartados aparece según el montaje elegido.
+
+En móvil, **Configurar**, **Ver modelo** y **Descargas** permiten cambiar
+de sección sin recorrer toda la página. **Importar JSON** está junto al
+título de configuración y admite archivos de las versiones 1 a 5.
+
 Cada campo indica su unidad: milímetros (mm) para las medidas lineales y grados
 (°) para el giro. Los recuentos se expresan en ranuras o segmentos.
 La abertura hexagonal se mide
@@ -353,7 +368,9 @@ cilíndricos sencillos reproduce una banda de la entrada, incluido el chaflán.
 En conos, faldas ranuradas o montajes con rosca, apoyo o juntas tóricas, conserva
 todo el tramo de ajuste. La probeta del modelo integrado incluye todas las
 gargantas y prescinde del panal. La
-descripción junto al estado del modelo indica la longitud efectiva.
+descripción junto al estado del modelo indica la longitud efectiva. El campo
+de longitud en **Detalle del panal y probeta** solo aparece cuando puedes
+acortar la muestra.
 
 En las construcciones desmontables, la probeta conserva el cuerpo y los apoyos
 completos, pero sustituye el panal por un aro de las mismas medidas. Sirve para
@@ -399,7 +416,9 @@ La lente, el reborde del visor y la abrazadera de referencia no forman parte de 
 
 Las descargas se bloquean al editar y se habilitan cuando termina el cálculo.
 Un modelo anterior puede permanecer visible mientras corriges las medidas.
-Los mensajes indican los campos relacionados, también dentro de los desplegables; «Revisar…» permite enfocarlos.
+**Revisar** abre el apartado correspondiente y lleva el foco a la medida
+indicada. Si el error afecta a más de dos campos, **Más campos** muestra
+las otras medidas relacionadas.
 Al pulsar «Actualizar modelo» o importar una configuración inválida, el foco va
 al campo implicado. La validación automática conserva el foco mientras escribes.
 

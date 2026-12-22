@@ -177,16 +177,54 @@ export function ribFitText(fit, t) {
 
 export function groupLabel(key, p, language = getLanguage()) {
   const t = createTranslator(language);
-  if (key === 'group.retention' && p.mode === 'sleeve') return t('group.sleeve');
   if (key === 'group.retention' && p.mode === 'slotted') return t('group.auxiliary');
-  if (key === 'group.mountLength') {
-    if (p.mode === 'slotted') return t('group.slots');
-    if (p.mode === 'sleeve') return t('group.linerEntry');
-    if (p.construction !== 'integral') return t('group.bodyEntry');
-  }
+  if (key === 'group.stop') return t(p.stop === 'shoulder' ? 'option.stop.shoulder' : 'option.stop.flange');
   if (extendedRing(p) && key === 'group.reference') return t('group.lens');
-  if (key === 'group.reference') return t(p.construction === 'integral' ? 'group.optics' : 'group.reference');
   return t(key);
+}
+
+// Summaries describe the current inputs, never the previous worker result.
+export function groupSummary(key, p, language = getLanguage()) {
+  const t = createTranslator(language);
+  const value = (label, n) => Number.isFinite(n) ? t(label, { value: n }) : '';
+  const pair = (...parts) => parts.filter(Boolean).join(' · ');
+  switch (key) {
+    case 'group.thread':
+      return pair(value('controls.pitch', p.threadPitch), t(p.threadHand === 'left' ? 'option.threadLeft' : 'option.threadRight'));
+    case 'group.sleeve':
+      return pair(value('controls.sleeve', p.sleeveThickness),
+        p.ribCount === 0 ? t('controls.smooth') : value(p.ribCount === 1 ? 'controls.oneRib' : 'controls.ribs', p.ribCount),
+        p.interference && t('field.interference'));
+    case 'group.slots':
+      return pair(value(p.slotCount === 1 ? 'controls.oneSlot' : 'controls.slots', p.slotCount), value('controls.slotWidth', p.slotWidth));
+    case 'group.retention':
+      if (p.oRingCount === 'none') return t('option.clampOnly');
+      return pair(t(p.oRingCount === 'one' ? 'option.oneRing' : p.shape === 'cone' ? 'option.twoConeRings' : 'option.twoRings'),
+        value('controls.cord', p.oRingSection));
+    case 'group.cartridge': {
+      const sizing = p.cartSizing === 'fixed' ? value('controls.fixedDiameter', p.cartDiameter) : t('controls.autoDiameter');
+      const ring = p.openingMode === 'custom' ? value('controls.grid', p.opticalDiameter) : value('controls.ring', p.cartridgeRim);
+      return pair(extendedRing(p) ? ring : sizing, value('controls.play', p.cartridgeAxialPlay));
+    }
+    case 'group.plugMount':
+      return pair(value('controls.depth', p.retainerLength), value('controls.interference', p.retainerInterference));
+    case 'group.fits':
+      return pair(p.mode !== 'sleeve' && !threaded(p) && value('controls.clearance', p.clearance),
+        p.mountLength > 0 && value('controls.wall', p.skirt),
+        p.construction === 'integral' && value('controls.rim', p.rim),
+        p.construction === 'visor' && value('controls.frontLip', p.frameDepth));
+    case 'group.stop':
+      return p.stop === 'none' ? value('controls.flange', p.flangeWidth) : value('controls.stopPosition', p.stopPosition);
+    case 'group.reference':
+      return pair(!extendedRing(p) && (p.openingMode === 'auto' ? t('controls.autoAperture') : value('controls.aperture', p.opticalDiameter)),
+        p.lensRecess == null ? t('controls.lensUnknown') : value('controls.lens', p.lensRecess));
+    case 'group.perimeterPolicy':
+      // Imported values may be invalid until the user corrects the selection.
+      if (![96, 192, 384].includes(p.segments) || !['clip', 'close'].includes(p.perimeterPolicy)) return t('controls.fix');
+      return pair(t('option.segments.' + p.segments), t('option.perimeterPolicy.' + p.perimeterPolicy));
+    default:
+      return '';
+  }
 }
 
 export function measurementGuideData(p, language = getLanguage()) {

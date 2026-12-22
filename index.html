@@ -36,6 +36,11 @@
         <h1>Killflash.</h1>
         <p data-i18n="ui.intro">Mide. Configura. Descarga.</p>
       </div>
+      <nav class="workspace-nav" aria-label="Secciones del configurador" data-i18n-attrs="aria-label:controls.settingSections">
+        <a href="#settings" data-i18n="controls.edit">Configurar</a>
+        <a href="#preview" data-i18n="controls.view">Ver modelo</a>
+        <a href="#downloads" data-i18n="controls.downloads">Descargas</a>
+      </nav>
       <div id="model-feedback" class="model-feedback">
         <p id="status" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">
           Inicializando el generador…
@@ -44,19 +49,16 @@
         <p id="coupon-description" class="export-description" hidden></p>
       </div>
       <div class="workspace">
-        <section class="settings" aria-labelledby="settings-title">
+        <section id="settings" class="settings" aria-labelledby="settings-title" tabindex="-1">
           <div class="section-heading">
             <h2 id="settings-title" data-i18n="ui.settings">Configuración</h2>
-            <span>mm</span>
+            <button id="choose-config" type="button" data-i18n="controls.import" aria-label="Importar configuración JSON (v1–v5)" data-i18n-attrs="aria-label:ui.import">Importar JSON</button>
           </div>
+          <input id="import-config" type="file" accept=".json,application/json" hidden aria-label="Importar configuración JSON (v1–v5)" data-i18n-attrs="aria-label:ui.import">
+          <p id="import-notice" role="status"></p>
           <form id="parameters" novalidate></form>
-          <div class="config-files">
-            <button id="choose-config" type="button" data-i18n="ui.import">Importar configuración JSON (v1–v5)</button>
-            <input id="import-config" type="file" accept=".json,application/json" hidden aria-label="Importar configuración JSON (v1–v5)" data-i18n-attrs="aria-label:ui.import">
-            <p id="import-notice" role="status"></p>
-          </div>
         </section>
-        <section class="preview-panel" aria-label="Previsualización y exportación" data-i18n-attrs="aria-label:ui.preview">
+        <section id="preview" class="preview-panel" tabindex="-1" aria-label="Previsualización y exportación" data-i18n-attrs="aria-label:ui.preview">
           <div class="viewer-top">
             <div>
               <span class="eyebrow" data-i18n="ui.solids">MODELO GENERADO</span>
@@ -164,7 +166,7 @@
             <div id="longitudinal"></div>
             <p data-i18n="ui.sectionHelp">Sección de las piezas ensambladas, aunque estén ocultas o separadas en 3D. Arriba: parte trasera; abajo: frente. Línea óxido transversal: Z=0, definido en el resumen. Oliva: cuerpo del casquillo o cartucho y referencia de lente si se ha indicado. Óxido: tapón y referencia de la cara frontal del visor. La superposición por interferencia representa dimensiones sin deformar.</p>
           </details>
-          <div class="export-row">
+          <div class="export-row" id="downloads" tabindex="-1">
             <div>
               <h2 data-i18n="ui.slicer">Piezas para tu laminador</h2>
               <p data-i18n="ui.stlUnits">STL binario · coordenadas en milímetros</p>
@@ -198,7 +200,7 @@
         >Apoyar en Ko-fi</a>
       </section>
       <footer>
-        <span>Killflash · ALPHA TACTICAL · v3.4.1</span>
+        <span>Killflash · ALPHA TACTICAL · v3.4.2</span>
         <nav aria-label="Enlaces del proyecto" data-i18n-attrs="aria-label:ui.projectLinks">
           <a
             href="https://github.com/fetitxe/killflash"

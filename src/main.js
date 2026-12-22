@@ -1,6 +1,7 @@
 import './palette.css';
 import './styles.css';
 import './brand.css';
+import './form.css';
 import { validateConfig, toEditorConfig, serializeConfig } from './config.js';
 import { createDrafts, matrixDefaults } from './matrix.js';
 import { FIELDS, renderControls, readControls, updateControls, translateControls, switchRingSizing } from './controls.js';
@@ -70,8 +71,9 @@ function invalidate() {
   lastModel = null; currentError = null;
   exportButtons.forEach(b => { b.disabled = true; }); loading.hidden = true;
   feedback.clear(); $('coupon-description').hidden = true; $('coupon-description').textContent = '';
-  for (const key of ['oRingID', 'oRingSecondID', 'oRingPosition', 'oRingSecondPosition']) $(key).placeholder = '';
+  for (const key of ['oRingID', 'oRingSecondID', 'oRingPosition', 'oRingSecondPosition']) $(key).placeholder = t('controls.auto');
   setState('state.pending');
+  $('preview').classList.add('pending');
   $('dimensions').classList.add('stale'); $('longitudinal').classList.add('stale');
 }
 function updateSummary(data, { fresh = true, resetOptions = false } = {}) {
@@ -83,6 +85,7 @@ function updateSummary(data, { fresh = true, resetOptions = false } = {}) {
     const line = document.createElement('p'); line.textContent = text; return line;
   }));
   if (fresh) {
+    $('preview').classList.remove('pending');
     $('dimensions').classList.remove('stale'); $('longitudinal').classList.remove('stale');
     $('coupon-description').textContent = t('summary.coupon', { description: data.couponDescription });
     $('coupon-description').hidden = false;

@@ -19,6 +19,10 @@ export function solveSleeveRibs(p, settings, cos, entrance, end) {
   const lower = Math.max(0, p.chamfer - (p.sleeveLip ? p.lipThickness : 0));
   const upper = p.mountLength - p.sleeveFrontGap;
   const gap = (upper - lower - n * w) / (n + 1);
+  // The gaps at both ends and between ribs must all be positive.
+  guide('ribCount', n, '≤', Math.ceil((upper - lower) / w) - 1);
+  guide('mountLength', p.mountLength, '>', lower + p.sleeveFrontGap + n * w);
+  guide('chamfer', p.chamfer, '<', upper - n * w + (p.sleeveLip ? p.lipThickness : 0));
   guide('sleeveFrontGap', p.sleeveFrontGap, '<', p.mountLength - lower - n * w);
   if (outside('ribWidth', w, '<', (upper - lower) / n, gap <= 0)) throw new ParameterError('error.ribSpace',
     ['ribWidth', 'ribCount', 'sleeveFrontGap', 'mountLength'], { available: upper - lower, required: n * w });

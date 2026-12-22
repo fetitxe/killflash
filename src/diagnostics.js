@@ -22,7 +22,10 @@ export function hintText(limits, field, language = getLanguage()) {
   const t = createTranslator(language);
   const rules = fieldLimits(limits, field);
   if (!rules.length) return '';
-  const text = rules.map(r => r.op + ' ' + numberText(r.bound, language) + suffix(field, t)).join('  ·  ');
+  const text = rules.map(r => {
+    const label = r.reference ? t(r.op === '≥' ? 'predict.low' : 'predict.high') : r.op;
+    return label + ' ' + numberText(r.bound, language) + suffix(field, t);
+  }).join('  ·  ');
   return t('diag.current') + '  ' + text;
 }
 
@@ -51,14 +54,17 @@ export function describeConflict(error, rule, p, fields, language = getLanguage(
   } else if (delta === 0 && strict) difference = t(upper ? 'diag.less' : 'diag.more');
   else difference = t('diag.precision');
   let reason = original;
-  if (error.code === 'error.stopLength') reason = field === 'stopThickness'
+  if (error.code === 'error.stopLength') reason = p.stopPosition < p.mountLength
     ? t('diag.thickness') : t('diag.position', { amount: fmt(Math.max(0, p.mountLength - p.stopPosition)) });
-  if (error.code === 'error.threadProfile') reason = t(field === 'threadAngle' ? 'diag.angle' : 'diag.profile');
+  if (error.code === 'error.threadProfile') reason = t(p.threadAngle >= 180 ? 'diag.angle' : 'diag.profile');
+  if (error.code === 'error.slotBridge') reason = t('predict.union');
   if (upper && bound < 0 && actual >= 0 && !['innerFit', 'outerFit', 'lensRecess'].includes(field))
     difference = t('diag.negative');
-  const current = fmt(actual), limit = op + ' ' + fmt(bound);
-  const message = name + ' · ' + current + ' · ' + t('diag.limit') + ' ' + limit + '. ' + difference + ' ' + reason;
-  return { message, name, current, limit, difference, reason, field, actual, bound, op };
+  const current = fmt(actual), limit = (rule.reference ? '' : op + ' ') + fmt(bound);
+  const caption = rule.reference ? 'predict.reference' : 'diag.limit';
+  if (rule.reference) difference = t('predict.distance', { amount: fmt(Math.abs(actual - bound)) });
+  const message = name + ' · ' + current + ' · ' + t(caption) + ' ' + limit + '. ' + difference + ' ' + reason;
+  return { message, name, current, limit, caption, difference, reason, field, actual, bound, op };
 }
 
 const warnings = new Set(['note.tipAtLens', 'note.seatAtLens', 'note.flushGrid', 'note.zeroPlay',
@@ -88,8 +94,9 @@ export function functionalSummary(model) {
     ['engaged', 'engaged'], ['play', 'cartRadial'], [p.construction === 'visor' ? 'travel' : 'cartridgeAxialPlay', 'axial'],
     ['cartridgeRim', 'ring'], ['rearBearing', 'back'], ['frontBearing', 'front'],
     ['seatBearing', 'seatWidth'], ['tipBearing', 'plugWidth'], ['plugFit', 'plugGap'],
-    ['continuous', 'bridge'], ['threadSpan', 'thread'], ['gridGap', 'gap'],
+    ['continuous', 'bridge'], ['bandSpace', 'bandSpace'], ['threadSpan', 'thread'], ['gridGap', 'gap'],
     [items.some(i => i.id === 'limited') ? 'limited' : 'gridBore', 'aperture'],
+    ['shifted', 'shifted'],
   ];
   if (d.oRings) {
     const index = d.oRings.grooves.findIndex(g => g.wall === d.oRings.wall);

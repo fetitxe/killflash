@@ -10,12 +10,29 @@ export function sizeSlots(p) {
   if (p.clampSizing === 'auto') p.clampPosition = (p.chamfer + p.slotLength - p.slotWidth / 2 - p.clampWidth) / 2;
 }
 
-export function validateSlots(p, { innerAt, cos }) {
+export function validateSlots(p, { innerAt, cos }, sizing = p) {
   if (outside('slotCount', p.slotCount, '≥', 1) || !Number.isSafeInteger(p.slotCount)) throw new ParameterError('error.slotInteger', ['slotCount']);
   dimensions(p, 'slotWidth bridge clampWidth');
   dimensions(p, 'clampRecess', 'nonnegative');
   guide('slotWidth', p.slotWidth, '<', p.slotLength * 2);
-  guide('bridge', p.bridge, '<', p.mountLength - p.slotWidth / 2);
+  // A fixed band cannot slide back towards the bevel. With automatic
+  // centring the full straight section is available to the band.
+  const first = sizing.clampSizing === 'auto' ? p.chamfer : p.clampPosition;
+  const required = first + p.clampWidth + p.slotWidth / 2;
+  guide('clampWidth', p.clampWidth, '≤', p.slotLength - p.slotWidth / 2 - first);
+  guide('slotWidth', p.slotWidth, '≤', 2 * (p.slotLength - first - p.clampWidth));
+  guide('slotLength', p.slotLength, '≥', required);
+  if (sizing.clampSizing !== 'auto') guide('chamfer', p.chamfer, '≤', first);
+  else guide('chamfer', p.chamfer, '≤', p.slotLength - p.slotWidth / 2 - p.clampWidth);
+  if (sizing.slotSizing === 'auto') {
+    guide('bridge', p.bridge, '≤', p.mountLength - required);
+    guide('mountLength', p.mountLength, '≥', required + p.bridge);
+    if (p.stop !== 'none') guide('bridge', p.bridge, '≥', p.stopPosition);
+  } else {
+    guide('bridge', p.bridge, '≤', p.mountLength - p.slotLength);
+    guide('mountLength', p.mountLength, '≥', p.slotLength + Math.max(p.bridge, p.stop === 'none' ? 0 : p.stopPosition));
+    if (p.stop !== 'none') guide('slotLength', p.slotLength, '≤', p.mountLength - p.stopPosition);
+  }
   if (!Number.isFinite(p.slotLength) || outside('slotLength', p.slotLength, '>', p.slotWidth / 2))
     throw new ParameterError('error.slotEnd', ['slotLength', 'slotWidth', 'bridge', 'mountLength']);
   if (outside('slotLength', p.slotLength, '≤', p.mountLength - p.bridge,

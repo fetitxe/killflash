@@ -403,6 +403,11 @@ valores actuales. Los signos **≤** y **≥** admiten la igualdad. Con **<** o 
 hay que dejar margen. **≈** indica un valor redondeado. Cambiar una medida
 puede modificar los límites de otras.
 
+Una **referencia inferior** o **superior** es un valor que ha pasado el cálculo
+dimensional con los demás campos fijos. Puede haber otros valores válidos.
+En un cono o con dimensiones automáticas, varias superficies pueden cambiar a
+la vez. La comprobación de las mallas se realiza al generar el conjunto.
+
 En **Cotas**, elige una medida o entra en su campo del formulario. La línea
 roja señala el tramo en la sección. La abertura y el tabique se muestran
 en planta y el ancho de ranura en un corte transversal. Pulsa **Ampliar**
@@ -459,6 +464,17 @@ Una advertencia permite descargar el modelo. Un error bloquea las descargas.
 Cuando se conoce el límite, **Cotas** compara el valor del borrador con ese
 límite. Por ejemplo, con el tope a 2 mm, un apoyo de 2,4 mm se excede en
 0,4 mm. Pulsa una de las medidas de la comparación para editarla.
+
+Si aparece **Aplicar una corrección**, cada botón muestra el campo que cambiará
+y su nuevo valor. Elige solo una alternativa. Con un acople de 14 mm y ranuras
+manuales de 10 mm quedan 4 mm de unión. Si pides 5 mm, puedes reducir la unión
+a 4 mm, acortar las ranuras a 9 mm o alargar el acople a 15 mm. El resto de las
+medidas introducidas se conserva y las automáticas se recalculan.
+
+**Deshacer cambio** recupera el valor anterior del último campo numérico
+editado, incluso si el borrador anterior tenía un error. Cambiar de montaje,
+restablecer o importar descarta esa opción. Las propuestas respetan las
+medidas del visor y la referencia de la lente.
 
 **Revisar** abre el apartado correspondiente y lleva el foco a la medida
 indicada. Si el error afecta a más de dos campos, **Más campos** muestra

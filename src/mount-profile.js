@@ -17,6 +17,9 @@ export function mountProfile(p, femaleDepth = 0) {
     dimensions(p, 'sleeveThickness');
     dimensions(p, 'innerFit outerFit', 'signed');
     dimensions(p, 'sleeveFrontGap', 'nonnegative');
+    guide('mountLength', p.mountLength, '>', p.sleeveFrontGap);
+    guide('sleeveFrontGap', p.sleeveFrontGap, '<', p.mountLength - p.chamfer + (p.sleeveLip ? p.lipThickness : 0));
+    guide('sleeveThickness', p.sleeveThickness, '>', -p.outerFit / 2);
     if (outside('sleeveFrontGap', p.sleeveFrontGap, '<', p.mountLength)) throw new ParameterError('error.sleeveLength', ['sleeveFrontGap', 'mountLength']);
     const sleeveLength = p.mountLength - p.sleeveFrontGap + (p.sleeveLip ? p.lipThickness : 0);
     guide('sleeveThickness', p.sleeveThickness, '>', p.chamfer);

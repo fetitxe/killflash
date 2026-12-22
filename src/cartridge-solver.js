@@ -32,6 +32,9 @@ function solveExtendedRing(p, c, pocketRadius, cartridgeRadius, drift, sleevePla
   };
   // The lip clears the grid at maximum lateral displacement in the pocket.
   const lipRadius = (R + drift) / c;
+  const maxR = (outerFlat - drift - width) * c - drift;
+  if (custom) guide('opticalDiameter', p.opticalDiameter, '≤', 2 * maxR * c);
+  else guide('cartridgeRim', p.cartridgeRim, '≥', outerFlat - maxR);
   checkBearing(outerFlat - drift - lipRadius, 'error.frontLipBearing',
     [sizing, 'cartridgeOverlap', 'cartridgeClearance', 'cartDiameter']);
 
@@ -43,6 +46,7 @@ function solveExtendedRing(p, c, pocketRadius, cartridgeRadius, drift, sleevePla
     fail('error.bodyStopPlay', [...fits, 'cartridgeOverlap', 'visorRimOuter', 'cartDiameter']);
   const shift = drift + opticDrift;
   const rear = outerFlat - Math.max(R / c, p.visorRimOpening / 2 + shift);
+  guide('visorRimOpening', p.visorRimOpening, '≤', 2 * (outerFlat - width - shift));
   checkBearing(rear, 'error.cartridgeBearingWidth',
     ['visorRimOpening', 'cartridgeOverlap', 'cartridgeClearance', ...fits, 'visorRimOuter', 'cartDiameter', sizing]);
   return { openingRadius: R, frame: p.cartridgeRim, shift, frontBearing: outerFlat - drift - lipRadius, rearBearing: rear };

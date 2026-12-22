@@ -1,4 +1,6 @@
-import { t } from './i18n.js';
+import { t, getLanguage } from './i18n.js';
+import { fieldUnit } from './field-text.js';
+import { predictField } from './prediction.js';
 import { classifyNotes, functionalSummary, hintText, numberText } from './diagnostics.js';
 
 const $ = id => document.getElementById(id);
@@ -9,8 +11,9 @@ function element(tag, text, className) {
   return node;
 }
 
-export function createAssistance(form, inspector, focus) {
-  let limits = [];
+export function createAssistance(form, inspector, focus, apply) {
+  let draft;
+  const cache = new Map();
   const hint = element('p', '', 'limit-hint');
   hint.id = 'active-limit';
   let target;
@@ -23,8 +26,10 @@ export function createAssistance(form, inspector, focus) {
     hint.remove();
     target = document.activeElement;
     if (!form.contains(target) || !target.matches('input[type=number]') || target.disabled) return;
-    const text = hintText(limits, target.name);
-    if (!text || target.hasAttribute('aria-invalid')) return;
+    if (!draft?.result || target.hasAttribute('aria-invalid')) return;
+    if (!cache.has(target.name)) cache.set(target.name, predictField(draft, target.name));
+    const text = hintText(cache.get(target.name), target.name);
+    if (!text) return;
     hint.textContent = text;
     target.closest('[data-field]').append(hint);
     target.setAttribute('aria-describedby', [target.getAttribute('aria-describedby'), hint.id].filter(Boolean).join(' '));
@@ -32,9 +37,37 @@ export function createAssistance(form, inspector, focus) {
   form.addEventListener('focusin', refresh);
   form.addEventListener('focusout', () => queueMicrotask(refresh));
 
-  function compare(diagnostic, fields) {
+  function corrections(error) {
+    for (const root of [$('comparison'), $('error-fields')]) {
+      const box = root.querySelector('.corrections');
+      if (!box) continue;
+      box.replaceChildren();
+      const choices = error.verified || [];
+      box.hidden = !choices.length && !error.checking;
+      if (box.hidden) continue;
+      box.append(element('strong', t(choices.length ? 'predict.choose' : 'predict.checking')));
+      for (const { field, value } of choices) {
+        const input = form.elements[field];
+        const label = input.closest('[data-field]').querySelector('[data-control-label]').textContent;
+        const unit = fieldUnit(field);
+        const amount = new Intl.NumberFormat(getLanguage(), { maximumSignificantDigits: 17 }).format(value);
+        const button = element('button');
+        button.type = 'button';
+        button.append(element('span', label), element('b', '→ ' + amount + (unit ? ' ' + t('unit.' + unit) : '')));
+        button.addEventListener('click', () => apply(error, field, value));
+        box.append(button);
+      }
+    }
+  }
+  function compare(diagnostic, fields, error) {
     refresh();
-    if (!diagnostic.field) return;
+    const options = () => {
+      const box = element('div', '', 'corrections');
+      box.setAttribute('aria-live', 'polite');
+      return box;
+    };
+    $('error-fields').prepend(options());
+    if (!diagnostic.field) { corrections(error); return; }
     const container = $('comparison');
     const { actual, bound, current, limit, difference, name } = diagnostic;
     const lo = Math.min(0, actual, bound), hi = Math.max(0, actual, bound);
@@ -65,8 +98,9 @@ export function createAssistance(form, inspector, focus) {
       controls.append(button);
     }
     container.replaceChildren(element('span', t('diag.draft'), 'comparison-kicker'),
-      element('strong', name), row('diag.now', current, actual), row('diag.limit', limit, bound),
-      element('p', difference, 'comparison-delta'), element('p', diagnostic.reason, 'comparison-reason'), controls);
+      element('strong', name), row('diag.now', current, actual), row(diagnostic.caption, limit, bound),
+      element('p', difference, 'comparison-delta'), element('p', diagnostic.reason, 'comparison-reason'), options(), controls);
+    corrections(error);
     inspector.compare();
   }
 
@@ -96,11 +130,12 @@ export function createAssistance(form, inspector, focus) {
     $('functional-summary').replaceChildren(...buttons);
   }
   function invalidate() {
-    limits = [];
+    draft = undefined;
+    cache.clear();
     refresh();
     $('functional-summary').replaceChildren();
     $('model-warnings').hidden = true;
     $('model-notes').replaceChildren();
   }
-  return { compare, summary, refresh, invalidate, setLimits(next) { limits = next; refresh(); } };
+  return { compare, corrections, summary, refresh, invalidate, setDraft(next) { draft = next; cache.clear(); refresh(); } };
 }

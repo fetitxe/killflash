@@ -438,6 +438,19 @@ usa esos valores y se descarta al editar. Las cotas del conjunto proceden de
 `sectionDimensions` y solo se activan al recibir el modelo validado.
 Las comparaciones y los textos quedan fuera del JSON y del STL.
 
+`prediction.js` contrasta las relaciones inversas con el validador del
+formulario. Solo varía el campo activo y vuelve a resolver los valores
+automáticos. Si una relación cambia al mover el campo, acota localmente
+la transición y conserva como referencia un valor comprobado. El paso
+del control sirve para proponer alternativas a una desigualdad estricta.
+No se añade una tolerancia a la geometría.
+
+El editor ensaya hasta cuatro alternativas de un solo campo. El worker
+genera las piezas y las probetas de cada opción antes de mostrarla.
+En este modo devuelve únicamente el resultado de la comprobación. Editar
+cancela las pruebas pendientes y descarta sus respuestas. Aplicar una opción
+o deshacerla inicia la generación normal con las descargas bloqueadas.
+
 Cada malla requiere coordenadas finitas, caras no degeneradas, dos incidencias
 opuestas por arista, un solo ciclo de caras alrededor de cada vértice, un
 componente conectado por aristas y volumen positivo. Su volumen se

@@ -68,6 +68,8 @@ export function sectionDimensions(model) {
   diameter('gridBore', d.gridDiameter ?? d.opticalFree, grid, openingField,
     openingField === 'openingMode' ? 'opening' : undefined);
   if (face && d.opticalFree < d.gridDiameter) diameter('limited', d.opticalFree, face.z, 'visorRimOpening', 'limited');
+  if (cart && Number.isFinite(d.shiftedOpticalFree))
+    diameter('shifted', d.shiftedOpticalFree, grid, 'cartridgeClearance', 'shifted');
   for (const key of ['hexSize', 'wall']) {
     const from = (key === 'wall' ? 1 : -1) * p.hexSize / 2;
     add(key, key, 'plan', from, from + p[key], 0);
@@ -145,6 +147,8 @@ export function sectionDimensions(model) {
       .filter(([x, y]) => x > 0 && Math.abs(y - halfWidth) < 1e-5).map(([x]) => x);
     if (lips.length) add('slotWidth', 'slotWidth', 'slot', -halfWidth, halfWidth, (Math.min(...lips) + Math.max(...lips)) / 2);
     const band = rear.z + p.clampPosition;
+    const availableFrom = rear.z + (p.clampSizing === 'auto' ? p.chamfer : p.clampPosition);
+    axial('bandSpace', availableFrom, rear.z + p.slotLength - halfWidth, outside, 'clampWidth', 'bandSpace');
     axial('clampWidth', band, band + p.clampWidth, outerAt(band));
     const middle = band + p.clampWidth / 2;
     radial('clampRecess', outerAt(middle) - p.clampRecess, outerAt(middle), middle);

@@ -6,9 +6,9 @@ import './inspector.css';
 import './assistance.css';
 import { createAssistance } from './assistance-ui.js';
 import { describeConflict } from './diagnostics.js';
-import { observeLimits } from './limits.js';
+import { assess, planCorrections } from './prediction.js';
 import { createInspector } from './inspector.js';
-import { validateConfig, toEditorConfig, serializeConfig } from './config.js';
+import { toEditorConfig, serializeConfig } from './config.js';
 import { createDrafts, matrixDefaults } from './matrix.js';
 import { FIELDS, renderControls, readControls, updateControls, translateControls, switchRingSizing } from './controls.js';
 import { encodeSTL } from './stl.js';
@@ -37,8 +37,76 @@ let visibleModel, lastEditedField, currentError, currentNotice;
 let stateKey = 'state.preparing', statusText = { key: 'status.initializing' };
 const fmt = formatNumber;
 const inspector = createInspector(form, feedback.focus);
-const assistance = createAssistance(form, inspector, feedback.focus);
-const assessDraft = () => observeLimits(() => validateConfig(readControls(form)));
+const assistance = createAssistance(form, inspector, feedback.focus, applyCorrection);
+const assessDraft = () => assess(readControls(form));
+let lastValid, undo, editing, applying = false;
+const undoButton = document.createElement('button');
+undoButton.type = 'button';
+undoButton.className = 'undo-change';
+function setUndo(change) {
+  undo = change;
+  undoButton.remove();
+  if (!change) return;
+  const input = form.elements[change.field];
+  undoButton.textContent = t('predict.undo');
+  undoButton.setAttribute('aria-controls', input.id);
+  input.closest('[data-field]').append(undoButton);
+}
+function writeEdit(field, value, restore) {
+  const input = form.elements[field];
+  if (input.disabled || input.type !== 'number') return;
+  $('preview').classList.remove('enlarged');
+  applying = true;
+  try {
+    input.value = Number.isFinite(value) ? String(value) : '';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    setUndo(restore);
+    feedback.focus(input);
+  } finally { applying = false; editing = undefined; }
+}
+function applyCorrection(error, field, value) {
+  if (currentError !== error || !error.verified?.some(c => c.field === field && c.value === value)) return;
+  writeEdit(field, value, { field, value: current[field] });
+}
+undoButton.addEventListener('click', () => {
+  if (undo) writeEdit(undo.field, undo.value);
+});
+form.addEventListener('focusout', event => { if (editing === event.target) editing = undefined; });
+
+// One worker per invalid revision, one proposal at a time. invalidate()
+// cancels this queue on edits, import, reset or a new generation request.
+function verifyCorrections(error, choices, input) {
+  if (!choices.length) return;
+  const id = requestID;
+  let instance;
+  const finish = () => {
+    if (id !== requestID || currentError !== error) return;
+    clearTimeout(timeout);
+    instance?.terminate(); worker = null;
+    error.checking = false;
+    assistance.corrections(error);
+  };
+  try {
+    instance = new Worker(new URL('./generator.worker.js', import.meta.url), { type: 'module' });
+    worker = instance;
+  } catch { finish(); return; }
+  const next = () => {
+    if (id !== requestID || currentError !== error) return;
+    const choice = choices.shift();
+    if (!choice) { finish(); return; }
+    instance.onmessage = ({ data }) => {
+      if (data.id !== requestID || currentError !== error || worker !== instance) return;
+      if (data.ok && data.checkOnly) error.verified.push(choice);
+      next();
+    };
+    const candidate = assess({ ...input, [choice.field]: choice.value });
+    if (!candidate.result) { next(); return; }
+    instance.postMessage({ id, checkOnly: true, parameters: candidate.result.p });
+  };
+  instance.onerror = finish;
+  timeout = setTimeout(finish, 25000);
+  next();
+}
 function setState(key) { stateKey = key; state.textContent = t(key); }
 function message(key, params) { currentError = null; statusText = { key, params }; feedback.clear(); status.textContent = t(key, params); }
 function showError(error, focus = false) {
@@ -53,10 +121,10 @@ function showError(error, focus = false) {
     stopOpening: p.shoulderSizing === 'auto' ? ['shoulderSizing', 'stopPosition', 'opticalDiameter'] : ['stopOpening'] };
   const diagnostic = describeConflict(error, error.conflict, p, FIELDS);
   const keys = error.code === 'error.stopLength' && diagnostic.field
-    ? ['stopPosition', diagnostic.field === 'stopThickness' ? 'stopThickness' : 'mountLength'] : error.fields || [];
+    ? ['stopPosition', p.stopPosition < p.mountLength ? 'stopThickness' : 'mountLength'] : error.fields || [];
   const fields = [diagnostic.field, ...keys].filter(Boolean).flatMap(key => aliases[key] || [key]);
   feedback.show({ ...error, fields, message: diagnostic.message }, { focus, preferredField: lastEditedField });
-  assistance.compare(diagnostic, fields);
+  assistance.compare(diagnostic, fields, error);
 }
 function enableFallback(reason = 'view.fallback') {
   $('oring-controls').hidden = true;
@@ -141,11 +209,14 @@ function updateSummary(data, { fresh = true, resetOptions = false } = {}) {
 }
 function regenerate({ focusErrors = false, initial = false } = {}) {
   invalidate();
-  const { result, limits, conflict, error } = assessDraft();
-  assistance.setLimits(limits);
+  const draft = assessDraft(), { result, error } = draft;
+  assistance.setDraft(draft);
   if (error) {
-    error.conflict = conflict;
-    setState('state.invalid'); showError(error, focusErrors); analytics.error('configuration', current.mode); return;
+    const { conflict, choices } = planCorrections(draft, lastEditedField, FIELDS, lastValid);
+    Object.assign(error, { conflict, verified: [], checking: choices.length > 0 });
+    setState('state.invalid'); showError(error, focusErrors);
+    verifyCorrections(error, choices, draft.input);
+    analytics.error('configuration', current.mode); return;
   }
   const parameters = result.p;
   const id = requestID; setState('state.generating'); loading.hidden = false;
@@ -165,6 +236,8 @@ function regenerate({ focusErrors = false, initial = false } = {}) {
     if (!data.ok) { fail(data.error); return; }
     clearTimeout(timeout); loading.hidden = true; instance.terminate(); worker = null;
     lastModel = displayedModel = data;
+    lastValid = draft.input;
+    editing = undefined;
     updateSummary(localizeModel(data, getLanguage()), { resetOptions: true }); showModel();
     setState('state.ready');
     message('status.ready', { count: data.components.length + data.coupons.length, triangles: fmt(data.stats.triangles, 0) });
@@ -175,6 +248,7 @@ function regenerate({ focusErrors = false, initial = false } = {}) {
   instance.postMessage({ id, parameters });
 }
 function loadDraft(p, notice) {
+  setUndo(); lastValid = editing = undefined;
   current = p; currentNotice = notice; lastEditedField = undefined;
   $('import-notice').textContent = notice ? t(notice.key, notice.params) : '';
   renderControls(form, p);
@@ -183,6 +257,13 @@ loadDraft(current);
 form.addEventListener('input', event => {
   invalidate();
   const key = event.target.id === 'metric-pitch' ? 'threadPitch' : event.target.name;
+  if (!applying) {
+    if (event.target.type !== 'number') { setUndo(); lastValid = undefined; }
+    else if (editing !== event.target) {
+      setUndo({ field: key, value: current[key] });
+      editing = event.target;
+    }
+  }
   lastEditedField = key;
   if (key === 'openingMode') switchRingSizing(form);
   if (['position', 'shape', 'construction', 'retention'].includes(key)) {
@@ -201,7 +282,7 @@ form.addEventListener('input', event => {
     updateControls(form, current);
   }
   message('status.pending');
-  assistance.setLimits(assessDraft().limits);
+  assistance.setDraft(assessDraft());
   debounce = setTimeout(regenerate, 550);
 });
 form.addEventListener('submit', event => { event.preventDefault(); regenerate({ focusErrors: true }); });
@@ -226,6 +307,7 @@ $('language').addEventListener('change', event => {
   if (currentNotice) $('import-notice').textContent = t(currentNotice.key, currentNotice.params);
   viewer.refreshLabels();
   inspector.translate();
+  if (undo) undoButton.textContent = t('predict.undo');
   assistance.refresh();
 });
 
@@ -267,7 +349,7 @@ for (const button of exportButtons) button.addEventListener('click', () => {
 $('choose-config').addEventListener('click', () => $('import-config').click());
 $('import-config').addEventListener('change', async event => {
   const file = event.target.files[0]; if (!file) return;
-  invalidate(); message('status.pending');
+  invalidate(); setUndo(); message('status.pending');
   const importID = requestID;
   try {
     if (file.size > 100000) throw new ModelError('error.fileSize');

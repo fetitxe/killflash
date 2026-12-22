@@ -43,6 +43,7 @@ export function solveThread(p) {
   const { flank, lowFlat } = threadSection(p);
   const slope = 2 * Math.tan(p.threadAngle * Math.PI / 360);
   if (p.threadAngle < 180) {
+    guide('threadAngle', p.threadAngle, '<', Math.atan((pitch - p.threadFlat) / (2 * depth)) * 360 / Math.PI);
     guide('threadFlat', p.threadFlat, '<', pitch - 2 * flank);
     guide('threadPitch', pitch, '>', p.threadFlat + 2 * flank);
     guide('threadDepth', depth, '>', p.clearance / 2);
@@ -58,6 +59,7 @@ export function solveThread(p) {
   const seat = p.stop === 'none' ? 0 : -p.stopPosition;
   const end = seat - p.threadRelief;
   const length = end - start, full = length - 2 * p.threadRunout;
+  if (p.stop !== 'none') guide('stopPosition', p.stopPosition, '<', -start - p.threadRelief - 2 * p.threadRunout);
   guide('threadRelief', p.threadRelief, '<', seat - start - 2 * p.threadRunout);
   guide('mountLength', p.mountLength, '>', bevel - seat + p.threadRelief + 2 * p.threadRunout);
   guide('chamfer', bevel, '<', p.mountLength + seat - p.threadRelief - 2 * p.threadRunout);

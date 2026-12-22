@@ -5,6 +5,12 @@ const kernel = Module({ locateFile: name => name.endsWith('.wasm') ? wasmURL : n
 self.onmessage = async ({ data }) => {
   try {
     const model = generateAssembly(await kernel, data.parameters);
+    // A proposed edit must pass the same complete assembly and coupon
+    // checks. No preview buffers or downloadable model leave this branch.
+    if (data.checkOnly) {
+      self.postMessage({ id: data.id, ok: true, checkOnly: true });
+      return;
+    }
     const buffers = [...model.components, ...model.coupons].flatMap(c => [c.positions.buffer, c.indices.buffer]);
     self.postMessage({ id: data.id, ok: true, ...model }, buffers);
   } catch (error) {

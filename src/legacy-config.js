@@ -63,6 +63,7 @@ export function validateConfig(input, { sleeveRibs, femaleDepth = 0 } = {}) {
   if (!isInsert && outside('mountLength', p.mountLength, '>', 0)) throw new ParameterError('error.exteriorLength', ['mountLength']);
   if (p.shape === 'cone' && outside('mountLength', p.mountLength, '>', 0)) throw new ParameterError('error.coneLength', ['mountLength']);
   if ((p.mountLength || p.chamfer) && outside('chamfer', p.chamfer, '<', p.mountLength)) throw new ParameterError('error.chamferLength', ['chamfer', 'mountLength']);
+  if (input.chamferMode === 'custom' && p.chamfer && !isInsert) guide('mountLength', p.mountLength, '>', p.chamfer);
   if (p.lensKnown) dimensions(p, 'lensDistance');
   const { cos, fitEntrance, fitEnd, fitAt, innerAt, outerAt, sleeveInnerEntrance,
     sleeveInnerEnd, sleeveOuterEntrance, sleeveOuterEnd } = mountProfile(p, femaleDepth);
@@ -107,6 +108,15 @@ export function validateConfig(input, { sleeveRibs, femaleDepth = 0 } = {}) {
     if ((isInsert && p.stop !== 'flange') || (!isInsert && p.stop !== 'shoulder')) throw new ParameterError('error.stopMode', ['stop']);
     dimensions(p, 'stopPosition stopThickness');
     guide('mountLength', p.mountLength, '>', p.stopPosition);
+    if (p.chamfer > 0) {
+      // Automatic chamfers can shrink with the available axial length.
+      const length = input.chamferMode === 'auto'
+        ? Math.min(p.stopPosition + p.chamfer, 4 * p.stopPosition / 3,
+          flexible ? (4 * p.stopPosition - p.sleeveFrontGap) / 3 : Infinity)
+        : p.stopPosition + p.chamfer;
+      guide('mountLength', p.mountLength, '≥', length);
+    }
+    if (flexible) guide('stopPosition', p.stopPosition, '≤', p.sleeveFrontGap);
     guide('stopPosition', p.stopPosition, '≥', p.stopThickness);
     if (outside('stopPosition', p.stopPosition, '<', p.mountLength) ||
         outside('stopThickness', p.stopThickness, '≤', p.stopPosition)) throw new ParameterError('error.stopLength', ['stopThickness', 'stopPosition', 'mountLength']);
@@ -120,7 +130,7 @@ export function validateConfig(input, { sleeveRibs, femaleDepth = 0 } = {}) {
     } else dimensions(p, 'flangeWidth');
     if (p.lensKnown && p.lensDistance >= p.stopPosition - p.stopThickness && p.lensDistance <= p.stopPosition) throw new ParameterError('error.lensStop', ['lensDistance', 'stopPosition', 'stopThickness']);
   }
-  if (p.mode === 'slotted') validateSlots(p, { innerAt, cos });
+  if (p.mode === 'slotted') validateSlots(p, { innerAt, cos }, input);
   Object.assign(p, automaticMark({ height: p.height, radius, openingRadius, cos }));
   return { p, gridInput, fitEntrance, fitEnd, fitAt, innerAt, outerAt, openingRadius, opticalFree, ribs,
     sleeveInnerEntrance, sleeveInnerEnd, sleeveOuterEntrance, sleeveOuterEnd,

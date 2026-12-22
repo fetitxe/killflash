@@ -96,6 +96,12 @@ export function createInspector(form, focus) {
   });
   new ResizeObserver(() => {
     document.documentElement.style.setProperty('--preview-height', panel.offsetHeight + 'px');
+    const input = document.activeElement;
+    if (!panel.classList.contains('showing-conflict') || !form.contains(input) ||
+        input.type !== 'number' || !window.matchMedia('(max-width: 720px)').matches) return;
+    const top = input.getBoundingClientRect().top;
+    const bottom = panel.getBoundingClientRect().bottom + 12;
+    if (top >= 0 && top < bottom) window.scrollBy({ top: top - bottom, behavior: 'instant' });
   }).observe(panel);
   new ResizeObserver(() => { if (!tools.hidden && model) position(); }).observe(plot);
 
@@ -174,7 +180,7 @@ export function createInspector(form, focus) {
     const item = active();
     if (!model || !item || tools.hidden) return;
     const sector = model.parameters.mode === 'slotted' &&
-      ['skirt', 'chamfer', 'clampRecess', 'clampPosition', 'clampWidth', 'fitGap'].includes(item.id);
+      ['skirt', 'chamfer', 'clampRecess', 'clampPosition', 'clampWidth', 'bandSpace', 'fitGap'].includes(item.id);
     const view = ['plan', 'slot'].includes(item.axis) ? item.axis : sector ? 'sector' : 'section';
     if (!svg || svg.dataset.cut !== view) buildGeometry(view);
     choice.value = selected;

@@ -37,7 +37,8 @@
 }
 @media (max-width: 720px) {
   html { scroll-padding-top: var(--nav-height, 56px); }
-  #settings, #preview, #downloads { scroll-margin-top: 6px; }
+  #preview, #downloads { scroll-margin-top: 6px; }
+  #settings { scroll-margin-top: calc(6px + var(--preview-height, 0px) + var(--alert-height, 0px)); }
   #preview { top: var(--nav-height, 56px); }
   main .workspace #preview.unpinned, main:has(.model-feedback.error) #preview.unpinned.showing-conflict:not(.enlarged) {
     position: relative; top: 0;

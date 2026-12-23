@@ -1,7 +1,8 @@
 import { t, formatNumber } from './i18n.js';
 import { validateConfig } from './config.js';
 import { threaded, METRIC_PITCHES, metricProfile, metricSelection } from './thread.js';
-import { AXES, conflict } from './matrix.js';
+import { AXES, choiceConflict } from './matrix.js';
+import { constructionLabel } from './model-text.js';
 import { extendedRing, fullLengthCoupon } from './designs.js';
 import { createMeasurementGuides, updateMeasurementGuides } from './measurement-guide.js';
 import { fieldPresentation, groupLabel, groupSummary } from './field-text.js';
@@ -304,7 +305,10 @@ export function readControls(form) {
   for (const f of FIELDS) {
     const input = form.elements[f.key];
     if (derivedSizes.has(input)) { p[f.key] = derivedSizes.get(input); continue; }
-    p[f.key] = f.checkbox ? input.checked : f.options && f.key !== 'segments' ? input.value : input.value === '' ? (f.nullable ? null : NaN) : Number(input.value);
+    if (f.checkbox) p[f.key] = input.checked;
+    else if (f.options && f.key !== 'segments') p[f.key] = input.value;
+    else if (input.value === '') p[f.key] = f.nullable && !input.validity.badInput ? null : NaN;
+    else p[f.key] = Number(input.value);
   }
   return p;
 }
@@ -314,10 +318,11 @@ function updateMatrix(form, p) {
     if (form.querySelector('[data-field="' + field + '"]').hidden) continue;
     const choices = form.querySelectorAll('[data-field="' + field + '"] input, [data-field="' + field + '"] option');
     for (const option of choices) {
-      const candidate = { ...p, [field]: option.value };
-      if (field === 'construction' && !detachable(p)) candidate.calculation = 'extendedRing';
-      if (field === 'retention' && candidate.retention === 'slotted' && !slots(p)) candidate.oRingCount = 'none';
-      let reason = conflict(candidate);
+      if (field === 'construction') {
+        const label = constructionLabel({ ...p, construction: option.value }, t);
+        if (option.nextElementSibling.textContent !== label) option.nextElementSibling.textContent = label;
+      }
+      let reason = choiceConflict(p, field, option.value);
       if (reason && field === 'construction' && option.value === 'integral' && detachable(p) && withORings(p))
         reason = slots(p) ? 'hint.toIntegralClamped' : 'hint.toIntegral';
       option.disabled = !!reason && option.value !== p[field];
@@ -334,7 +339,7 @@ function updateMatrix(form, p) {
     notes.add(visor(p) ? 'hint.insertCaptured' : plug(p) ? 'hint.insertPlug' : 'hint.externalOptions');
   }
   if (p.position === 'external' && p.shape === 'cone' && detachable(p) && !threaded(p)) notes.add('hint.cartCone');
-  if (p.retention === 'sleeve') notes.add(visor(p) ? 'hint.extraSleeveVisor' : plug(p) ? 'hint.extraSleevePlug' : 'hint.separateSleeve');
+  if (p.retention === 'sleeve') notes.add('hint.separateSleeve');
   help.textContent = [...notes].map(key => t(key)).join(' ');
   help.hidden = !notes.size;
 }

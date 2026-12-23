@@ -26,13 +26,14 @@ del modelo y de la probeta por separado.
 Elige la incidencia y la orientación de los rayos para localizar las
 obstrucciones y consultar la curva angular. Las áreas son geométricas.
 
-El editor importa
-configuraciones v1–v5 y las guarda en JSON v5.
+Con **Importar JSON** puedes recuperar configuraciones v1–v5. Las descargas
+se guardan en JSON v5. Los [ejemplos](docs/EJEMPLOS.md) incluyen el inserto
+inicial de Ø39,8 × 8 mm y conjuntos de hasta cuatro piezas independientes.
 
 La sujeción por rosca genera un filete helicoidal en el cuerpo rígido,
 macho en un inserto y hembra en una falda. Admite cilindros y conos,
-panal integrado y ambos cartuchos. Comprueba el perfil del visor y ensaya
-la probeta de longitud completa antes de imprimir el conjunto.
+panal integrado y ambos cartuchos. La probeta conserva el perfil de la rosca
+y toda la longitud de acople.
 
 El inserto admite una o dos juntas tóricas exteriores en la prolongación
 hueca o en el aro del panal. El acople exterior rígido, los dos modelos
@@ -67,12 +68,18 @@ npm run dev
 | `npm run benchmark` | Mide el cálculo y la exportación de las 90 configuraciones. |
 | `npm run memory` | Comprueba la memoria del motor con una rejilla densa y 100 generaciones. |
 | `npm run test:browser` | Comprueba edición, accesibilidad y descargas en Chromium, Firefox y WebKit. |
-| `npm run test:full` | Añade la verificación de los archivos de las 90 configuraciones en cada motor. |
+| `npm run test:full` | Recorre también las 90 configuraciones desde el formulario y por importación en cada motor. |
+| `npm run test:reference` | Compara los STL, el JSON y los resultados ópticos con la referencia versionada. |
 | `npm run stress` | Repite ediciones, importaciones y cambios de incidencia en Chromium. |
 | `npm run build` | Compila la aplicación en `dist/`. |
-| `npm run preview:subpath` | Sirve el build en `http://127.0.0.1:4175/hexa/`. |
+| `npm run preview:subpath` | Sirve el build en `http://127.0.0.1:4175/killflash/`. |
 | `npm run examples` | Genera STL y ZIP de los ejemplos en `artifacts/examples/v5/`. |
 
+El generador de ejemplos usa la misma importación que el editor. El prefijo
+de cada archivo indica la versión de origen. Los ZIP reúnen el modelo,
+la probeta y la configuración actualizada a v5.
+
+Los servidores de desarrollo y previsualización escuchan en `127.0.0.1`.
 Para las pruebas de navegador instala los motores con
 `npx playwright install --only-shell chromium firefox webkit` y ejecuta
 `npm run build` después de cada cambio. Las pruebas sirven esa compilación

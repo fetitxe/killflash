@@ -1,4 +1,4 @@
-HEXA 1.0.0
+Killflash
 Código propio: MIT (LICENSE en el repositorio).
 
 Bibliotecas distribuidas en la aplicación compilada:
@@ -10,6 +10,4 @@ Bibliotecas distribuidas en la aplicación compilada:
 
 Se ha integrado Manifold mediante su interfaz pública sin modificar su binario
 WASM. Se empaqueta su cargador JavaScript con Vite, sin cambiar sus algoritmos.
-Las dependencias de desarrollo se resuelven en package-lock.json; no se
-redistribuye node_modules en esta entrega. Sus licencias se conservan al
-instalarlas desde npm.
+Las herramientas de desarrollo se detallan en package-lock.json.

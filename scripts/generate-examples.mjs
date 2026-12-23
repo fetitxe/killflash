@@ -4,7 +4,7 @@ import { generateAssembly } from '../src/assembly.js';
 import { encodeSTL } from '../src/stl.js';
 import { encodeZIP } from '../src/zip.js';
 import { localizeModel } from '../src/model-text.js';
-import { serializeConfig } from '../src/config.js';
+import { serializeConfig, toEditorConfig } from '../src/config.js';
 const wasm = await Module(); wasm.setup();
 const outputDirectory = 'artifacts/examples/v5';
 fs.mkdirSync(outputDirectory, { recursive: true });
@@ -13,7 +13,8 @@ const inputs = ['v2', 'v3', 'v4', 'v5'].flatMap(version => fs.readdirSync(`examp
   .filter(name => name.endsWith('.json')).map(name => ({ path: `examples/${version}/${name}`, stem: version + '_' + name.slice(0, -5) })));
 for (const input of inputs) {
   const parameters = JSON.parse(fs.readFileSync(input.path, 'utf8'));
-  const model = localizeModel(generateAssembly(wasm, parameters), 'es'), stem = input.stem;
+  const { config } = toEditorConfig(parameters);
+  const model = localizeModel(generateAssembly(wasm, config), 'es'), stem = input.stem;
   const files = [];
   for (const [kind, pieces] of [['completo', model.components], ['probeta', model.coupons]]) for (const c of pieces) {
     const name = `${stem}_${kind}_${c.id}_mm.stl`, data = encodeSTL(c.positions, c.indices);

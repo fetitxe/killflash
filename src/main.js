@@ -12,16 +12,15 @@ import { createAssistance } from './assistance-ui.js';
 import { describeConflict } from './diagnostics.js';
 import { assess, planCorrections } from './prediction.js';
 import { createInspector } from './inspector.js';
-import { toEditorConfig, serializeConfig } from './config.js';
+import { toEditorConfig } from './config.js';
 import { createDrafts, matrixDefaults } from './matrix.js';
 import { FIELDS, renderControls, readControls, updateControls, translateControls, switchRingSizing } from './controls.js';
-import { encodeSTL } from './stl.js';
-import { encodeZIP } from './zip.js';
-import { createViewer } from './viewer.js';
+import { exportFile, saveFile } from './exports.js';
+import { createCorrectionQueue } from './corrections.js';
 import { createFallback } from './fallback.js';
 import { createValidationFeedback } from './validation-ui.js';
 import { t, getLanguage, setLanguage, readLanguage, translatePage, formatNumber } from './i18n.js';
-import { localizeModel, summaryLines, packageNotes, formatRingID } from './model-text.js';
+import { localizeModel, summaryLines, formatRingID } from './model-text.js';
 import { ModelError } from './validation.js';
 import { createAnalytics } from './analytics.js';
 import { configureContact, CONTACT_FORM_ID } from './contact.js';
@@ -36,13 +35,15 @@ const form = $('parameters'), loading = $('loading'), status = $('status'), stat
 const exportButtons = [...document.querySelectorAll('[data-export]')];
 const drafts = createDrafts();
 const feedback = createValidationFeedback(form, $('model-feedback'), status, $('error-fields'));
-let current = matrixDefaults(), viewer, worker, lastModel, displayedModel, requestID = 0, timeout, debounce;
+let current = matrixDefaults(), viewer, lastModel, displayedModel, requestID = 0, debounce;
 let visibleModel, lastEditedField, currentError, currentNotice;
 let stateKey = 'state.preparing', statusText = { key: 'status.initializing' };
 const fmt = formatNumber;
 const inspector = createInspector(form, feedback.focus, () => optics.close());
 const optics = createOpticalView(inspector);
-const generation = workerSlot(() => new Worker(new URL('./generator.worker.js', import.meta.url), { type: 'module' }));
+const spawnGenerator = () => new Worker(new URL('./generator.worker.js', import.meta.url), { type: 'module' });
+const generation = workerSlot(spawnGenerator);
+const corrections = createCorrectionQueue(spawnGenerator);
 const assistance = createAssistance(form, inspector, feedback.focus, applyCorrection);
 const assessDraft = () => assess(readControls(form));
 let lastValid, undo, editing, applying = false;
@@ -79,40 +80,6 @@ undoButton.addEventListener('click', () => {
 });
 form.addEventListener('focusout', event => { if (editing === event.target) editing = undefined; });
 
-// One worker per invalid revision, one proposal at a time. invalidate()
-// cancels this queue on edits, import, reset or a new generation request.
-function verifyCorrections(error, choices, input) {
-  if (!choices.length) return;
-  const id = requestID;
-  let instance;
-  const finish = () => {
-    if (id !== requestID || currentError !== error) return;
-    clearTimeout(timeout);
-    instance?.terminate(); worker = null;
-    error.checking = false;
-    assistance.corrections(error);
-  };
-  try {
-    instance = new Worker(new URL('./generator.worker.js', import.meta.url), { type: 'module' });
-    worker = instance;
-  } catch { finish(); return; }
-  const next = () => {
-    if (id !== requestID || currentError !== error) return;
-    const choice = choices.shift();
-    if (!choice) { finish(); return; }
-    instance.onmessage = ({ data }) => {
-      if (data.id !== requestID || currentError !== error || worker !== instance) return;
-      if (data.ok && data.checkOnly) error.verified.push(choice);
-      next();
-    };
-    const candidate = assess({ ...input, [choice.field]: choice.value });
-    if (!candidate.result) { next(); return; }
-    instance.postMessage({ id, checkOnly: true, parameters: candidate.result.p });
-  };
-  instance.onerror = finish;
-  timeout = setTimeout(finish, 25000);
-  next();
-}
 function setState(key) { stateKey = key; state.textContent = t(key); }
 function message(key, params) { currentError = null; statusText = { key, params }; feedback.clear(); status.textContent = t(key, params); }
 function showError(error, focus = false) {
@@ -133,7 +100,7 @@ function showError(error, focus = false) {
   assistance.compare(diagnostic, fields, error);
 }
 function enableFallback(reason = 'view.fallback') {
-  $('oring-controls').hidden = true;
+  $('oring-controls').hidden = $('clamp-controls').hidden = true;
   viewer?.dispose(); $('webgl-error').hidden = false;
   $('webgl-error').dataset.i18n = reason; $('webgl-error').textContent = t(reason);
   document.querySelectorAll('[data-view]').forEach(b => {
@@ -145,16 +112,39 @@ function enableFallback(reason = 'view.fallback') {
   viewer = createFallback($('viewport'));
   if (visibleModel) viewer.setMesh(visibleModel, viewOptions());
 }
-try {
-  if (new URL(window.location.href).searchParams.get('view') === 'svg') enableFallback('view.requested');
-  else viewer = createViewer($('viewport'), () => setTimeout(enableFallback, 0));
-} catch (error) { console.warn(error); enableFallback(); }
+async function start() {
+  // Do not fetch the WebGL renderer in SVG mode. A failed dynamic import
+  // leaves the local kernel, section tools and downloads available.
+  const svg = new URL(location.href).searchParams.get('view') === 'svg';
+  const main = document.querySelector('main');
+  main.inert = true;
+  try {
+    if (svg) enableFallback('view.requested');
+    else if (!window.WebGL2RenderingContext) enableFallback();
+    else {
+      const { createViewer } = await import('./viewer.js');
+      viewer = createViewer($('viewport'), () => setTimeout(enableFallback, 0));
+    }
+  } catch (error) { console.warn(error); enableFallback(); }
+  finally { main.inert = false; }
+  loadDraft(current);
+  regenerate({ initial: true });
+}
 function viewOptions() { return { body: $('show-body').checked, sleeve: $('show-sleeve').checked, cartridge: $('show-cartridge').checked, retainer: $('show-retainer').checked, separated: $('separated').checked, clamp: $('show-clamp').checked, oRings: $('show-orings').checked }; }
+function updatePartLabels() {
+  const sample = $('preview-kind').value === 'coupon';
+  for (const id of ['body', 'cartridge', 'retainer', 'sleeve']) {
+    const label = $('show-' + id).nextElementSibling;
+    const piece = visibleModel?.pieces.find(c => c.id === id);
+    label.textContent = t(sample && piece ? piece.labelKey : label.dataset.i18n);
+  }
+}
 function showModel() {
   if (!lastModel) return;
   const data = localizeModel(lastModel, getLanguage());
   const pieces = $('preview-kind').value === 'coupon' ? data.coupons : data.components;
   visibleModel = { ...data, pieces };
+  updatePartLabels();
   try { viewer.setMesh(visibleModel, viewOptions()); }
   catch (error) { console.warn(error); enableFallback(); }
   inspector.update(visibleModel, pieces === data.coupons);
@@ -162,7 +152,7 @@ function showModel() {
 }
 function invalidate() {
   generation.cancel();
-  requestID++; clearTimeout(timeout); clearTimeout(debounce); worker?.terminate(); worker = null;
+  requestID++; clearTimeout(debounce); corrections.cancel();
   lastModel = null; currentError = null;
   exportButtons.forEach(b => { b.disabled = true; }); loading.hidden = true;
   feedback.clear(); $('coupon-description').hidden = true; $('coupon-description').textContent = '';
@@ -193,8 +183,9 @@ function updateSummary(data, { fresh = true, resetOptions = false } = {}) {
     $('coupon-description').hidden = false;
   }
   if (fresh) assistance.summary(lastModel);
-  $('sleeve-controls').hidden = p.mode !== 'sleeve'; $('clamp-controls').hidden = p.mode !== 'slotted'; $('download-sleeve').hidden = p.mode !== 'sleeve';
-  for (const id of ['cartridge', 'retainer']) {
+  $('clamp-controls').hidden = p.mode !== 'slotted' || $('show-clamp').disabled;
+  $('download-coupon').textContent = t('ui.sampleFile', { format: data.coupons.length > 1 ? 'ZIP' : 'STL' });
+  for (const id of ['sleeve', 'cartridge', 'retainer']) {
     const present = data.components.some(piece => piece.id === id);
     $(`${id}-controls`).hidden = !present; $(`download-${id}`).hidden = !present;
   }
@@ -227,7 +218,7 @@ function regenerate({ focusErrors = false, initial = false } = {}) {
     const { conflict, choices } = planCorrections(draft, lastEditedField, FIELDS, lastValid);
     Object.assign(error, { conflict, verified: [], checking: choices.length > 0 });
     setState('state.invalid'); showError(error, focusErrors);
-    verifyCorrections(error, choices, draft.input);
+    corrections.verify(error, choices, draft.input, assistance.corrections);
     analytics.error('configuration', current.mode); return;
   }
   const parameters = result.p;
@@ -251,7 +242,7 @@ function regenerate({ focusErrors = false, initial = false } = {}) {
     updateSummary(localizeModel(data, getLanguage()), { resetOptions: true }); showModel();
     setState('state.ready');
     message('status.ready', { count: data.components.length + data.coupons.length, triangles: fmt(data.stats.triangles, 0) });
-    exportButtons.forEach(b => { b.disabled = false; });
+    exportButtons.forEach(b => { b.disabled = b.hidden; });
     analytics.generated(data.parameters, { initial });
   }, code => fail(new ModelError(code)));
 }
@@ -261,7 +252,6 @@ function loadDraft(p, notice) {
   $('import-notice').textContent = notice ? t(notice.key, notice.params) : '';
   renderControls(form, p);
 }
-loadDraft(current);
 form.addEventListener('input', event => {
   invalidate();
   const key = event.target.id === 'metric-pitch' ? 'threadPitch' : event.target.name;
@@ -302,7 +292,9 @@ form.addEventListener('click', event => {
     return;
   }
   if (event.target.id === 'reset-parameters') {
-    loadDraft(drafts.reset(current)); regenerate();
+    loadDraft(drafts.reset(current));
+    $('reset-parameters').focus({ preventScroll: true });
+    regenerate();
   }
 });
 $('language').addEventListener('change', event => {
@@ -313,7 +305,8 @@ $('language').addEventListener('change', event => {
   else status.textContent = t(statusText.key, statusText.key === 'status.ready' && lastModel
     ? { count: lastModel.components.length + lastModel.coupons.length, triangles: fmt(lastModel.stats.triangles, 0) } : statusText.params);
   if (currentNotice) $('import-notice').textContent = t(currentNotice.key, currentNotice.params);
-  viewer.refreshLabels();
+  viewer?.refreshLabels();
+  updatePartLabels();
   inspector.translate();
   optics.translate();
   if (undo) undoButton.textContent = t('predict.undo');
@@ -332,34 +325,17 @@ $('wireframe').addEventListener('change', event => {
 });
 for (const id of ['show-body', 'show-sleeve', 'show-cartridge', 'show-retainer', 'separated', 'show-clamp', 'show-orings']) $(id).addEventListener('change', () => viewer.setOptions(viewOptions()));
 $('preview-kind').addEventListener('change', showModel);
-function save(data, name, type, kind) {
-  const url = URL.createObjectURL(new Blob([data], { type })), anchor = document.createElement('a');
-  anchor.href = url; anchor.download = name; document.body.append(anchor); anchor.click(); anchor.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
-  analytics.download({ mode: lastModel.parameters.mode, kind, format: type === 'model/stl' ? 'stl' : type === 'application/zip' ? 'zip' : 'json' });
-}
-function stem(kind) { const p = lastModel.parameters; return `killflash_v${p.schemaVersion}_${p.mode}_${p.construction}${p.retention === 'threaded' ? '_threaded' : ''}_${kind}_mm`; }
-function packagePieces(pieces, kind) {
-  const prefix = stem(kind);
-  const files = pieces.map(c => ({ name: `${prefix}_${c.id}.stl`, data: encodeSTL(c.positions, c.indices) }));
-  files.push({ name: `configuracion_v${lastModel.parameters.schemaVersion}.json`, data: JSON.stringify(serializeConfig(lastModel.parameters), null, 2) },
-    { name: 'LEEME.txt', data: packageNotes(lastModel, kind, getLanguage()) });
-  save(encodeZIP(files), `${prefix}.zip`, 'application/zip', kind === 'probeta' ? 'coupon' : 'assembly');
-}
 for (const button of exportButtons) button.addEventListener('click', () => {
-  if (!lastModel || button.disabled) return;
-  const action = button.dataset.export;
-  if (['body', 'sleeve', 'cartridge', 'retainer'].includes(action)) {
-    const c = lastModel.components.find(c => c.id === action); if (c) save(encodeSTL(c.positions, c.indices), `${stem('completo')}_${c.id}.stl`, 'model/stl', action);
-  } else if (action === 'all') packagePieces(lastModel.components, 'conjunto');
-  else if (action === 'coupon') {
-    if (lastModel.coupons.length > 1) packagePieces(lastModel.coupons, 'probeta');
-    else { const c = lastModel.coupons[0]; save(encodeSTL(c.positions, c.indices), `${stem('probeta')}_${c.id}.stl`, 'model/stl', 'coupon'); }
-  } else if (action === 'config') save(JSON.stringify(serializeConfig(lastModel.parameters), null, 2), `${stem('configuracion')}.json`, 'application/json', 'config');
+  if (!lastModel || button.disabled || button.hidden) return;
+  const file = exportFile(lastModel, button.dataset.export, getLanguage());
+  if (!file) return;
+  saveFile(file);
+  analytics.download({ mode: lastModel.parameters.mode, kind: file.kind, format: file.name.split('.').pop() });
 });
 $('choose-config').addEventListener('click', () => $('import-config').click());
 $('import-config').addEventListener('change', async event => {
   const file = event.target.files[0]; if (!file) return;
-  invalidate(); setUndo(); message('status.pending');
+  invalidate(); setUndo(); currentNotice = null; $('import-notice').textContent = ''; message('status.pending');
   const importID = requestID;
   try {
     if (file.size > 100000) throw new ModelError('error.fileSize');
@@ -377,8 +353,8 @@ $('import-config').addEventListener('change', async event => {
   } finally { event.target.value = ''; }
 });
 window.addEventListener('pagehide', () => {
-  requestID++; clearTimeout(timeout); clearTimeout(debounce); worker?.terminate();
+  requestID++; clearTimeout(debounce); corrections.cancel();
   generation.dispose(); optics.close(); viewer?.dispose();
 });
 window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });
-regenerate({ initial: true });
+start();

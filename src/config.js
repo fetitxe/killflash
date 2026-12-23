@@ -12,6 +12,7 @@ import { RIB_DEFAULTS, withRibs } from './sleeve-ribs.js';
 import { matrixDefaults, resolveMatrix, upgradeAxes, SCHEMA_VERSION } from './matrix.js';
 import { THREAD_DEFAULTS, solveThread, checkThreadSeat, femaleDepth, threaded } from './thread.js';
 import { entryChamfer, mountProfile } from './mount-profile.js';
+import { DEFAULTS as ORIGINAL_FIELDS } from './geometry.js';
 export { MODES, CONFIG_DEFAULTS, defaultsForMode } from './legacy-config.js';
 export { DESIGNS, defaultsForDesign, designFor } from './designs.js';
 export { SCHEMA_VERSION };
@@ -122,7 +123,26 @@ function decodeInput(raw) {
   if (p.calculation !== 'extendedRing' && !Object.hasOwn(input, 'gridStandOff')) p.gridStandOff = 0;
   return { config: p, migrated: false, notice: { key: 'migration.v4' } };
 }
+// Reject unrelated files and values the browser would silently coerce to a
+// different number, an empty optional measurement or a checked checkbox.
+// Incomplete numeric fields still go to the editor for dimensional feedback.
 export function toEditorConfig(raw) {
+  if (raw?.schemaVersion === undefined &&
+      (!raw || typeof raw !== 'object' || !Object.keys(ORIGINAL_FIELDS).some(key => Object.hasOwn(raw, key))))
+    throw new ParameterError('error.invalidConfig');
+  const result = importConfig(raw);
+  const defaults = matrixDefaults(result.config);
+  for (const [key, value] of Object.entries(result.config)) {
+    if (value === null && (defaults[key] === null || typeof defaults[key] === 'number')) continue;
+    const type = defaults[key] === null ? 'number' : typeof defaults[key];
+    // The editor also passes flat drafts with NaN for empty numeric controls.
+    // validateConfig checks these only when the corresponding field is active.
+    if (type !== 'undefined' && (typeof value !== type || (type === 'number' && Math.abs(value) === Infinity)))
+      throw new ParameterError('error.invalidConfig', [key]);
+  }
+  return result;
+}
+function importConfig(raw) {
   if (raw?.schemaVersion === SCHEMA_VERSION && !raw.mount) throw new ParameterError('error.invalidConfig');
   // A grouped file without its version is not a flat v1 insert.
   if (raw && (raw.schemaVersion == null || raw.schemaVersion < 4) &&

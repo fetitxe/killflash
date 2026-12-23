@@ -21,7 +21,9 @@ la previsualización y las descargas.
 | `generator.worker.js` | Carga del kernel y transferencia de buffers. |
 | `optics.js`, `optical.worker.js`, `optical-view.js` | Proyección de los sólidos, áreas de paso, mapa y gráfica de incidencia. |
 | `branding.js` | Contorno y dimensiones del rebaje lateral del cuerpo. |
-| `controls.js`, `main.js` | Formulario, estado, cálculo y descargas. |
+| `controls.js`, `workspace.js`, `main.js` | Formulario, foco, espacio de edición y estado del modelo. |
+| `worker-slot.js`, `corrections.js` | Cancelación, reutilización del motor y verificación de alternativas. |
+| `exports.js` | Archivos de las piezas y probetas a partir del conjunto validado, sin transformaciones de cámara. |
 | `field-text.js`, `measurement-guide.js` | Definición común de nombres, referencias de medida, ayudas y errores; esquemas de cilindro y cono sin escala. |
 | `analytics.js` | Métricas opcionales de uso mediante Umami Cloud. |
 | `validation.js`, `validation-ui.js` | Asociación de errores a campos y gestión del foco. |
@@ -31,7 +33,8 @@ la previsualización y las descargas.
 
 ## Matriz de montaje
 
-El formulario consulta `conflict` para cada alternativa. `resolveMatrix` comprueba
+El formulario consulta `choiceConflict` para cada alternativa. Esta función
+prepara la selección de destino y aplica `conflict`. `resolveMatrix` comprueba
 las mismas relaciones al cargar un JSON y antes de generar la malla. A partir
 de los ejes deriva los identificadores internos `mode` y `design` que usan los
 cálculos existentes. Las restricciones entre cotas se comprueban después.
@@ -45,7 +48,8 @@ solo la configuración activa.
 El panal integrado y los cartuchos usan el mismo perfil de acople. Primero se
 resuelve la superficie de ajuste, luego los apoyos y el paso óptico. Cuando hay
 juntas se calculan las gargantas sobre ese perfil. El recuento de piezas
-impresas procede de los sólidos generados. Cada garganta añade una junta
+impresas previsto por `componentIds` incluye el casquillo independiente. El
+resumen y los archivos usan los sólidos generados. Cada garganta añade una junta
 comercial y la falda ranurada añade una abrazadera al recuento del conjunto.
 
 ## Referencias de interfaz
@@ -583,6 +587,10 @@ interferencias visuales de profundidad. Esta referencia no pertenece a los STL.
 
 ## Pruebas de navegador
 
+La vista `?view=svg` evita la descarga del visor WebGL y de Three.js. Si falla
+la carga del módulo 3D, la aplicación también ofrece la planta SVG y conserva
+las funciones de cálculo y descarga. La analítica está desactivada en local.
+
 Playwright sirve `dist/` bajo `/killflash/` en el puerto local 4191
 (configurable con `PLAYWRIGHT_PORT`). Cada prueba usa un contexto nuevo.
 Los errores de página y las peticiones HTTP fuera de la aplicación hacen
@@ -595,9 +603,11 @@ fallar la prueba. El conjunto básico de Chromium se ejecuta con
   Los recorridos de diseño cubren nueve tamaños de ventana desde 320 × 568
   hasta 1920 × 1080. Las comprobaciones con axe cubren reglas automatizables
   de WCAG A y AA hasta 2.2 en estados concretos del editor.
-- `npm run test:full` añade la importación de las 90 combinaciones y descarga
-  sus conjuntos y probetas. Compara los STL byte a byte con la generación en
-  Node, verifica los CRC del ZIP y coteja la configuración con el esquema actual.
+- `npm run test:full` recorre las 90 combinaciones en cada motor por dos vías.
+  La primera parte del inserto inicial y acciona el formulario hasta obtener
+  el JSON esperado. La segunda importa las medidas y descarga los conjuntos y
+  probetas. Compara los STL byte a byte con la generación en Node, verifica
+  los CRC del ZIP y coteja la configuración con el esquema actual.
 - Las referencias de `browser/references/` comparan el dibujo a escala fija en
   Chromium. Las etiquetas se comprueban por separado para evitar diferencias
   tipográficas entre sistemas. Para revisar un cambio intencionado, ejecuta
@@ -609,6 +619,15 @@ de pantalla, teclado virtual y gestos en dispositivos reales.
 
 ## Mediciones locales
 
+- `npm run test:reference` compara las 90 configuraciones con
+  `tests/fixtures/reference.json`. Cada firma resume la lista ordenada de
+  STL del conjunto y la probeta, el JSON v5 y los resultados ópticos de
+  referencia. Los tiempos se excluyen. La comparación identifica las
+  configuraciones que cambian, faltan o se añaden. Si se espera un cambio,
+  revisa sus medidas y mallas antes de modificar la referencia.
+- `npm run test:reference -- --repeat` hace tres pasadas tras el calentamiento,
+  exige resultados idénticos y conserva las muestras. Calcula la mediana
+  por configuración antes de resumir los tiempos de toda la matriz.
 - `npm run benchmark` recorre la matriz una vez tras el calentamiento. Informa
   de mediana, percentil 95 y máximo en ms entre configuraciones. Mide la
   generación con probetas y auditorías, preparación óptica, mapa detallado

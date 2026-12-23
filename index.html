@@ -185,7 +185,7 @@
           </div>
           <div class="component-controls">
             <label for="preview-kind">
-              <span data-i18n="ui.show">Mostrar</span>
+              <span data-i18n="ui.show">Vista del conjunto</span>
               <select id="preview-kind">
                 <option value="full" data-i18n="ui.full">Modelo completo</option>
                 <option value="coupon" data-i18n="ui.coupon">Probeta de ajuste</option>
@@ -260,12 +260,12 @@
           <div id="functional-summary" role="group" data-i18n-attrs="aria-label:diag.nominal" aria-label="Cotas funcionales"></div>
           <div id="assembly-results"></div>
           <div id="dimensions" class="dimensions"></div>
-          <p data-i18n="ui.sectionHelp">Sección de las piezas ensambladas, aunque estén ocultas o separadas en 3D. Arriba: parte trasera; abajo: frente. Línea óxido transversal: Z=0, definido en el resumen. Oliva: cuerpo del casquillo o cartucho y referencia de lente si se ha indicado. Óxido: tapón y referencia de la cara frontal del visor. La superposición por interferencia representa dimensiones sin deformar.</p>
+          <p data-i18n="ui.sectionHelp">La sección muestra el conjunto montado. La parte trasera queda arriba y el frente abajo. La línea roja discontinua marca Z = 0. Los solapes representan las dimensiones nominales, sin deformación.</p>
         </details>
         <div class="export-row" id="downloads" tabindex="-1">
           <div>
-            <h2 data-i18n="ui.slicer">Piezas para tu laminador</h2>
-            <p data-i18n="ui.stlUnits">STL binario · coordenadas en milímetros</p>
+            <h2 data-i18n="ui.slicer">Archivos del modelo</h2>
+            <p data-i18n="ui.stlUnits">El STL no guarda unidades. Usa milímetros al abrirlo.</p>
           </div>
           <button id="download" data-export="body" data-i18n="ui.downloadBody" class="download" disabled>STL del cuerpo ↓</button>
         </div>
@@ -273,7 +273,7 @@
           <button id="download-cartridge" data-export="cartridge" data-i18n="ui.downloadCartridge" class="secondary" disabled hidden>STL del cartucho ↓</button>
           <button id="download-retainer" data-export="retainer" data-i18n="ui.downloadRetainer" class="secondary" disabled hidden>STL del tapón ↓</button>
           <button id="download-sleeve" data-export="sleeve" data-i18n="ui.downloadSleeve" class="secondary" disabled hidden>STL del casquillo ↓</button>
-          <button id="download-all" data-export="all" data-i18n="ui.downloadAll" class="secondary" disabled>Conjunto de archivos ZIP ↓</button>
+          <button id="download-all" data-export="all" data-i18n="ui.downloadAll" class="secondary" disabled>Conjunto completo · ZIP ↓</button>
           <button id="download-coupon" data-export="coupon" data-i18n="ui.downloadCoupon" class="secondary" disabled>Descargar probeta de ajuste ↓</button>
           <button data-export="config" data-i18n="ui.downloadConfig" class="secondary" disabled>Configuración JSON ↓</button>
         </div>
@@ -295,7 +295,7 @@
         >Apoyar en Ko-fi</a>
       </section>
       <footer>
-        <span>Killflash · ALPHA TACTICAL · v3.4.9</span>
+        <span>Killflash · ALPHA TACTICAL · v3.5.0</span>
         <nav aria-label="Enlaces del proyecto" data-i18n-attrs="aria-label:ui.projectLinks">
           <a
             href="https://github.com/fetitxe/killflash"

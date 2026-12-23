@@ -235,8 +235,9 @@ muestran en el resumen y se conservan en el JSON junto con la opción elegida.
 El inserto comienza con diámetro 40, abertura 3, pared 0,6, profundidad 8,
 marco radial 1,2 y holgura 0,2; acople y marco axial valen cero. El resultado mide
 Ø39,8 × 8 mm. Los otros montajes comienzan con acople 14 y falda 1,6; el paso libre y el
-chaflán se calculan automáticamente. Dos piezas añade un labio axial de 1;
-tres piezas usa asiento 1, tapón de inserción 3 y cabeza de 0,8. Ambos cartuchos
+chaflán se calculan automáticamente. El cartucho retenido por el visor añade un
+labio axial de 1 mm. La variante con tapón usa un asiento de 1 mm, inserción
+de 3 mm y cabeza de 0,8 mm. Ambos cartuchos
 parten de un aro de 1,2 y una prolongación de 0,6. Los
 ejemplos de dos piezas incluyen su cara frontal medida. El formulario de dos
 piezas comienza con A=40 y C=33 mm.
@@ -247,7 +248,11 @@ se requiere introducir esa medida.
 Los [ejemplos](EJEMPLOS.md) contienen configuraciones reproducibles.
 
 El JSON independiente y el incluido en cada ZIP se guardan en v5.
-Los archivos planos sin versión o v1 se interpretan como inserto interior. V2 conserva
+Los archivos planos sin versión deben contener al menos un campo del inserto
+original (`diameter`, `hexSize`, `height`, `wall`, `rim`, `clearance`, `rotation` o
+`segments`). Los valores numéricos se escriben como números JSON. Las cadenas
+y listas no se convierten en medidas. Los archivos v1 se interpretan como
+inserto interior. V2 conserva
 la construcción integral; v3 conserva sus opciones desmontables. La importación
 de estas versiones al editor v5 fija los valores calculados anteriormente, transforma la referencia
 de lente y mantiene `calculation: legacy`, incluido el origen axial original.

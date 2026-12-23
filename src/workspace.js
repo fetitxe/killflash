@@ -49,7 +49,8 @@ export function setupWorkspace(form, panel) {
     const sticky = mobile.matches && height >= 500 && panel.offsetHeight + nav.offsetHeight <= height * .64;
     panel.classList.toggle('unpinned', mobile.matches && !sticky);
     const root = document.documentElement.style;
-    root.setProperty('--preview-height', (sticky ? panel.offsetHeight : 0) + 'px');
+    const pinned = sticky && getComputedStyle(panel).position === 'sticky';
+    root.setProperty('--preview-height', (pinned ? panel.offsetHeight : 0) + 'px');
     root.setProperty('--nav-height', nav.offsetHeight + 'px');
     root.setProperty('--alert-height', (getComputedStyle(feedback).position === 'sticky' ? feedback.offsetHeight : 0) + 'px');
     const canvas = panel.querySelector('canvas');

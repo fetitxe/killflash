@@ -14,8 +14,8 @@ Elige el montaje según la superficie que recibirá la pieza:
 | Cuerpo roscado | Diámetro entre crestas del visor y perfil completo del filete | En el inserto se resta la holgura a ambos diámetros de rosca. En la falda se suma a ambos. |
 | Exterior con casquillo flexible | Diámetro exterior del visor | El casquillo tiene ajustes interior y exterior independientes. Se fabrica aparte. |
 | Falda ranurada y abrazadera | Diámetro exterior del visor y anchura de abrazadera | Raíz continua y ranuras redondeadas. Abrazadera aparte. |
-| Cartucho retenido por el visor, dos piezas | Diámetro de montaje y límites de la superficie de apoyo | El cuerpo y el aro apoyan en zonas distintas de la cara frontal exterior o del escalón interior. |
-| Cartucho con tapón a presión, tres piezas | Diámetro del alojamiento interior o de la superficie exterior | Asiento y tapón del propio cuerpo retienen el cartucho. |
+| Cartucho retenido por el visor | Diámetro de montaje y límites de la superficie de apoyo | El cuerpo y el aro apoyan en zonas distintas de la cara frontal exterior o del escalón interior. |
+| Cartucho con tapón a presión | Diámetro del alojamiento interior o de la superficie exterior | Asiento y tapón del propio cuerpo retienen el cartucho. |
 
 Abre **Dónde medir** y pulsa una letra para ir al campo correspondiente.
 Los esquemas indican dónde medir y se dibujan sin escala. Cambia las medidas
@@ -72,7 +72,8 @@ encuadre de la vista actual.
 
 **Importar JSON** admite las versiones 1 a 5. Al abrir un archivo anterior,
 el editor actualiza la configuración en memoria y conserva las referencias
-originales de cálculo. Descarga el JSON para guardar una copia en v5.
+originales de cálculo. Descarga el JSON para guardar una copia en v5. El editor rechaza archivos
+sin versión que no contienen ningún parámetro del inserto original.
 
 Cada campo indica su unidad: milímetros (mm) para las medidas lineales y grados
 (°) para el giro. Los recuentos se expresan en ranuras o segmentos.
@@ -90,9 +91,8 @@ En **Montaje**, elige las opciones en este orden.
 4. **Sujeción al visor**. Elige cómo sujetar el cuerpo. Un cartucho retenido dentro del cuerpo sigue necesitando que compruebes la sujeción del cuerpo al visor.
 5. **Tope axial del cuerpo**. Cuando hay tramo de acople, puedes limitar la entrada del panal integrado. Con panal integrado y juntas en un cono, selecciona primero el tope. Los cartuchos ya tienen apoyo propio.
 
-El número de piezas de la construcción incluye cuerpo, cartucho y tapón según
-corresponda. El casquillo se imprime aparte y suma una pieza. El resumen detalla
-también las juntas y la abrazadera comerciales. Las opciones incompatibles se
+El selector indica el total de piezas que se descargan en STL, incluido el
+casquillo si lo hay. El resumen enumera aparte las juntas y la abrazadera. Las opciones incompatibles se
 muestran desactivadas. Al cambiar el hombro o el número de juntas se adapta
 el espacio reservado en el ejemplo. Si has escrito esa medida o importado un
 JSON, el editor la conserva y avisa cuando resulta insuficiente.
@@ -146,8 +146,7 @@ siendo independiente. El contacto con el visor por sí solo no garantiza que
 la falda quede retenida.
 
 Comprueba el paso óptico y la sección longitudinal. La probeta con nervios
-incluye el casquillo entero y la falda completa sin panal. Imprime todas las
-piezas de la probeta y ensaya el montaje con el material y el proceso previstos.
+incluye el casquillo entero y la falda completa sin panal.
 
 «Rellenar residuos pequeños» cierra huecos perimetrales parciales cuya anchura
 mínima sea menor que el umbral indicado. Las celdas completas se conservan.
@@ -187,8 +186,7 @@ comercial como referencia.
 
 Ejemplo de inserto con A de 40 mm, altura radial de 0,35 mm y holgura de
 0,2 mm. La rosca del visor tiene diámetros 40 y 40,7 mm. La del inserto
-queda en 39,8 y 40,5 mm. Estos valores ilustran el cálculo y deben ajustarse
-al visor y al proceso de impresión.
+queda en 39,8 y 40,5 mm. Sustituye los valores del ejemplo por las medidas de la rosca real.
 
 ### Rejilla desmontable
 
@@ -251,9 +249,8 @@ y el casquillo cuando corresponden. Las juntas y la abrazadera se compran aparte
   Un tapón anular entra desde el frente; su cabeza apoya en el cuerpo y limita
   la inserción sin prensar el cartucho. Conserva el mismo diámetro exterior del
   cuerpo. Configura longitud de inserción, interferencia diametral, chaflán y
-  espesor de cabeza. Prueba primero el cierre con la probeta: la fuerza de
-  montaje y la retención dependen de material y proceso; una resina frágil puede
-  agrietarse. Monta y extrae el tapón actuando sobre su aro, nunca sobre el panal.
+  espesor de cabeza. La interferencia del tapón es nominal. La aplicación no
+  calcula la fuerza necesaria para introducirlo o extraerlo.
 
 En **ambos modelos**, abre «Cartucho» y elige una de las dos medidas que definen
 el panal. Con «Espesor radial del aro» la aplicación mantiene el grosor elegido
@@ -288,10 +285,8 @@ La referencia de lente sigue siendo una medida aparte: el reborde del visor no
 representa la lente. Comprueba que ninguna pieza llegue a tocarla durante todo
 el juego del cartucho. El paso indicado no predice viñeteo.
 
-Imprime, lava, seca y cura el cartucho por separado. Separar las piezas facilita
-su sustitución y evita comprimirlo radialmente, pero no garantiza evitar
-roturas durante el lavado, secado o curado. Comprueba el proceso y la tenacidad
-del material por separado del encaje mecánico.
+El cartucho tiene su propio STL. Para sustituirlo sin modificar el cuerpo,
+conserva el diámetro del aro, su longitud total y las superficies de apoyo.
 
 ### Sujeción al visor con juntas tóricas
 
@@ -399,7 +394,7 @@ En las construcciones desmontables, la probeta conserva el cuerpo y los apoyos
 completos, pero sustituye el panal por un aro de las mismas medidas. Sirve para
 probar inserción, juegos y retención; no prueba la resistencia de los tabiques.
 
-Las cotas son nominales. Comprueba el encaje con tu visor, material e impresora.
+Las cotas son nominales. El ajuste real depende de las tolerancias del conjunto.
 Las ranuras y el casquillo no calculan deformación ni fuerza de retención; el
 paso óptico por sí solo no permite descartar viñeteo.
 

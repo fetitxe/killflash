@@ -71,6 +71,11 @@ test.describe('touch', () => {
     await expect(page.locator('#preview-kind')).toHaveValue('full');
     await page.locator('a[href="#settings"]').tap();
     await expect(page.locator('#settings')).toBeFocused();
+    await expect.poll(() => page.evaluate(() => {
+      const heading = document.querySelector('#settings .section-heading').getBoundingClientRect();
+      const preview = document.querySelector('#preview').getBoundingClientRect();
+      return heading.top >= preview.bottom && heading.bottom <= innerHeight;
+    })).toBe(true);
     await fits(page);
   });
 });

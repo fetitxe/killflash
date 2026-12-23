@@ -15,6 +15,25 @@ export const AXES = {
   stop: ['none', 'flange', 'shoulder'],
 };
 
+// Only printable components count here. Commercial rings and clamps are
+// listed separately in the assembly summary.
+export function componentIds({ construction, retention }) {
+  const ids = ['body'];
+  if (construction !== 'integral') ids.push('cartridge');
+  if (construction === 'retainer') ids.push('retainer');
+  if (retention === 'sleeve') ids.push('sleeve');
+  return ids;
+}
+
+// Evaluate the new construction/interface, not the outgoing solver or grooves.
+export function choiceConflict(p, field, value) {
+  if (field === 'position') return null;
+  const candidate = { ...p, [field]: value };
+  if (field === 'construction' && p.construction === 'integral') candidate.calculation = 'extendedRing';
+  if (field === 'retention' && value === 'slotted' && p.retention !== value) candidate.oRingCount = 'none';
+  return conflict(candidate);
+}
+
 export function conflict(p) {
   const internal = p.position === 'internal', cartridge = p.construction !== 'integral';
   const adapter = p.retention === 'sleeve' || p.retention === 'slotted';

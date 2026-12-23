@@ -3,6 +3,13 @@ import { extendedRing } from './designs.js';
 import { ringIDLimit } from './o-ring.js';
 import { ribFitText } from './field-text.js';
 import { seatDiameter } from './mount-checks.js';
+import { componentIds } from './matrix.js';
+
+export function constructionLabel(p, translate) {
+  const count = componentIds(p).length;
+  return translate(count === 1 ? 'option.onePart' : 'option.manyParts',
+    { count, name: translate('option.construction.' + p.construction) });
+}
 
 export function formatRingID(groove, language) {
   const max = groove.seat ?? groove.diameter;
@@ -75,7 +82,7 @@ export function summaryLines(model, language) {
     { gap: fmt(Math.abs(d.lens.tipGap), 5) }));
   if (d.lens && !detached && p.stop !== 'none') lines.push(t('summary.gridGap', { gap: fmt(d.lens.gridGap, 5) }));
   if (p.construction !== 'integral') {
-    if (p.schemaVersion < 4) lines.push(t(p.construction === 'visor' ? 'option.constructionVisor' : 'option.constructionRetainer'));
+    if (p.schemaVersion < 4) lines.push(constructionLabel(p, t));
     if (p.construction === 'visor') lines.push(t(d.thread && !inside ? 'summary.threadFace' : recessed ? 'summary.recessReference'
       : p.frontFace === 'flush' ? (p.shape === 'cone' ? 'summary.visorReferenceCone' : 'summary.visorReferenceFlush') : 'summary.visorReference',
       { outer: fmt(p.visorRimOuter), inner: fmt(p.visorRimOpening) }));

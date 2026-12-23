@@ -17,7 +17,8 @@ El resumen distingue las piezas impresas de los accesorios comerciales.
 
 En **Cotas**, selecciona una medida para verla en la sección o la planta.
 Pulsa el valor para editar el campo correspondiente. Si hay un conflicto,
-puedes elegir una corrección comprobada o deshacer la última edición numérica.
+puedes elegir una corrección comprobada. **Deshacer** y **Rehacer** recuperan
+hasta 100 cambios de la sesión, incluidos montajes, importaciones y correcciones.
 En **Cotas → Ensamblaje** puedes revisar los ajustes y desplazar el cartucho
 en la sección. **Dimensiones del conjunto** muestra los solapes entre piezas
 del modelo y de la probeta por separado.
@@ -70,6 +71,7 @@ npm run dev
 | `npm run test:browser` | Comprueba edición, accesibilidad y descargas en Chromium, Firefox y WebKit. |
 | `npm run test:full` | Recorre también las 90 configuraciones desde el formulario y por importación en cada motor. |
 | `npm run test:reference` | Compara los STL, el JSON y los resultados ópticos con la referencia versionada. |
+| `npm run test:history` | Repite la comparación al deshacer y rehacer las 90 configuraciones. |
 | `npm run stress` | Repite ediciones, importaciones y cambios de incidencia en Chromium. |
 | `npm run build` | Compila la aplicación en `dist/`. |
 | `npm run preview:subpath` | Sirve el build en `http://127.0.0.1:4175/killflash/`. |

@@ -5,7 +5,9 @@ import Module from 'manifold-3d';
 import { references, verify } from './reference.mjs';
 import { matrixDefaults } from '../src/matrix.js';
 import { generateAssembly } from '../src/assembly.js';
-import { serializeConfig } from '../src/config.js';
+import { serializeConfig, validateConfig } from '../src/config.js';
+import { createHistory } from '../src/history.js';
+import { rayX } from '../tests/ray.js';
 import { encodeSTL } from '../src/stl.js';
 import { encodeZIP } from '../src/zip.js';
 import { opticalInput, createOpticalAudit } from '../src/optics.js';
@@ -15,6 +17,16 @@ wasm.setup();
 const rows = [], now = () => performance.now();
 const hash = data => createHash('sha256').update(data).digest('hex');
 const sample = { angle: 9, azimuth: 37 };
+function verifyEngraving(config, model) {
+  const d = validateConfig(config), p = model.parameters;
+  const z = (d.markZ ?? (d.gridStart ?? 0) + p.height / 2) - p.markHeight / 4;
+  const body = model.components.find(piece => piece.id === 'body');
+  const bottom = rayX(body, z, 0, -Math.PI / 2).at(-1);
+  const opposite = rayX(body, z, 0, Math.PI / 2).at(-1);
+  const inside = p.construction === 'integral' ? d.openingRadius : d.pocketRadius;
+  assert.ok(Math.abs(opposite - bottom - p.markDepth) < 3e-4, 'Measured engraving depth');
+  assert.ok(bottom * d.cos - inside >= 0.6 * (opposite * d.cos - inside) - 3e-4, 'Remaining wall');
+}
 function run(config) {
   const start = now();
   const model = generateAssembly(wasm, config);
@@ -31,6 +43,7 @@ function run(config) {
     const encoded = now();
     encodeZIP(files);
     const packed = now();
+    verifyEngraving(config, model);
     const metrics = { generation: generated - start, prepare: prepared - generated,
       map: measured - prepared, curve: projected - measured, stl: encoded - projected, zip: packed - encoded };
     const signatures = { stl: files.map(f => hash(new Uint8Array(f.data))),
@@ -39,13 +52,35 @@ function run(config) {
   } finally { audit.dispose(); }
 }
 
-const repeats = process.argv.includes('--repeat') ? 3 : 1;
+const replay = process.argv.includes('--history');
+const repeats = replay || process.argv.includes('--repeat') ? 3 : 1;
 const baseline = process.argv.slice(2).find(arg => !arg.startsWith('--'));
 const cases = [...references()];
 assert.equal(cases.length, 90);
+// Bookend the real configurations with two edits so even the first and
+// last cases must be recovered by both undo and redo.
+const history = createHistory();
+let active = { config: matrixDefaults(), id: 'initial' };
+function recover(pass) {
+  if (!replay) return cases;
+  if (!pass) {
+    for (const item of [...cases, { config: matrixDefaults(), id: 'reset' }]) {
+      history.record(active, { kind: 'import' });
+      active = item;
+    }
+    return cases;
+  }
+  const direction = pass === 1 ? 'undo' : 'redo';
+  const restored = cases.map(() => (active = history.move(direction, active)));
+  active = history.move(direction, active);
+  assert.equal(active.id, pass === 1 ? 'initial' : 'reset');
+  assert.deepEqual(pass === 1 ? [...restored].reverse() : restored, cases);
+  return restored;
+}
 run(matrixDefaults());
 for (let i = 0; i < repeats; i++) {
-  const pass = cases.map(({ id, config }) => ({ id, ...run({ ...config }) }));
+  const pass = recover(i).map(({ id, config }) => ({ id, ...run({ ...config }) }));
+  if (replay && i === 1) pass.reverse();
   if (baseline) verify(pass, baseline);
   if (i === 0) rows.push(...pass);
   else for (const [j, item] of pass.entries()) {
@@ -67,7 +102,7 @@ function summary(data) {
   }));
 }
 const version = JSON.parse(readFileSync('package.json')).version;
-const report = { version, node: process.version, repeats, summary: summary(rows), rows };
+const report = { version, node: process.version, repeats, replay, summary: summary(rows), rows };
 mkdirSync('artifacts', { recursive: true });
 writeFileSync('artifacts/benchmark-' + version + '.json', JSON.stringify(report, null, 2));
 console.table(report.summary);

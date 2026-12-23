@@ -104,10 +104,20 @@ function copyFields(to, from, fields) {
 }
 
 export function createDrafts() {
-  const drafts = new Map(), positions = new Map();
+  let drafts = new Map(), positions = new Map();
   // Only untouched example dimensions may follow a change of stop or ring count.
   // An explicit edit is significant even if it equals the example value.
-  const protectedSizes = new Set();
+  let protectedSizes = new Set();
+  // Records are replaced, never edited in place. Copy the bank indexes so
+  // earlier configurations can share their unchanged parameter records.
+  function snapshot() {
+    return { drafts: new Map(drafts), positions: new Map(positions), protectedSizes: new Set(protectedSizes) };
+  }
+  function restore(bank) {
+    drafts = new Map(bank.drafts);
+    positions = new Map(bank.positions);
+    protectedSizes = new Set(bank.protectedSizes);
+  }
   function protect(p) { protectedSizes.add(bankKey(p)); }
   function updateExample(from, to) {
     const key = to.retention === 'slotted' ? 'bridge' : to.retention === 'sleeve' ? 'sleeveFrontGap' : null;
@@ -191,5 +201,5 @@ export function createDrafts() {
     remember(fresh);
     return fresh;
   }
-  return { change, remember, reset, protect };
+  return { change, remember, reset, protect, snapshot, restore };
 }

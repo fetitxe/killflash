@@ -229,6 +229,12 @@ export function renderControls(form, p) {
         }
       }
       input.id = input.name = f.key;
+      // A partial number (badInput) cannot be written back to a native
+      // numeric control. Keep it invalid until edited, even if optional.
+      if (f.nullable && Number.isNaN(p[f.key])) {
+        derivedSizes.set(input, NaN);
+        input.addEventListener('input', () => derivedSizes.delete(input), { once: true });
+      }
       if (f.key === 'threadDepth' || (extendedRing(p) && ['opticalDiameter', 'cartridgeRim'].includes(f.key))) {
         input.addEventListener('input', () => derivedSizes.delete(input));
       }

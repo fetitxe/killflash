@@ -1,6 +1,6 @@
 {
   "name": "killflash-web",
-  "version": "3.5.0",
+  "version": "3.6.0",
   "private": true,
   "type": "module",
   "description": "Generador paramétrico de rejillas hexagonales con STL y visor 3D, para GitHub Pages",
@@ -12,6 +12,7 @@
     "examples": "node scripts/generate-examples.mjs",
     "benchmark": "node scripts/benchmark.mjs",
     "test:reference": "node scripts/benchmark.mjs tests/fixtures/reference.json",
+    "test:history": "npm run test:reference -- --history",
     "memory": "node --expose-gc scripts/memory.mjs",
     "test:browser": "playwright test --grep-invert @exhaustive",
     "test:full": "playwright test",

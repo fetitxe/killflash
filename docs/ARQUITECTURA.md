@@ -9,6 +9,7 @@ la previsualización y las descargas.
 | `geometry.js` | Patrón hexagonal, recorte, anchura de huecos y validación de mallas. |
 | `i18n.js`, `locales/`, `model-text.js` | Diccionarios ES/EN, formatos y textos del modelo. |
 | `matrix.js` | Compatibilidad entre opciones, valores iniciales y memoria de las selecciones. |
+| `history.js`, `editor-history.js` | Historial de operaciones, agrupación por campo, botones y atajos de teclado. |
 | `config.js`, `designs.js` | Esquema v5, resolución automática y migración de configuraciones. |
 | `mount-profile.js` | Diámetros de ajuste en ambos extremos, perfil axial y chaflán de entrada. |
 | `mount-checks.js` | Recorrido de montaje, apoyo efectivo, paso del casquillo, distancia a la lente y precisión de cotas. |
@@ -608,6 +609,8 @@ fallar la prueba. El conjunto básico de Chromium se ejecuta con
   el JSON esperado. La segunda importa las medidas y descarga los conjuntos y
   probetas. Compara los STL byte a byte con la generación en Node, verifica
   los CRC del ZIP y coteja la configuración con el esquema actual.
+  También comprueba el límite del historial con 105 ediciones y 100 pasos
+  en cada sentido, incluida la identidad binaria del STL final.
 - Las referencias de `browser/references/` comparan el dibujo a escala fija en
   Chromium. Las etiquetas se comprueban por separado para evitar diferencias
   tipográficas entre sistemas. Para revisar un cambio intencionado, ejecuta
@@ -616,6 +619,30 @@ fallar la prueba. El conjunto básico de Chromium se ejecuta con
 
 Las pruebas automáticas se complementan con revisión manual del foco, lector
 de pantalla, teclado virtual y gestos en dispositivos reales.
+
+## Historial del editor
+
+Cada paso conserva los parámetros del borrador, los valores por montaje y
+posición, las dimensiones editadas explícitamente, la referencia anterior
+para las correcciones y el aviso de importación. Se copian los índices de
+los mapas y se comparten los registros de parámetros sin mutarlos. El límite
+es de 100 operaciones en memoria. Una sesión de escritura termina al salir
+del campo o enviar el formulario. La generación automática no la interrumpe.
+
+La restauración invalida el trabajo pendiente y vuelve a validar el borrador
+antes de regenerar las mallas. Se mantienen los valores opcionales vacíos
+y la precisión de las dimensiones derivadas. El historial no almacena
+geometría, archivos cargados, estados de cámara ni recursos de WebGL.
+
+## Profundidad del grabado
+
+En el cuerpo, el espesor disponible es la apotema exterior mínima de la banda
+elegida menos el radio máximo de la abertura o del alojamiento del cartucho.
+La profundidad objetivo es el 15 % de la altura del símbolo, limitada al
+intervalo de 0,20 a 0,60 mm. El corte se limita además al 40 % del espesor
+disponible. En paredes finas puede quedar por debajo de 0,20 mm.
+El JSON registra la profundidad radial calculada en `derived.markDepth`.
+Al importar un diseño anterior se recalcula a partir de sus dimensiones.
 
 ## Mediciones locales
 
@@ -628,6 +655,9 @@ de pantalla, teclado virtual y gestos en dispositivos reales.
 - `npm run test:reference -- --repeat` hace tres pasadas tras el calentamiento,
   exige resultados idénticos y conserva las muestras. Calcula la mediana
   por configuración antes de resumir los tiempos de toda la matriz.
+- `npm run test:history` recorre la matriz, la recupera en orden inverso
+  al deshacer y en orden directo al rehacer. Cada pasada compara las firmas
+  y comprueba la profundidad del grabado sobre los triángulos del cuerpo.
 - `npm run benchmark` recorre la matriz una vez tras el calentamiento. Informa
   de mediana, percentil 95 y máximo en ms entre configuraciones. Mide la
   generación con probetas y auditorías, preparación óptica, mapa detallado

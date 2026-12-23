@@ -20,7 +20,7 @@ jobs:
       - run: npm run test:full
       - run: npm run stress
       - run: npm run memory
-      - run: npm run test:reference -- --repeat
+      - run: npm run test:history
       - uses: actions/upload-artifact@v4
         if: always()
         with:

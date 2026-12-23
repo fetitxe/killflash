@@ -9,7 +9,32 @@
   .model-feedback .export-description { margin-top: 3px; }
 }
 .settings { min-width: 0; padding: 20px; }
-.section-heading { gap: 8px; margin-bottom: 18px; }
+.section-heading { gap: 6px; flex-wrap: wrap; margin-bottom: 18px; }
+.history-actions {
+  display: flex;
+  margin-left: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.history-actions button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: 35px;
+  height: 34px;
+  color: var(--accent);
+  border: 0;
+  background: transparent;
+  border-radius: 5px;
+}
+.history-actions button + button { border-left: 1px solid var(--line); }
+.history-actions button:disabled { opacity: .42; cursor: default; }
+.history-actions button:enabled:hover { background: var(--alpha-mineral); }
+.history-actions svg { stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 370px) {
+  .section-heading h2 { flex-basis: 100%; }
+  .history-actions { margin-left: 0; }
+}
 #choose-config {
   border: 1px solid var(--line);
   background: var(--alpha-surface);

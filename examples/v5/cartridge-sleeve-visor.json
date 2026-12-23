@@ -91,6 +91,6 @@
   "derived": {
     "mark": true,
     "markHeight": 4,
-    "markDepth": 0.25
+    "markDepth": 0.6
   }
 }

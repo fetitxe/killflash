@@ -13,6 +13,7 @@ import { describeConflict } from './diagnostics.js';
 import { assess, planCorrections } from './prediction.js';
 import { createInspector } from './inspector.js';
 import { toEditorConfig } from './config.js';
+import { setupHistory } from './editor-history.js';
 import { createDrafts, matrixDefaults } from './matrix.js';
 import { FIELDS, renderControls, readControls, updateControls, translateControls, switchRingSizing } from './controls.js';
 import { exportFile, saveFile } from './exports.js';
@@ -46,39 +47,30 @@ const generation = workerSlot(spawnGenerator);
 const corrections = createCorrectionQueue(spawnGenerator);
 const assistance = createAssistance(form, inspector, feedback.focus, applyCorrection);
 const assessDraft = () => assess(readControls(form));
-let lastValid, undo, editing, applying = false;
-const undoButton = document.createElement('button');
-undoButton.type = 'button';
-undoButton.className = 'undo-change';
-function setUndo(change) {
-  undo = change;
-  undoButton.remove();
-  if (!change) return;
-  const input = form.elements[change.field];
-  undoButton.textContent = t('predict.undo');
-  undoButton.setAttribute('aria-controls', input.id);
-  input.closest('[data-field]').append(undoButton);
-}
-function writeEdit(field, value, restore) {
+let lastValid, applying = false;
+const edits = setupHistory(form, () => ({
+  parameters: current, bank: drafts.snapshot(), lastValid, lastEditedField, notice: currentNotice,
+}), state => {
+  invalidate();
+  drafts.restore(state.bank);
+  loadDraft(state.parameters, state.notice);
+  lastValid = state.lastValid;
+  lastEditedField = state.lastEditedField;
+  regenerate();
+}, feedback.focus);
+
+function applyCorrection(error, field, value) {
+  if (currentError !== error || !error.verified?.some(c => c.field === field && c.value === value)) return;
   const input = form.elements[field];
   if (input.disabled || input.type !== 'number') return;
   $('preview').classList.remove('enlarged');
   applying = true;
   try {
-    input.value = Number.isFinite(value) ? String(value) : '';
+    input.value = String(value);
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    setUndo(restore);
     feedback.focus(input);
-  } finally { applying = false; editing = undefined; }
+  } finally { applying = false; edits.finish(); }
 }
-function applyCorrection(error, field, value) {
-  if (currentError !== error || !error.verified?.some(c => c.field === field && c.value === value)) return;
-  writeEdit(field, value, { field, value: current[field] });
-}
-undoButton.addEventListener('click', () => {
-  if (undo) writeEdit(undo.field, undo.value);
-});
-form.addEventListener('focusout', event => { if (editing === event.target) editing = undefined; });
 
 function setState(key) { stateKey = key; state.textContent = t(key); }
 function message(key, params) { currentError = null; statusText = { key, params }; feedback.clear(); status.textContent = t(key, params); }
@@ -118,6 +110,9 @@ async function start() {
   const svg = new URL(location.href).searchParams.get('view') === 'svg';
   const main = document.querySelector('main');
   main.inert = true;
+  // Firefox can restore the previous enabled state on reload. Lock exports
+  // before awaiting the renderer, even if the previous model was valid.
+  exportButtons.forEach(button => { button.disabled = true; });
   try {
     if (svg) enableFallback('view.requested');
     else if (!window.WebGL2RenderingContext) enableFallback();
@@ -238,7 +233,6 @@ function regenerate({ focusErrors = false, initial = false } = {}) {
     loading.hidden = true;
     lastModel = displayedModel = data;
     lastValid = draft.input;
-    editing = undefined;
     updateSummary(localizeModel(data, getLanguage()), { resetOptions: true }); showModel();
     setState('state.ready');
     message('status.ready', { count: data.components.length + data.coupons.length, triangles: fmt(data.stats.triangles, 0) });
@@ -247,7 +241,7 @@ function regenerate({ focusErrors = false, initial = false } = {}) {
   }, code => fail(new ModelError(code)));
 }
 function loadDraft(p, notice) {
-  setUndo(); lastValid = editing = undefined;
+  lastValid = undefined;
   current = p; currentNotice = notice; lastEditedField = undefined;
   $('import-notice').textContent = notice ? t(notice.key, notice.params) : '';
   renderControls(form, p);
@@ -255,13 +249,10 @@ function loadDraft(p, notice) {
 form.addEventListener('input', event => {
   invalidate();
   const key = event.target.id === 'metric-pitch' ? 'threadPitch' : event.target.name;
-  if (!applying) {
-    if (event.target.type !== 'number') { setUndo(); lastValid = undefined; }
-    else if (editing !== event.target) {
-      setUndo({ field: key, value: current[key] });
-      editing = event.target;
-    }
-  }
+  const numeric = event.target.type === 'number';
+  const kind = applying ? 'correction' : event.target.id === 'metric-pitch' ? 'metric' : 'edit';
+  edits.record(kind, key, numeric);
+  if (!numeric) lastValid = undefined;
   lastEditedField = key;
   if (key === 'openingMode') switchRingSizing(form);
   if (['position', 'shape', 'construction', 'retention'].includes(key)) {
@@ -279,6 +270,7 @@ form.addEventListener('input', event => {
     current = readControls(form);
     updateControls(form, current);
   }
+  edits.refresh();
   message('status.pending');
   assistance.setDraft(assessDraft());
   debounce = setTimeout(regenerate, 550);
@@ -292,7 +284,9 @@ form.addEventListener('click', event => {
     return;
   }
   if (event.target.id === 'reset-parameters') {
+    edits.record('reset');
     loadDraft(drafts.reset(current));
+    edits.refresh();
     $('reset-parameters').focus({ preventScroll: true });
     regenerate();
   }
@@ -309,7 +303,7 @@ $('language').addEventListener('change', event => {
   updatePartLabels();
   inspector.translate();
   optics.translate();
-  if (undo) undoButton.textContent = t('predict.undo');
+  edits.refresh();
   assistance.refresh();
 });
 
@@ -335,18 +329,20 @@ for (const button of exportButtons) button.addEventListener('click', () => {
 $('choose-config').addEventListener('click', () => $('import-config').click());
 $('import-config').addEventListener('change', async event => {
   const file = event.target.files[0]; if (!file) return;
-  invalidate(); setUndo(); currentNotice = null; $('import-notice').textContent = ''; message('status.pending');
+  invalidate(); edits.finish(); $('import-notice').textContent = ''; message('status.pending');
   const importID = requestID;
   try {
     if (file.size > 100000) throw new ModelError('error.fileSize');
     const raw = await file.text(); if (requestID !== importID) return;
     let input; try { input = JSON.parse(raw); } catch { throw new ModelError('error.invalidConfig'); }
     const { config, notice } = toEditorConfig(input);
+    edits.record('import');
     drafts.remember(current);
     drafts.protect(config);
-    loadDraft(config, notice); regenerate({ focusErrors: true });
+    loadDraft(config, notice); edits.refresh(); regenerate({ focusErrors: true });
   } catch (error) {
     if (requestID !== importID) return;
+    currentNotice = null;
     setState('state.invalid');
     showError({ code: 'error.import', cause: error.code ? error : new ModelError('error.invalidConfig'), fields: [] }, true);
     analytics.error('import', current.mode);

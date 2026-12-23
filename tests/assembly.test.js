@@ -96,7 +96,9 @@ test('automatic engraving scales to short grids, small diameters and thin frames
     allValid(m); const p = m.parameters, radius = d.outerAt(0);
     assert.ok(p.markHeight > 0 && p.markHeight <= p.height * 0.65 + 1e-9);
     assert.ok(p.markHeight * MANADA_ASPECT <= radius * 0.5 + 1e-9);
-    assert.ok(p.markDepth > 0 && p.markDepth <= (radius * d.cos - d.openingRadius) * 0.25 + 1e-9);
+    const available = radius * d.cos - d.openingRadius;
+    assert.ok(p.markDepth > 0 && p.markDepth <= available * 0.4 + 1e-9);
+    if (p.height === 0.5) near(p.markDepth, Math.min(0.2, available * 0.4));
     near(m.stats.height, input.height); near(m.stats.diameter, input.diameter - input.clearance);
     const z = p.height / 2 - p.markHeight / 4;
     near(rayX(m.components[0], z, 0, -Math.PI / 2).at(-1), radius - p.markDepth);

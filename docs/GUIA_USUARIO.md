@@ -532,10 +532,7 @@ manuales de 10 mm quedan 4 mm de unión. Si pides 5 mm, puedes reducir la unión
 a 4 mm, acortar las ranuras a 9 mm o alargar el acople a 15 mm. El resto de las
 medidas introducidas se conserva y las automáticas se recalculan.
 
-**Deshacer cambio** recupera el valor anterior del último campo numérico
-editado, incluso si el borrador anterior tenía un error. Cambiar de montaje,
-restablecer o importar descarta esa opción. Las propuestas respetan las
-medidas del visor y la referencia de la lente.
+Las propuestas respetan las medidas del visor y la referencia de la lente.
 
 **Revisar** abre el apartado correspondiente y lleva el foco a la medida
 indicada. Si el error afecta a más de dos campos, **Más campos** muestra
@@ -545,5 +542,26 @@ al campo implicado. La validación automática conserva el foco mientras escribe
 
 Si se supera el límite de celdas o el tiempo de cálculo, aumenta la abertura
 hexagonal o reduce el diámetro. «Restablecer modelo» recupera los valores iniciales
-del montaje activo. Las medidas se conservan durante la sesión; guarda un JSON
-para recuperarlas después. Puedes empezar con uno de los [ejemplos](EJEMPLOS.md).
+del montaje activo. Puedes empezar con uno de los [ejemplos](EJEMPLOS.md).
+
+## Deshacer y rehacer
+
+Las flechas junto a **Configuración** permiten recorrer los últimos 100 cambios.
+Si importas otro diseño o restableces el modelo, puedes volver al anterior
+con **Deshacer**. Al editar una medida también puedes pulsar **Deshacer cambio**
+junto al campo. Escribir varias cifras seguidas cuenta como una sola edición.
+Al deshacer la selección de un perfil de rosca se recuperan todas sus medidas en un solo paso.
+
+| Acción | Windows y Linux | macOS |
+| --- | --- | --- |
+| Deshacer | Ctrl + Z | ⌘ + Z |
+| Rehacer | Ctrl + Y o Ctrl + Mayús + Z | ⌘ + Mayús + Z |
+
+Mientras escribes en un campo, el navegador gestiona los atajos de edición.
+Usa las flechas del encabezado para recorrer diseños sin salir del editor.
+El idioma, la cámara y las vistas se gestionan por separado.
+
+Si vuelves a un borrador con errores, las descargas se bloquean hasta que
+recuperes o generes un modelo válido. Una edición nueva descarta los pasos
+que quedaban por rehacer. El historial se pierde al recargar o cerrar la
+página. Guarda el JSON para conservar el diseño.

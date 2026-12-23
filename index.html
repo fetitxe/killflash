@@ -52,6 +52,14 @@
         <section id="settings" class="settings" aria-labelledby="settings-title" tabindex="-1">
           <div class="section-heading">
             <h2 id="settings-title" data-i18n="ui.settings">Configuración</h2>
+            <div class="history-actions">
+              <button id="undo" type="button" disabled aria-keyshortcuts="Control+z Meta+z" data-i18n-attrs="aria-label:controls.undo">
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M3 10h11a6 6 0 0 1 6 6v3"/></svg>
+              </button>
+              <button id="redo" type="button" disabled aria-keyshortcuts="Control+y Control+Shift+z Meta+Shift+z" data-i18n-attrs="aria-label:controls.redo">
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24"><path d="m15 4 6 6-6 6m6-6H10a6 6 0 0 0-6 6v3"/></svg>
+              </button>
+            </div>
             <button id="choose-config" type="button" data-i18n="controls.import" aria-label="Importar JSON de configuración (v1–v5)" data-i18n-attrs="aria-label:ui.import">Importar JSON</button>
           </div>
           <input id="import-config" type="file" accept=".json,application/json" hidden aria-label="Importar JSON de configuración (v1–v5)" data-i18n-attrs="aria-label:ui.import">
@@ -295,7 +303,7 @@
         >Apoyar en Ko-fi</a>
       </section>
       <footer>
-        <span>Killflash · ALPHA TACTICAL · v3.5.0</span>
+        <span>Killflash · ALPHA TACTICAL · v3.6.0</span>
         <nav aria-label="Enlaces del proyecto" data-i18n-attrs="aria-label:ui.projectLinks">
           <a
             href="https://github.com/fetitxe/killflash"

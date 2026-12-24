@@ -37,7 +37,7 @@ test('ES and EN cover the same keys, placeholders, controls and static page cont
 
 test('literal page text and accessible labels cannot bypass the dictionaries', () => {
   const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  const neutral = new Set(['Killflash · ALPHA TACTICAL', 'KILLFLASH', 'Killflash.', 'Español', 'English', 'mm', '3D', 'X', 'Z', 'Z ↑', '—', `Killflash · ALPHA TACTICAL · v${JSON.parse(fs.readFileSync('package.json')).version}`]);
+  const neutral = new Set(['Killflash · ALPHA WOLVES TACTICAL', 'KILLFLASH', 'Killflash.', 'Español', 'English', 'mm', '3D', 'X', 'Z', 'Z ↑', '—', `Killflash · ALPHA WOLVES TACTICAL · v${JSON.parse(fs.readFileSync('package.json')).version}`]);
   // These live regions are translated by main.js according to the current job state.
   const liveRegions = /\bid="(?:status|model-state)"/;
   for (const [, tag, attrs, content] of html.matchAll(/<([a-z][\w-]*)([^>]*)>([^<>]+)</gi)) {
@@ -47,7 +47,7 @@ test('literal page text and accessible labels cannot bypass the dictionaries', (
   }
   for (const [, attrs] of html.matchAll(/<[a-z][\w-]*\s([^>]+)>/gi)) {
     for (const [, attribute, text] of attrs.matchAll(/\b(aria-label|alt|title|placeholder)="([^"]+)"/g)) {
-      if (text === 'ALPHA TACTICAL') continue;
+      if (text === 'ALPHA WOLVES TACTICAL') continue;
       const translations = attrs.match(/\bdata-i18n-attrs="([^"]+)"/)?.[1].split(' ') || [];
       assert.ok(translations.some(value => value.startsWith(attribute + ':')), 'Untranslated attribute: ' + text);
     }

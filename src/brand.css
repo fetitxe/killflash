@@ -1,4 +1,4 @@
-/* ALPHA TACTICAL identity: approved artwork, independent of product controls. */
+/* ALPHA WOLVES TACTICAL identity: Manada and two-line wordmark, independent of product controls. */
 .topbar {
   min-height: 108px;
   height: auto;
@@ -10,7 +10,7 @@
   border-bottom: 1px solid var(--alpha-line);
 }
 .brand { display: block; flex-shrink: 0; line-height: 0; }
-.brand img { display: block; width: 230px; height: auto; }
+.brand img { display: block; width: 266px; height: auto; }
 .brand-project {
   display: grid;
   gap: 6px;
@@ -28,7 +28,7 @@ form label, legend { font-size: 14px; }
 .brand:focus-visible { outline-color: var(--alpha-surface); }
 @media (max-width: 1000px) {
   .topbar { gap: 20px; padding-inline: 4%; }
-  .brand img { width: 205px; }
+  .brand img { width: 215px; }
   .brand-project { padding-left: 20px; }
   .local-badge { max-width: 130px; line-height: 1.5; }
 }

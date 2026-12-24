@@ -1,5 +1,5 @@
 /** Approved Manada outline, copied from public/brand/manada.svg.
- * Source master: ALPHA TACTICAL identity v1.0; SVG coordinates are Y-down.
+ * Source master: ALPHA WOLVES TACTICAL identity v2, original Manada v1.0; SVG coordinates are Y-down.
  * Keep this contour and the approved SVG together when updating the identity.
  */
 export const MANADA_OUTLINE = Object.freeze([

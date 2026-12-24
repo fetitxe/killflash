@@ -1,5 +1,7 @@
 # Killflash
 
+**ALPHA WOLVES TACTICAL** · Un proyecto autogestionado de Alpha Wolves. *Autonomía en común.* [Uso de la identidad](docs/IDENTIDAD.md)
+
 [Aplicación web](https://fetitxe.github.io/killflash/)
 
 Generador de rejillas hexagonales para visores ópticos. Permite configurar un
@@ -96,7 +98,7 @@ detalla cómo reproducir las mediciones.
 La geometría se calcula en el navegador mediante Manifold WASM y se visualiza con
 Three.js. Los módulos y el archivo WASM se sirven por HTTP o HTTPS.
 
-El enlace «Contacto» abre el formulario de ALPHA TACTICAL en Tally. La URL
+El enlace «Contacto» abre el formulario del proyecto en Tally. La URL
 solo incluye el origen `project=killflash`. El destinatario se configura en Tally.
 Para usar otro formulario, define `VITE_TALLY_FORM_ID` al compilar con su
 identificador público. Un valor vacío oculta el enlace.

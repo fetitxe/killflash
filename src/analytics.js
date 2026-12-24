@@ -21,7 +21,7 @@ export function createAnalytics({ win = globalThis.window, doc = globalThis.docu
   function payload(name, data) {
     const locale = language() === 'en' ? 'en' : 'es';
     return { website: WEBSITE_ID, hostname: 'fetitxe.github.io', url: '/killflash/',
-      title: 'Killflash · ALPHA TACTICAL', language: locale, referrer: '',
+      title: 'Killflash · ALPHA WOLVES TACTICAL', language: locale, referrer: '',
       ...(name ? { name, data } : {}) };
   }
   function send(event) {

@@ -162,6 +162,6 @@ function ringSummary(model, language) {
 export function packageNotes(model, kind, language) {
   const t = createTranslator(language), localized = localizeModel(model, language);
   const description = kind === 'probeta' ? localized.couponDescription : t('export.assembly');
-  return [`Killflash · ALPHA TACTICAL · JSON v${model.parameters.schemaVersion} · ${t(`export.${kind}`)}`, t('export.units'),
+  return [`Killflash · ALPHA WOLVES TACTICAL · JSON v${model.parameters.schemaVersion} · ${t(`export.${kind}`)}`, t('export.units'),
     description, ...partsList(kind === 'probeta' ? { ...model, components: model.coupons } : model, t), ...threadSummary(model, language), ...ringSummary(model, language), ...ribSummary(model, language), ...localized.notes, t('export.references'), ''].join('\n');
 }

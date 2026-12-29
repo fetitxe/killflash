@@ -11,7 +11,8 @@ import { checkPackage, collectEvents } from './interchange.mjs';
 
 const load = name => import(pathToFileURL(resolve('src', name + '.js')));
 const recovering = process.argv[2] === 'recover';
-const current = recovering || process.argv[2] === 'candidate';
+const library = process.argv[2] === 'library';
+const current = library || recovering || process.argv[2] === 'candidate';
 const { AXES, resolveMatrix, matrixDefaults, createDrafts, choiceConflict, componentIds } = await load('matrix');
 const { FIELDS, groupsFor } = await load('controls');
 const { fieldPresentation, measurementGuideData, groupLabel, groupSummary } = await load('field-text');
@@ -137,6 +138,17 @@ for (const row of rows) {
 const housing = read('tests/fixtures/v4/captured_housing.json');
 const earlier = structuredClone(housing);
 const designs = [...cases];
+if (library) {
+  const { backup, readBackup, planRestore, candidates } = await load('io/library');
+  const originals = cases.map(([name, p], i) => ({
+    id: String(i).padStart(32, '0'), name, createdAt: 1, updatedAt: 1,
+    config: serializeConfig(validateConfig(p).p),
+  }));
+  const rows = candidates(readBackup(JSON.parse(backup(originals))), []);
+  const restored = planRestore(rows, rows.map(() => 'add'), [], assert.fail, 2);
+  assert.deepEqual(restored, JSON.parse(JSON.stringify(originals)));
+  for (const [i, design] of restored.entries()) cases[i] = [design.name, toEditorConfig(design.config).config];
+}
 delete earlier.grid.gridStandOff;
 const samples = {
   flat: { diameter: 42, height: 7 }, v1: { schemaVersion: 1, hexSize: 3.5, wall: 0.45, height: 3 },

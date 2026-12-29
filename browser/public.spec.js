@@ -39,6 +39,21 @@ async function publicPreview(page, blocked, language = 'es', disable = false) {
   return failures;
 }
 
+test('library names, previews, parameters and backups stay out of analytics', async ({ page }) => {
+  const failures = await publicPreview(page, false);
+  await page.locator('#open-library').click();
+  await page.locator('#design-name').fill('Private design');
+  await page.locator('#save-design').click();
+  await expect(page.locator('#library article')).toHaveCount(1);
+  const event = page.waitForEvent('download');
+  await page.locator('#library-backup').click();
+  await (await event).delete();
+  const events = await page.evaluate(() => window.events);
+  expect(events.map(e => e.name || 'pageview')).toEqual(['pageview', 'model_initial']);
+  expect(events[1].data).toEqual({ mode: 'insert' });
+  expect(failures).toEqual([]);
+});
+
 test('published build keeps support and contact links and sends only the expected usage events', async ({ page }) => {
   const failures = await publicPreview(page, false);
   await expect(page.locator('#contact')).toHaveAttribute('href', 'https://tally.so/r/laA4rk?project=killflash');

@@ -826,6 +826,35 @@ queda intacta. Al continuar, la sesión cancela tareas, bloquea las descargas,
 restaura los parámetros y vuelve a ejecutar las comprobaciones y el generador.
 La recuperación no cuenta como generación en las métricas.
 
+## Biblioteca de diseños
+
+`killflash.library` usa IndexedDB v1, independiente de `killflash.work`.
+El almacén `designs` contiene la identidad, el nombre, las fechas de creación
+y edición en milisegundos, el JSON público v5 y un identificador de escritura.
+`thumbnails` guarda PNG por identificador y `meta` guarda la revisión global.
+La lectura y la comprobación de revisión se hacen en transacciones coherentes.
+Si cambia la revisión entre lectura y escritura, la operación se cancela.
+La asociación del editor con una ficha dura en memoria y se comprueba por
+identificador de escritura al volver a abrir la biblioteca.
+
+`src/io/library.js` define el contenedor portátil `killflash-library`, versión 1.
+Cada entrada de `designs` incluye `id`, `name`, `createdAt`, `updatedAt` y `config`.
+Los archivos de un solo diseño pasan por el lector habitual y se normalizan a
+v5. Los nombres se comparan en NFC y minúsculas. Se comprueban identificador,
+nombre y parámetros para proponer las acciones antes de restaurar. La selección
+no puede sustituir dos veces la misma ficha.
+
+`src/library-import.js` genera secuencialmente los modelos elegidos en un
+worker independiente del editor. Una sola transacción escribe el lote completo
+y sus miniaturas. La generación en lote no lanza eventos de analítica ni cambia
+la sesión. Al abrir una ficha se sigue el flujo de importación del editor,
+incluidas la invalidación de descargas y la nueva revisión de geometría.
+
+`src/thumbnail.js` proyecta los triángulos de los componentes validados con
+un búfer de profundidad y una cámara fija. La caché se consulta al acercarse
+cada ficha a la vista. Si Canvas 2D no está disponible, se conservan los
+parámetros. Las copias portátiles omiten imágenes, mallas y revisiones locales.
+
 ## Paso geométrico de rayos paralelos
 
 `ui/optics.js` selecciona la superficie visible y las pérdidas que se

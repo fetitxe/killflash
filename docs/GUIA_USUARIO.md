@@ -586,13 +586,51 @@ Al volver verás el ejemplo inicial y la fecha de tu trabajo.
   que decidas qué diseño conservar.
 - **Descartar recuperación** elimina las copias guardadas, previa confirmación.
 
-En **Guardado local** puedes borrar las copias o desactivar el guardado.
+En **Guardado local** puedes borrar el borrador y su última versión válida o
+desactivar el guardado automático. Ambas acciones conservan **Mis diseños**.
 El diseño abierto se mantiene en pantalla. Si otra pestaña ha guardado cambios
 antes que esta, se detiene el guardado aquí para protegerlos.
 
 El navegador puede eliminar datos al liberar espacio, borrar los datos del sitio
 o cerrar una sesión privada. Descarga el JSON para conservar una copia del
 diseño válido o abrirla en otro navegador.
+
+## Mis diseños
+
+Abre **Mis diseños** junto a **Guardado local**. Escribe un nombre y pulsa
+**Guardar diseño** cuando el modelo esté validado. La ficha muestra el montaje,
+las medidas principales, las fechas y una miniatura del conjunto completo,
+incluso si estabas viendo la probeta o habías ocultado alguna pieza.
+
+Busca por nombre, filtra por posición, forma, construcción o sujeción y ordena
+por nombre o fecha. **Abrir** lleva las medidas al editor y regenera el modelo.
+Puedes volver al anterior con **Deshacer**. Para conservar cambios en una
+ficha abierta, pulsa **Actualizar** y confirma el nombre. Si quieres una
+variante, dale otro nombre y pulsa **Guardar como nuevo**.
+
+**Duplicar** crea una copia de la ficha guardada. **Renombrar** y **Eliminar**
+solo actúan sobre la ficha seleccionada. El historial del editor no revierte
+estas operaciones. Si otra pestaña ha cambiado la biblioteca, revisa la lista
+actualizada antes de guardar.
+
+### Copias de seguridad
+
+- **Descargar JSON** guarda los parámetros de una ficha en el formato del
+  editor. **Descargar copia completa** incluye todas las fichas legibles,
+  con sus nombres y fechas, aunque haya un filtro activo.
+- En el otro navegador abre **Mis diseños → Importar diseño o copia** y elige
+  el JSON. Puedes importar archivos individuales de versiones anteriores.
+- Revisa la selección. Los diseños nuevos se añaden y las coincidencias se
+  omiten por defecto. **Guardar otra copia** conserva ambos. **Reemplazar**
+  está disponible si el identificador o el nombre designa una sola ficha.
+- Pulsa **Importar selección**. Se regeneran las piezas y miniaturas antes
+  de guardar el lote. Cancelar durante la validación o recibir un error
+  conserva la biblioteca anterior. Para editar una ficha importada, ábrela.
+
+La biblioteca se comparte entre los dos idiomas del mismo sitio y perfil
+de navegador. El guardado es local. Antes de borrar datos o cambiar de equipo,
+descarga la copia completa. El borrador automático, el historial y los STL
+quedan fuera de esa copia.
 
 ## Deshacer y rehacer
 

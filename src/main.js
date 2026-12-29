@@ -9,6 +9,8 @@ import './assistance.css';
 import './optical.css';
 import './workspace.css';
 import './recovery.css';
+import './library.css';
+import { createLibrary } from './library.js';
 import { createRecovery } from './recovery.js';
 import { createOpticalView } from './optical-view.js';
 import { createSession } from './application/session/editor.js';
@@ -68,6 +70,7 @@ const session = createSession(matrixDefaults(), {
     ready: publishModel, error: reportError, suggestions: assistance.corrections,
   },
 });
+const library = createLibrary(session, spawnGenerator);
 const edits = setupHistory(form, session, feedback.focus);
 
 function applyCorrection(error, field, value) {
@@ -146,6 +149,7 @@ function showModel() {
   optics.update(visibleModel, pieces === data.coupons, session.revision);
 }
 function invalidate() {
+  library.refresh();
   exportButtons.forEach(b => { b.disabled = true; exportRevisions.delete(b); });
   loading.hidden = true;
   if (closed) return;
@@ -199,6 +203,7 @@ function updateSummary(data, { fresh = true, resetOptions = false } = {}) {
   if (resetOptions) for (const id of ['body', 'sleeve', 'cartridge', 'retainer']) $(`show-${id}`).checked = true;
 }
 function publishModel(data, initial) {
+  library.refresh();
   loading.hidden = true;
   updateSummary(localizeModel(data, getLanguage()), { resetOptions: true });
   showModel();
@@ -224,6 +229,7 @@ function reportError(error, focus, source) {
 }
 
 function loadDraft(p, notice, focus) {
+  if (!focus) library.detach();
   $('import-notice').textContent = notice ? t(notice.key, notice.params) : '';
   renderControls(form, p);
   if (focus) form.querySelector('[name="' + focus + '"]:checked, select[name="' + focus + '"]')?.focus({ preventScroll: true });
@@ -310,6 +316,7 @@ $('import-config').addEventListener('change', event => {
 });
 window.addEventListener('pagehide', () => {
   closed = true;
+  library.dispose();
   recovery.close();
   session.dispose();
   optics.close();

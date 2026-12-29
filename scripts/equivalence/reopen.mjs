@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 import Module from 'manifold-3d';
 
 const load = name => import(pathToFileURL(resolve('src', name + '.js')));
-const io = process.argv[3] === 'v4.0.0' ? 'io/' : '';
+const io = ['v4.0.0', 'v4.1.0'].includes(process.argv[3]) ? 'io/' : '';
 const { toEditorConfig, validateConfig, serializeConfig } = await load(io + 'config');
 const { generateAssembly } = await load('assembly');
 const { encodeSTL } = await load(io + 'stl');

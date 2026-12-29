@@ -33,6 +33,10 @@ Con **Importar JSON** puedes recuperar configuraciones v1–v5. Las descargas
 se guardan en JSON v5. Los [ejemplos](docs/EJEMPLOS.md) incluyen el inserto
 inicial de Ø39,8 × 8 mm y conjuntos de hasta cuatro piezas independientes.
 
+**Guardado local** conserva el borrador y la última versión válida en el
+navegador. Al volver, elige **Continuar diseño** para recuperar las medidas y
+regenerar las piezas. Para llevarte el diseño a otro dispositivo, descarga el JSON.
+
 La sujeción por rosca genera un filete helicoidal en el cuerpo rígido,
 macho en un inserto y hembra en una falda. Admite cilindros y conos,
 panal integrado y ambos cartuchos. La probeta conserva el perfil de la rosca
@@ -77,7 +81,8 @@ npm run dev
 | `npm run memory` | Comprueba la memoria del motor con una rejilla densa y 100 generaciones. |
 | `npm run test:kernel` | Recorre los 90 diseños con Manifold, mide el grabado y comprueba la liberación de recursos por diseño. Para diez vueltas usa `npm run test:kernel -- 10`. |
 | `npm run test:browser` | Comprueba edición, accesibilidad y descargas en Chromium, Firefox y WebKit. |
-| `npm run test:full` | Recorre también las 90 configuraciones desde el formulario y por importación en cada motor. |
+| `npm run test:full` | Recorre también las 90 configuraciones desde el formulario, por importación y tras recargar en cada motor. |
+| `npm run test:recovery` | Compara los 90 diseños recuperados con la etiqueta Git `v4.0.0`, incluidos los STL y las probetas. |
 | `npm run test:reference` | Compara los STL, el JSON y los resultados ópticos con la referencia versionada. |
 | `npm run test:history` | Compara los STL, el JSON y la óptica de 90 diseños al importar, deshacer y rehacer en la sesión del editor. |
 | `npm run stress` | Repite ediciones, importaciones y cambios de incidencia en Chromium. |

@@ -44,6 +44,7 @@ export interface Session {
 export type Command =
   | { type: 'finish' | 'close' | 'begin' | 'read' }
   | { type: 'move', direction: Direction }
+  | { type: 'restore', next: Checkpoint }
   | { type: 'record', next: Checkpoint, action: Action }
   | { type: 'generate', revision: number }
   | { type: 'invalid' | 'failed', revision: number, error: Diagnostic }
@@ -53,6 +54,7 @@ export type Command =
 export type Later = (milliseconds: number, callback: () => void) => () => void
 export type Evaluation = Assessment & { input: Draft, conflict?: Limit }
 export interface Ports {
+  checkpoint?(state: Checkpoint, validated: boolean): void
   later: Later
   bank: {
     snapshot(): Bank

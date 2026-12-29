@@ -10,7 +10,8 @@ import { exerciseAnalysis } from './analysis.mjs';
 import { checkPackage, collectEvents } from './interchange.mjs';
 
 const load = name => import(pathToFileURL(resolve('src', name + '.js')));
-const current = process.argv[2] === 'candidate';
+const recovering = process.argv[2] === 'recover';
+const current = recovering || process.argv[2] === 'candidate';
 const { AXES, resolveMatrix, matrixDefaults, createDrafts, choiceConflict, componentIds } = await load('matrix');
 const { FIELDS, groupsFor } = await load('controls');
 const { fieldPresentation, measurementGuideData, groupLabel, groupSummary } = await load('field-text');
@@ -84,7 +85,26 @@ for (const row of rows) {
   const id = Object.values(row).join('/');
   try { resolveMatrix(row); }
   catch (e) { records.matrix[id] = problem(e); continue; }
-  const p = matrixDefaults(row);
+  let p = matrixDefaults(row);
+  if (recovering) {
+    const { readRecovery, STORAGE_VERSION } = await load('io/recovery');
+    const { createSession } = await load('application/session/editor');
+    const saved = { parameters: p, bank: createDrafts().snapshot(), lastValid: p };
+    const { current, backup } = readRecovery({ version: STORAGE_VERSION, enabled: true,
+      revision: 1, savedAt: 1, verified: true }, structuredClone(saved), structuredClone(saved));
+    assert.deepEqual(current.parameters, p);
+    assert.deepEqual(backup.parameters, p);
+    const noop = () => {};
+    let generated;
+    const editor = createSession(matrixDefaults(), {
+      bank: createDrafts(), assess, checks: { cancel: noop }, render: noop,
+      view: { lock: noop, history: noop, pending: noop, evaluated: noop, generating: noop },
+      generation: { cancel: noop, run({ parameters }) { generated = parameters; } },
+    });
+    editor.restore(current);
+    assert.deepEqual(generated, assess(p).result.p);
+    p = editor.draft;
+  }
   recordForm(id, p);
   // Extra snapshots exercise controls hidden by the example values. These
   // are editor drafts, not additional mesh or fit claims.

@@ -19,6 +19,8 @@ export function reduce(state, command) {
       return { ...state, revision: revision + 1, phase: { status: 'closed' }, history: emptyHistory() };
     case 'begin':
       return { ...state, revision: revision + 1, phase: { status: 'pending' } };
+    case 'restore':
+      return { present: command.next, revision: revision + 1, history: emptyHistory(), phase: { status: 'pending' } };
     case 'read':
       return { ...state, revision: revision + 1, phase: { status: 'reading' },
         history: { ...history, group: undefined } };

@@ -5,12 +5,13 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { differences } from './compare.mjs';
 
-const tag = 'v3.6.0';
+const recovery = process.argv.includes('--recovery');
+const tag = recovery ? 'v4.0.0' : 'v3.6.0';
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const commit = git('rev-parse', tag + '^{commit}');
-assert.equal(commit, '1b62b059045e3466c1852680b70a100b36673218', 'Unexpected reference tag');
+assert.equal(commit, recovery ? '3f101093324a717cd701185fd000c7db6d5defdc' : '1b62b059045e3466c1852680b70a100b36673218', 'Unexpected reference tag');
 const self = process.argv.includes('--self');
-const out = resolve('artifacts/equivalence', self ? 'control' : 'candidate');
+const out = resolve('artifacts/equivalence', recovery ? 'recovery' : self ? 'control' : 'candidate');
 mkdirSync(out, { recursive: true });
 const dir = mkdtempSync(out + '/trees-');
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
@@ -21,7 +22,8 @@ save('summary', { ...info, passed: false, state: 'running' });
 
 function run(name) {
   const cwd = dir + '/' + name;
-  const identity = name === 'comparison' && !self ? 'candidate' : 'reference';
+  const identity = recovery ? (name === 'comparison' ? 'recover' : 'candidate')
+    : name === 'comparison' && !self ? 'candidate' : 'reference';
   execFileSync(process.execPath, [probe, identity], { cwd, stdio: 'inherit' });
   const result = read(cwd + '/results.json');
   save(name, result);
@@ -47,9 +49,9 @@ try {
   assert.equal(Object.keys(fixed).length, 90);
   for (const [id, signature] of Object.entries(fixed)) assert.equal(expected.models[id]?.signature, signature, id);
   const actual = run('comparison');
-  const changes = differences(expected, actual, { identity: !self });
+  const changes = differences(expected, actual, { identity: !self && !recovery });
   const reopen = fileURLToPath(new URL('./reopen.mjs', import.meta.url));
-  execFileSync(process.execPath, [reopen, copy + '/exchange.json'], { cwd: base, stdio: 'inherit' });
+  execFileSync(process.execPath, [reopen, copy + '/exchange.json', tag], { cwd: base, stdio: 'inherit' });
   const reopened = read(base + '/reopened.json');
   if (self) {
     // Mutate only the in-memory copy, after saving its unmodified results.

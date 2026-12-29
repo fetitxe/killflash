@@ -1,4 +1,4 @@
-// Run with the untouched v3.6.0 tree as cwd. Only JSON and digests cross
+// Run with the untouched reference tree as cwd. Only JSON and digests cross
 // from the candidate. Never import implementation code from that tree.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -8,9 +8,10 @@ import { resolve } from 'node:path';
 import Module from 'manifold-3d';
 
 const load = name => import(pathToFileURL(resolve('src', name + '.js')));
-const { toEditorConfig, validateConfig, serializeConfig } = await load('config');
+const io = process.argv[3] === 'v4.0.0' ? 'io/' : '';
+const { toEditorConfig, validateConfig, serializeConfig } = await load(io + 'config');
 const { generateAssembly } = await load('assembly');
-const { encodeSTL } = await load('stl');
+const { encodeSTL } = await load(io + 'stl');
 const wasm = await Module();
 wasm.setup();
 const exchanged = JSON.parse(readFileSync(process.argv[2], 'utf8'));

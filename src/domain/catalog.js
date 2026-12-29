@@ -288,6 +288,8 @@ export function groupsFor(p) {
 /** @param {Transfer} scope */
 export const transferKeys = scope => Object.freeze(FIELDS.filter(f => f.transfer?.includes(scope)).map(f => f.key));
 export const bankFields = Object.freeze(['position', 'shape', 'construction', 'retention']);
+/** @param {import('./catalog-types.js').Draft} p */
+export const bankKey = p => bankFields.map(key => p[/** @type {keyof Draft} */ (key)]).join('/');
 export const exampleSizes = Object.freeze(FIELDS.filter(f => f.exampleSize).map(f => f.key));
 /** @param {Draft} p */
 export const exampleSize = p => exampleSizes.find(key => fieldFor(key).exampleSize === p.retention);

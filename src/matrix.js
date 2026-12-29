@@ -1,5 +1,5 @@
 import { matrixDefaults, resolveMatrix } from './domain/resolution/selection.js';
-import { bankFields, exampleSize, transferKeys } from './domain/catalog.js';
+import { bankKey, exampleSize, transferKeys } from './domain/catalog.js';
 import { RING_FIELDS, THREAD_FIELDS } from './domain/bindings.js';
 import { SCHEMA_VERSION } from './domain/defaults.js';
 import { threaded } from './domain/options.js';
@@ -12,7 +12,6 @@ export { upgradeAxes } from './domain/resolution/selection.js';
 
 // Keep independent drafts per construction and mounting surface. In particular
 // A for a bore is never copied into A for an outside diameter.
-const bankKey = p => bankFields.map(key => p[key]).join('/');
 const shared = transferKeys('shared'), integrated = transferKeys('integrated');
 const cartridge = transferKeys('cartridge'), liner = transferKeys('liner'), slots = transferKeys('slots');
 

@@ -10,6 +10,7 @@ la previsualización y las descargas.
 | `i18n.js`, `locales/`, `ui/language.js`, `model-text.js` | Selección de idioma, diccionarios ES/EN, formatos y textos del modelo. |
 | `domain/options.js`, `domain/resolution/selection.js` | Compatibilidad entre opciones y valores iniciales compartidos por el editor y los lectores de archivos. |
 | `matrix.js` | Memoria de las selecciones y transferencia de medidas entre borradores. |
+| `recovery.js`, `local-storage.js`, `io/recovery.js` | Elección del trabajo, transacciones IndexedDB y lectura del formato local. |
 | `application/session/reducer.js`, `editor.js`, `history.js` | Transiciones, revisión activa, borradores e historial de la sesión. |
 | `application/session/jobs.js`, `proposals.js` | Turnos de cálculo, cancelación, caducidad y comprobación de propuestas. |
 | `history.js`, `editor-history.js` | Adaptador del historial, botones, foco y atajos de teclado. |
@@ -79,14 +80,15 @@ El visor y la exportación reciben las mallas del generador validado.
 
 ## Comparación entre versiones
 
-Se necesita Git con la etiqueta `v3.6.0`, Node compatible, las dependencias de
-`npm ci` y la utilidad `tar`. Si el clon es superficial y falta la etiqueta,
-puedes obtenerla con `git fetch origin tag v3.6.0`.
+Se necesita Git con la etiqueta de referencia, Node compatible, las dependencias de
+`npm ci` y la utilidad `tar`. En un clon superficial puedes descargar las etiquetas
+con `git fetch origin tag v3.6.0 tag v4.0.0`.
 
 | Comando | Comparación | Informe en `artifacts/equivalence/` |
 | --- | --- | --- |
-| `npm run test:control` | Dos copias de la etiqueta y doce alteraciones deliberadas en memoria para probar el comparador. | `control/` |
-| `npm run test:equivalence` | Etiqueta frente a los fuentes locales de `src/`, incluidos los cambios sin commit. | `candidate/` |
+| `npm run test:control` | Dos copias de `v3.6.0` y doce alteraciones deliberadas en memoria para probar el comparador. | `control/` |
+| `npm run test:equivalence` | `v3.6.0` frente a los fuentes locales de `src/`, incluidos los cambios sin commit. | `candidate/` |
+| `npm run test:recovery` | `v4.0.0` frente al editor local tras clonar, leer y restaurar los 90 diseños de la matriz. | `recovery/` |
 
 Cada ejecución comprueba el commit de referencia y la versión de Manifold.
 Extrae la etiqueta en una carpeta temporal y ejecuta las dos copias en
@@ -784,6 +786,29 @@ los traduce junto con los metadatos del modelo. Los diccionarios locales tienen
 las mismas claves y sustituciones; cambiar de idioma actualiza textos y atributos
 accesibles sin repetir el cálculo. Solo el idioma se guarda en `localStorage`,
 con la clave `killflash.language`.
+
+## Recuperación local
+
+IndexedDB usa la base `killflash.work` y el almacén `editor`. El formato
+interno v1 es independiente del JSON público v5. Las importaciones pasan por
+el lector v1–v5 antes de entrar al editor. Cada copia conserva los parámetros
+sin resolver, los borradores por montaje, las medidas protegidas frente a cambios
+automáticos y el contexto de corrección. La clonación estructurada distingue
+un campo opcional vacío (`null`) de un número incompleto (`NaN`). No se
+almacenan mallas, archivos, cámara, trabajos del motor ni pasos de deshacer.
+
+Una edición, corrección, importación aceptada, restablecimiento o cambio de
+historial inicia la escritura de `draft` sin esperar al generador. Solo una
+respuesta válida de la revisión activa actualiza `valid`. La transacción incluye
+ambas copias y `meta` con versión, revisión, fecha y preferencia de guardado.
+El borrado conserva la preferencia y la revisión para impedir que una pestaña
+antigua reponga datos eliminados. Ante un conflicto de revisión o un fallo de
+escritura se detiene la cola de esa pestaña.
+
+La lectura comprueba ambas copias por separado. Una versión desconocida
+queda intacta. Al continuar, la sesión cancela tareas, bloquea las descargas,
+restaura los parámetros y vuelve a ejecutar las comprobaciones y el generador.
+La recuperación no cuenta como generación en las métricas.
 
 ## Paso geométrico de rayos paralelos
 

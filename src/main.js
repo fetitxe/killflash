@@ -8,6 +8,8 @@ import './inspector.css';
 import './assistance.css';
 import './optical.css';
 import './workspace.css';
+import './recovery.css';
+import { createRecovery } from './recovery.js';
 import { createOpticalView } from './optical-view.js';
 import { createSession } from './application/session/editor.js';
 import { workerSlot, later } from './worker-slot.js';
@@ -48,7 +50,9 @@ const spawnGenerator = () => new Worker(new URL('./generator.worker.js', import.
 const generation = workerSlot(spawnGenerator, { kind: 'generate' });
 const corrections = createCorrectionQueue(spawnGenerator);
 const assistance = createAssistance(form, inspector, feedback.focus, applyCorrection);
+const recovery = createRecovery(next => session.restore(next));
 const session = createSession(matrixDefaults(), {
+  checkpoint: recovery.checkpoint,
   later, bank: createDrafts(), generation, checks: corrections, decode: toEditorConfig,
   assess, plan: (draft, field, previous) => planCorrections(draft, field, FIELDS, previous),
   edit: editControls, render: loadDraft,
@@ -103,6 +107,7 @@ async function start() {
   const svg = new URL(location.href).searchParams.get('view') === 'svg';
   const main = document.querySelector('main');
   main.inert = true;
+  const storage = recovery.start();
   // Firefox can restore the previous enabled state on reload. Lock exports
   // before awaiting the renderer, even if the previous model was valid.
   exportButtons.forEach(button => { button.disabled = true; });
@@ -115,7 +120,7 @@ async function start() {
       viewer = createViewer($('viewport'), () => setTimeout(enableFallback, 0));
     }
   } catch (error) { console.warn(error); enableFallback(); }
-  finally { main.inert = false; }
+  finally { await storage; main.inert = false; }
   if (!closed) session.start();
 }
 function viewOptions() { return { body: $('show-body').checked, sleeve: $('show-sleeve').checked, cartridge: $('show-cartridge').checked, retainer: $('show-retainer').checked, separated: $('separated').checked, clamp: $('show-clamp').checked, oRings: $('show-orings').checked }; }
@@ -203,7 +208,7 @@ function publishModel(data, initial) {
     button.disabled = button.hidden;
     if (!button.hidden) exportRevisions.set(button, data.revision);
   }
-  analytics.generated(data.parameters, { initial });
+  if (!session.recovering) analytics.generated(data.parameters, { initial });
 }
 
 function reportError(error, focus, source) {
@@ -214,7 +219,7 @@ function reportError(error, focus, source) {
     source = error.code === 'error.timeout' ? 'timeout' : worker ? 'worker' : 'geometry';
   } else setState('state.invalid');
   showError(error, focus);
-  analytics.error(source, session.draft.mode);
+  if (!session.recovering) analytics.error(source, session.draft.mode);
 }
 
 function loadDraft(p, notice, focus) {
@@ -255,6 +260,7 @@ form.addEventListener('click', event => {
 });
 $('language').addEventListener('change', event => {
   setLanguage(event.target.value, languageStorage); translatePage(); translateControls(form);
+  recovery.translate();
   state.textContent = t(stateKey);
   const lastModel = session.model(session.revision);
   const { notice: currentNotice, error: currentError } = session;
@@ -302,6 +308,7 @@ $('import-config').addEventListener('change', event => {
 });
 window.addEventListener('pagehide', () => {
   closed = true;
+  recovery.close();
   session.dispose();
   optics.close();
   optics.invalidate();

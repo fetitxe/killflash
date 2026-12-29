@@ -19,6 +19,7 @@ jobs:
       - run: npm test
       - run: npm run test:control
       - run: npm run test:equivalence
+      - run: npm run test:recovery
       - run: npm run build
       - run: npx playwright install --with-deps --only-shell chromium firefox webkit
       - run: npm run test:full

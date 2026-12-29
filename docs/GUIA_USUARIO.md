@@ -566,6 +566,31 @@ Si se supera el límite de celdas o el tiempo de cálculo, aumenta la abertura
 hexagonal o reduce el diámetro. «Restablecer modelo» recupera los valores iniciales
 del montaje activo. Puedes empezar con uno de los [ejemplos](EJEMPLOS.md).
 
+## Retomar un diseño
+
+**Guardado local** está activo por defecto. Conserva un trabajo en este navegador,
+incluidas las medidas que dejaste en otros montajes. Guarda también el borrador
+si falta una medida o el cálculo sigue en curso. Antes de cerrar, espera a ver
+**Guardado en este navegador**.
+
+Al volver verás el ejemplo inicial y la fecha de tu trabajo.
+
+- **Continuar diseño** recupera el borrador y vuelve a comprobarlo. Si queda
+  un error, puedes corregirlo o abrir **Guardado local** y elegir
+  **Recuperar última versión válida** cuando esté disponible.
+- **Nuevo diseño** deja el ejemplo en pantalla. El primer cambio sustituye
+  la copia anterior. Si editas sin elegir, el guardado queda en pausa hasta
+  que decidas qué diseño conservar.
+- **Descartar recuperación** elimina las copias guardadas, previa confirmación.
+
+En **Guardado local** puedes borrar las copias o desactivar el guardado.
+El diseño abierto se mantiene en pantalla. Si otra pestaña ha guardado cambios
+antes que esta, se detiene el guardado aquí para protegerlos.
+
+El navegador puede eliminar datos al liberar espacio, borrar los datos del sitio
+o cerrar una sesión privada. Descarga el JSON para conservar una copia del
+diseño válido o abrirla en otro navegador.
+
 ## Deshacer y rehacer
 
 Las flechas junto a **Configuración** permiten recorrer los últimos 100 cambios.
@@ -585,5 +610,5 @@ El idioma, la cámara y las vistas se gestionan por separado.
 
 Si vuelves a un borrador con errores, las descargas se bloquean hasta que
 recuperes o generes un modelo válido. Una edición nueva descarta los pasos
-que quedaban por rehacer. El historial se pierde al recargar o cerrar la
-página. Guarda el JSON para conservar el diseño.
+que quedaban por rehacer. Al recargar o recuperar un diseño, el historial
+empieza de nuevo.

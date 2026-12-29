@@ -1,6 +1,6 @@
 /** @import { Draft } from '../../domain/catalog-types.js' */
 /** @import { FieldId, Problem } from '../../domain/contracts.js' */
-/** @import { Ports, Command, Change, Direction, Diagnostic, Notice, Evaluation } from './types.js' */
+/** @import { Ports, Command, Change, Direction, Diagnostic, Notice, Evaluation, Checkpoint } from './types.js' */
 import { bankFields, fieldFor } from '../../domain/catalog.js';
 import { initialSession, reduce, exportable } from './reducer.js';
 
@@ -14,17 +14,20 @@ export function createSession(initial, ports) {
     lastValid: undefined, lastEditedField: undefined });
   /** @type {(() => void) | undefined} */
   let unschedule;
+  let restoredRevision = -1;
 
   /** @param {Command} command */
   function dispatch(command) {
     const next = reduce(state, command);
     if (next === state) return false;
     state = next;
+    if (command.type === 'record' || command.type === 'move' || command.type === 'ready')
+      ports.checkpoint?.(state.present, command.type === 'ready');
     return true;
   }
 
   // Revoke the export first, even if cancellation synchronously fires a callback.
-  /** @param {Extract<Command, {type: 'move'}> | {type: 'begin' | 'read' | 'close'}} command */
+  /** @param {Extract<Command, {type: 'move' | 'restore'}> | {type: 'begin' | 'read' | 'close'}} command */
   function interrupt(command) {
     if (!dispatch(command)) return false;
     unschedule?.();
@@ -150,6 +153,16 @@ export function createSession(initial, ports) {
     /** @param {Change & {kind: 'metric' | 'edit'}} change @param {string} value */
     edit(change, value) { edit(change, value); },
     move, importFile, correct,
+    /** @param {Checkpoint} next */
+    restore(next) {
+      if (!interrupt({ type: 'restore', next })) return;
+      restoredRevision = state.revision;
+      bank.restore(next.bank);
+      ports.render(next.parameters, next.notice);
+      view.history();
+      view.pending();
+      evaluate(state.revision);
+    },
     start() {
       if (state.phase.status !== 'idle') return;
       ports.render(initial);
@@ -169,6 +182,7 @@ export function createSession(initial, ports) {
     },
     get undo() { return state.history.past.at(-1)?.action; },
     get redo() { return state.history.future.at(-1)?.action; },
+    get recovering() { return state.revision === restoredRevision; },
     get revision() { return state.revision; },
     get status() { return state.phase.status; },
     get error() { return 'error' in state.phase ? state.phase.error : undefined; },

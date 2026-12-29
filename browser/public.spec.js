@@ -64,6 +64,22 @@ test('published build keeps support and contact links and sends only the expecte
   expect(failures).toEqual([]);
 });
 
+test('local recovery never sends a design or counts restoration as a new generation', async ({ page }) => {
+  const failures = await publicPreview(page, false);
+  await page.locator('#height').fill('7.25');
+  await ready(page);
+  await expect(page.locator('#local-work')).toHaveAttribute('data-state', 'saved');
+  await page.reload();
+  await ready(page);
+  await page.locator('#resume-work').click();
+  await ready(page);
+  await expect(page.locator('#height')).toHaveValue('7.25');
+  const events = await page.evaluate(() => window.events);
+  expect(events.map(e => e.name || 'pageview')).toEqual(['pageview', 'model_initial']);
+  expect(events[1].data).toEqual({ mode: 'insert' });
+  expect(failures).toEqual([]);
+});
+
 test('blocked metrics leave the editor and exports usable under the public path', async ({ page }) => {
   const failures = await publicPreview(page, true);
   await page.locator('#height').fill('0');

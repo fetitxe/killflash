@@ -31,10 +31,32 @@
       </label>
     </header>
     <main>
-      <div class="intro">
-        <p class="eyebrow" data-i18n="ui.tools">HERRAMIENTAS ALPHA WOLVES TACTICAL</p>
-        <h1>Killflash.</h1>
-        <p data-i18n="ui.intro">Mide. Configura. Descarga.</p>
+      <div class="workspace-heading">
+        <div class="intro">
+          <p class="eyebrow" data-i18n="ui.tools">HERRAMIENTAS ALPHA WOLVES TACTICAL</p>
+          <h1>Killflash.</h1>
+          <p data-i18n="ui.intro">Mide. Configura. Descarga.</p>
+        </div>
+        <details id="local-work">
+          <summary data-i18n="work.title">Guardado local</summary>
+          <div>
+            <label>
+              <input id="autosave" type="checkbox" disabled autocomplete="off">
+              <span data-i18n="work.auto">Guardar automáticamente en este navegador</span>
+            </label>
+            <p data-i18n="work.help">Se conservan el borrador y la última versión válida. Descarga el JSON para guardar una copia independiente.</p>
+            <button type="button" id="restore-valid" hidden data-i18n="work.valid">Recuperar última versión válida</button>
+            <button type="button" id="clear-work" hidden data-i18n="work.clear">Eliminar datos guardados</button>
+          </div>
+        </details>
+      </div>
+      <div id="work-warning" role="status" hidden></div>
+      <div id="work-offer" hidden>
+        <p id="work-description"></p>
+        <button type="button" id="resume-work" data-i18n="work.resume">Continuar diseño</button>
+        <button type="button" id="resume-valid" data-i18n="work.valid">Recuperar última versión válida</button>
+        <button type="button" id="new-work" data-i18n="work.new">Nuevo diseño</button>
+        <button type="button" id="discard-work" data-i18n="work.discard">Descartar recuperación</button>
       </div>
       <nav class="workspace-nav" aria-label="Secciones del configurador" data-i18n-attrs="aria-label:controls.settingSections">
         <a href="#settings" data-i18n="controls.edit">Configurar</a>
@@ -303,7 +325,7 @@
         >Apoyar en Ko-fi</a>
       </section>
       <footer>
-        <span>Killflash · ALPHA WOLVES TACTICAL · v4.0.0</span>
+        <span>Killflash · ALPHA WOLVES TACTICAL · v4.1.0</span>
         <nav aria-label="Enlaces del proyecto" data-i18n-attrs="aria-label:ui.projectLinks">
           <a
             href="https://github.com/fetitxe/killflash"

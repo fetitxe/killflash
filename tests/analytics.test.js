@@ -8,7 +8,7 @@ function fixture(options = {}) {
   const win = { location: location('https://fetitxe.github.io/killflash/?private=secret#measurements'), navigator: {}, ...options.win };
   const doc = { createElement: () => ({ dataset: {}, addEventListener(name, fn) { handlers[name] = fn; } }),
     head: { append(script) { scripts.push(script); } } };
-  let language = 'es';
+  let language = options.initialLanguage ?? 'es';
   const analytics = createAnalytics({ win, doc, production: true, language: () => language, ...options });
   return { analytics, events, scripts, win, handlers,
     language: value => { language = value; },
@@ -54,6 +54,20 @@ test('the assigned tracker sends one pageview and flushes events after loading',
     assert.equal(JSON.stringify(event).includes('secret'), false);
     assert.equal(JSON.stringify(event).includes('measurements'), false);
   }
+});
+
+test('a late script records the landing route once and attributes queued events to their own pages', () => {
+  const f = fixture({ initialLanguage: 'en' });
+  f.win.location.href = 'https://fetitxe.github.io/killflash/es/index.html?private=42#design';
+  f.language('es');
+  f.analytics.download({ mode: 'outer', kind: 'body', format: 'stl' });
+  f.win.location.href = 'https://fetitxe.github.io/killflash/';
+  f.language('en');
+  f.load();
+  f.handlers.load();
+  assert.deepEqual(f.events.map(e => [e.name ?? 'visit', e.url, e.language, e.referrer]), [
+    ['visit', '/killflash/', 'en', ''], ['download_started', '/killflash/es/', 'es', ''],
+  ]);
 });
 
 test('initial and edited models are counted separately with local configuration deduplication', () => {

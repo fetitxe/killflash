@@ -32,7 +32,7 @@ test('all components, assemblies, samples and reimport keep their nominal coordi
   await page.locator('#separated').check();
   await page.locator('#show-body').uncheck();
   for (const language of ['es', 'en']) {
-    await page.locator('#language').selectOption(language);
+    await page.locator('#language a[lang="' + language + '"]').click();
     for (const piece of model.components) {
       const file = await download(page, piece.id);
       expect(file.name).toBe('killflash_v5_sleeve_retainer_completo_mm_' + piece.id + '.stl');

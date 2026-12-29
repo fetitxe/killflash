@@ -785,7 +785,23 @@ Los errores del worker contienen `code`, `params` y `fields`. El hilo principal
 los traduce junto con los metadatos del modelo. Los diccionarios locales tienen
 las mismas claves y sustituciones; cambiar de idioma actualiza textos y atributos
 accesibles sin repetir el cálculo. Solo el idioma se guarda en `localStorage`,
-con la clave `killflash.language`.
+con la clave `killflash.language`. La URL tiene prioridad sobre esa preferencia.
+
+### Rutas de idioma
+
+Vite genera los dos documentos desde `index.html`. El complemento
+`scripts/site/pages.mjs` usa los mismos diccionarios que el editor para
+traducir texto y atributos antes de servirlos. Cada documento declara su
+propia URL canónica y los mismos enlaces alternativos. La raíz sirve inglés
+y es el destino de `x-default`. El castellano se publica en `es/`.
+`sitemap.xml` contiene únicamente esas dos direcciones.
+
+Los enlaces de cabecera funcionan sin JavaScript. Con el editor abierto,
+`navigation.js` usa `pushState` y `popstate` para cambiar de idioma sin
+reiniciar la sesión. Las direcciones conservan la exclusión de analítica,
+la vista SVG y los destinos de navegación del editor. Las medidas permanecen
+en el navegador. La imagen de ejemplo procede del visor WebGL del modelo
+inicial y se comparte en ambos idiomas.
 
 ## Recuperación local
 
@@ -1046,9 +1062,10 @@ la ruta pública con la compilación local e interceptan todas las peticiones.
 Comprueban también que editar y descargar sigue siendo posible si se bloquea
 el script.
 
-Umami Cloud se carga solo en la aplicación publicada en `fetitxe.github.io/killflash/`.
-El identificador del sitio es público; no permite consultar el panel. Las visitas
-se registran una vez por carga. Los eventos son:
+Umami Cloud se carga solo en las dos rutas públicas del generador.
+El identificador del sitio es público. Se registra una visita por carga
+con la ruta y el idioma de entrada. El cambio de idioma dentro de la sesión
+conserva esa visita.
 
 | Evento | Significado y propiedades |
 | --- | --- |
@@ -1062,7 +1079,8 @@ aplicación, incluida la inicial. Los errores se cuentan una vez por categoría 
 montaje durante esa carga. Un ZIP cuenta como una exportación. Iniciar una descarga
 no confirma que el usuario haya guardado el archivo ni que haya impreso una pieza.
 
-Cada envío incluye el idioma seleccionado y la ruta fija `/killflash/`. No se envían
+Los eventos incluyen el idioma activo y la ruta normalizada `/killflash/`
+o `/killflash/es/`. No se envían
 medidas, configuraciones, mallas, nombres de archivo, mensajes de error, parámetros
 de URL, fragmentos ni referencias de navegación. Umami procesa además los datos
 técnicos de la conexión necesarios para sus métricas de visitantes.

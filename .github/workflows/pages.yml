@@ -21,6 +21,7 @@ jobs:
       - run: npm test
       - run: npm run test:reference
       - run: npm run build
+      - run: npm run test:seo
       - run: npx playwright install --with-deps --only-shell chromium firefox webkit
       - run: npm run test:browser
       - uses: actions/upload-artifact@v4

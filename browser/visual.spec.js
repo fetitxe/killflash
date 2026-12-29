@@ -61,9 +61,9 @@ test('mobile editor recovers the original field after an error and language chan
   await info.attach('error-es', { body: await page.screenshot(), contentType: 'image/png' });
   await page.locator('.undo-change').click();
   await ready(page);
-  await page.locator('#language').selectOption('en');
+  await page.locator('#language a[lang="en"]').click();
   expect((await capture()).equals(initial)).toBe(false);
   await info.attach('field-en', { body: await page.screenshot(), contentType: 'image/png' });
-  await page.locator('#language').selectOption('es');
+  await page.locator('#language a[lang="es"]').click();
   await expect.poll(async () => (await capture()).equals(initial)).toBe(true);
 });

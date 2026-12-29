@@ -65,7 +65,7 @@ test('returning to each side restores its own measurements, sleeve count and sam
   await page.locator('a[href="#preview"]').click();
   await page.locator('#preview-kind').selectOption('coupon');
   await expect(page.locator('#show-cartridge + span')).toContainText('Aro');
-  await page.locator('#language').selectOption('en');
+  await page.locator('#language a[lang="en"]').click();
   await expect(page.locator('#show-cartridge + span')).toContainText('test ring');
   await expect(page.locator('[name=construction]:checked + span')).toContainText('4 parts');
   await fits(page);
@@ -93,7 +93,7 @@ test('offline storage, enlarged text, SVG and keyboard access with a threaded ca
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page, '?view=svg');
   await importFile(page, 'examples/v5/thread-insert-plug.json');
-  await page.locator('#language').selectOption('en');
+  await page.locator('#language a[lang="en"]').click();
   await page.addStyleTag({ content: 'html { font-size: 200% }' });
   await fits(page);
   await page.locator('#threadPitch').focus();

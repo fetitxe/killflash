@@ -4,12 +4,19 @@ import { usageEvents } from '../application/public.js';
 export const WEBSITE_ID = '30a26dac-a732-45a4-aa40-129d2b02a03e';
 const hostname = 'fetitxe.github.io';
 const path = '/killflash/';
+/** @param {string} pathname */
+function route(pathname) {
+  for (const root of [path, path + 'es/']) {
+    if ([root.slice(0, -1), root, root + 'index.html'].includes(pathname)) return root;
+  }
+  return undefined;
+}
 
 /** @param {{production:boolean, origin:string, pathname:string, disabled:boolean,
  * doNotTrack?: string|null, globalPrivacyControl?:boolean}} context */
 export function publicPage(context) {
   return context.production && context.origin === 'https://' + hostname &&
-    [path.slice(0, -1), path, path + 'index.html'].includes(context.pathname) &&
+    !!route(context.pathname) &&
     !context.disabled && context.doNotTrack !== '1' && context.globalPrivacyControl !== true;
 }
 
@@ -17,17 +24,19 @@ export function publicPage(context) {
 /** @typedef {Visit | Visit & Usage} Payload */
 /** @typedef {(event:Payload) => unknown} Track */
 
-/** @param {() => string} language */
-export function channel(language) {
+/** @param {() => string} language @param {() => string} [pathname] */
+export function channel(language, pathname = () => path) {
   /** @type {Payload[]} */
   const pending = [];
   /** @type {Track | undefined} */
   let track;
   let failed = false;
+  /** @type {Visit | undefined} */
+  let arrival;
 
   /** @returns {Visit} */
   function visit() {
-    return { website: WEBSITE_ID, hostname, url: path, title: 'Killflash · ALPHA WOLVES TACTICAL',
+    return { website: WEBSITE_ID, hostname, url: route(pathname()) ?? path, title: 'Killflash · ALPHA WOLVES TACTICAL',
       language: language() === 'en' ? 'en' : 'es', referrer: '' };
   }
   /** @param {Payload} event */
@@ -43,7 +52,7 @@ export function channel(language) {
     if (failed || track) return;
     if (typeof transport !== 'function') { disable(); return; }
     track = transport;
-    send(visit());
+    send(arrival ?? visit());
     pending.splice(0).forEach(send);
   }
   const events = usageEvents(event => {
@@ -52,5 +61,5 @@ export function channel(language) {
     if (track) send(payload);
     else if (pending.length < 32) pending.push(payload);
   });
-  return { events, connect, disable, active: () => !failed };
+  return { events, connect, disable, captureArrival() { arrival = visit(); }, active: () => !failed };
 }

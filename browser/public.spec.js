@@ -8,11 +8,11 @@ import { download } from './downloads.js';
 // a route to the network, even on a missing asset.
 test.use({ serviceWorkers: 'block' });
 
-async function publicPreview(page, blocked) {
+async function publicPreview(page, blocked, language = 'es', disable = false) {
   // Firefox rejects offline navigations before dispatching the route handler.
   if (page.context().browser()?.browserType().name() !== 'firefox') await page.context().setOffline(true);
   const origin = 'https://fetitxe.github.io/killflash/';
-  const assets = new Set(['assets', 'brand'].flatMap(dir =>
+  const assets = new Set(['assets', 'brand', 'images'].flatMap(dir =>
     readdirSync('dist/' + dir).map(file => dir + '/' + file)));
   const failures = [];
   let requests = 0;
@@ -27,14 +27,15 @@ async function publicPreview(page, blocked) {
     }
     const address = url.origin + url.pathname;
     if (address === origin) return route.fulfill({ path: 'dist/index.html' });
+    if (address === origin + 'es/') return route.fulfill({ path: 'dist/es/index.html' });
     const asset = address.slice(origin.length);
     if (address.startsWith(origin) && assets.has(asset)) return route.fulfill({ path: 'dist/' + asset });
     failures.push(address);
     return route.abort();
   });
-  await page.goto(origin + '?view=svg&private=example#test');
+  await page.goto(origin + (language === 'es' ? 'es/' : '') + '?view=svg&private=example' + (disable ? '&analytics=off' : '') + '#test');
   await ready(page);
-  await expect.poll(() => requests).toBe(1);
+  await expect.poll(() => requests).toBe(disable ? 0 : 1);
   return failures;
 }
 
@@ -47,17 +48,17 @@ test('published build keeps support and contact links and sends only the expecte
   await page.locator('#height').fill('7.25');
   await page.locator('#height').press('Enter');
   await ready(page);
-  await page.locator('#language').selectOption('en');
+  await page.locator('#language a[lang="en"]').click();
   const json = await download(page, 'config');
   expect(JSON.parse(json.data.toString('utf8')).grid.height).toBe(7.25);
   const events = await page.evaluate(() => window.events);
   expect(events.map(e => e.name || 'pageview')).toEqual(['pageview', 'model_initial', 'model_generated', 'download_started']);
   expect(events[3].data).toEqual({ mode: 'insert', format: 'json', kind: 'config' });
-  expect(events[3].language).toBe('en');
+  expect(events.map(e => e.language)).toEqual(['es', 'es', 'es', 'en']);
   expect(events[1].data).toEqual({ mode: 'insert' });
   expect(events[2].data).toEqual({ mode: 'insert' });
   for (const event of events) {
-    expect(event.url).toBe('/killflash/');
+    expect(event.url).toBe(event.language === 'es' ? '/killflash/es/' : '/killflash/');
     expect(event.referrer).toBe('');
     expect(event.title).toBe('Killflash · ALPHA WOLVES TACTICAL');
   }
@@ -90,5 +91,31 @@ test('blocked metrics leave the editor and exports usable under the public path'
   const stl = await download(page, 'body');
   expect(stl.name).toMatch(/_body\.stl$/);
   expect(stl.data.length).toBe(84 + 50 * stl.data.readUInt32LE(80));
+  expect(failures).toEqual([]);
+});
+
+test('English landing records one visit and assigns Spanish downloads to the clean Spanish URL', async ({ page }) => {
+  const failures = await publicPreview(page, false, 'en');
+  await page.locator('#language [lang="es"]').click();
+  await page.goBack();
+  await page.goForward();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await download(page, 'body');
+  const events = await page.evaluate(() => window.events);
+  expect(events.map(e => [e.name ?? 'pageview', e.url, e.language])).toEqual([
+    ['pageview', '/killflash/', 'en'], ['model_initial', '/killflash/', 'en'],
+    ['download_started', '/killflash/es/', 'es'],
+  ]);
+  expect(failures).toEqual([]);
+});
+
+test('analytics opt-out survives navigation and reload on the public origin', async ({ page }) => {
+  const failures = await publicPreview(page, false, 'en', true);
+  await page.locator('#language [lang="es"]').click();
+  await page.reload();
+  await ready(page);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.locator('script[data-website-id]')).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.get('analytics')).toBe('off');
   expect(failures).toEqual([]);
 });

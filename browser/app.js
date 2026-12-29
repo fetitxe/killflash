@@ -20,7 +20,7 @@ export async function ready(page) {
 }
 
 export async function openApp(page, suffix = '') {
-  await page.goto('./' + suffix);
+  await page.goto('./es/' + suffix);
   await ready(page);
   await expect(page.locator('#stat-cells')).toHaveText('121');
 }

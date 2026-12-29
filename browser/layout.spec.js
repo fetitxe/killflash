@@ -23,7 +23,7 @@ for (const [width, height] of sizes) {
     await page.locator('#optics').click();
     await expect(page.locator('#opt-map svg')).toBeVisible();
     await fits(page);
-    await page.locator('#language').selectOption('en');
+    await page.locator('#language a[lang="en"]').click();
     await page.locator('#opt-report summary').click();
     await expect(page.locator('#opt-values dl')).toBeVisible();
     await fits(page);

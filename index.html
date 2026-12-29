@@ -8,9 +8,21 @@
     <meta
       data-i18n-attrs="content:ui.description"
       name="description"
-      content="Diseña una rejilla antirreflejos a medida para tu visor óptico. Configura el panal y el montaje, revisa el modelo en 3D y descarga los archivos STL."
+      content="Diseña una rejilla antirreflejos para tu visor. Revisa el modelo en 3D, comprueba el ajuste con una probeta y descarga gratis los archivos STL."
     >
-    <title>Killflash · ALPHA WOLVES TACTICAL</title>
+    <title data-i18n="ui.title">Generador de killflash STL a medida – ALPHA WOLVES TACTICAL</title>
+    <link rel="canonical" href="https://fetitxe.github.io/killflash/es/">
+    <link rel="alternate" hreflang="en" href="https://fetitxe.github.io/killflash/">
+    <link rel="alternate" hreflang="es" href="https://fetitxe.github.io/killflash/es/">
+    <link rel="alternate" hreflang="x-default" href="https://fetitxe.github.io/killflash/">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://fetitxe.github.io/killflash/es/">
+    <meta property="og:title" data-i18n-attrs="content:ui.title" content="Generador de killflash STL a medida – ALPHA WOLVES TACTICAL">
+    <meta property="og:description" data-i18n-attrs="content:ui.description" content="Diseña una rejilla antirreflejos para tu visor. Revisa el modelo en 3D, comprueba el ajuste con una probeta y descarga gratis los archivos STL.">
+    <meta property="og:image" content="https://fetitxe.github.io/killflash/images/killflash.jpg">
+    <meta property="og:image:alt" data-i18n-attrs="content:ui.sampleAlt" content="Modelo 3D del inserto cilíndrico con rejilla hexagonal y aro perimetral">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
   </head>
   <body>
     <header class="topbar">
@@ -22,19 +34,16 @@
         <span data-i18n="ui.generator">Generador paramétrico</span>
       </div>
       <span class="local-badge" data-i18n="ui.tagline">Autonomía en común</span>
-      <label class="language-control" for="language">
-        <span class="language-label" data-i18n="ui.language">Idioma</span>
-        <select id="language">
-          <option value="es" lang="es">Español</option>
-          <option value="en" lang="en">English</option>
-        </select>
-      </label>
+      <nav class="language-control" id="language" aria-label="Idioma" data-i18n-attrs="aria-label:ui.language">
+        <a lang="en" hreflang="en" href="./">English</a>
+        <a lang="es" hreflang="es" href="./es/">Español</a>
+      </nav>
     </header>
     <main>
       <div class="workspace-heading">
         <div class="intro">
           <p class="eyebrow" data-i18n="ui.tools">HERRAMIENTAS ALPHA WOLVES TACTICAL</p>
-          <h1>Killflash.</h1>
+          <h1 data-i18n="ui.heading">Generador de killflash a medida</h1>
           <p data-i18n="ui.intro">Mide. Configura. Descarga.</p>
         </div>
         <details id="local-work">
@@ -50,6 +59,7 @@
           </div>
         </details>
       </div>
+      <noscript data-i18n="ui.jsRequired">Activa JavaScript para editar las medidas, ver el modelo y descargar los archivos.</noscript>
       <div id="work-warning" role="status" hidden></div>
       <div id="work-offer" hidden>
         <p id="work-description"></p>
@@ -64,7 +74,7 @@
         <a href="#downloads" data-i18n="controls.downloads">Descargas</a>
       </nav>
       <div id="model-feedback" class="model-feedback">
-        <p id="status" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">
+        <p id="status" data-initial="status.initializing" role="status" aria-live="polite" aria-atomic="true" tabindex="-1">
           Inicializando el generador…
         </p>
         <div id="error-fields" class="error-fields" hidden></div>
@@ -92,7 +102,7 @@
           <div class="viewer-top">
             <div>
               <span class="eyebrow" data-i18n="ui.solids">MODELO GENERADO</span>
-              <span id="model-state" class="model-state">Preparando geometría</span>
+              <span id="model-state" data-initial="state.preparing" class="model-state">Preparando geometría</span>
             </div>
             <div class="view-controls" role="group" aria-label="Vista del modelo" data-i18n-attrs="aria-label:ui.views">
               <button data-view="perspective" aria-pressed="true">3D</button>
@@ -309,6 +319,18 @@
         </div>
         <p id="model-notes" class="model-notes"></p>
       </section>
+      <figure class="model-example">
+        <img
+          src="./images/killflash.jpg"
+          width="1200" height="630" loading="lazy"
+          alt="Modelo 3D del inserto cilíndrico con rejilla hexagonal y aro perimetral"
+          data-i18n-attrs="alt:ui.sampleAlt"
+        >
+        <figcaption>
+          <p data-i18n="ui.lead">Introduce tus medidas, revisa la rejilla en 3D y descarga tu STL. Imprime una probeta para comprobar el ajuste antes de fabricar la pieza completa.</p>
+          <p data-i18n="ui.sampleCaption">Ejemplo inicial · Inserto de 39,8 mm de diámetro y 8 mm de profundidad con 121 aberturas hexagonales.</p>
+        </figcaption>
+      </figure>
       <section class="notes" aria-labelledby="support-title">
         <div>
           <h2 id="support-title" data-i18n="ui.supportTitle">Apoya el desarrollo de Killflash.</h2>

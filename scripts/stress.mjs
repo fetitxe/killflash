@@ -133,7 +133,8 @@ try {
       await download.delete();
     }
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator('#language').selectOption('en');
+    if (await page.locator('#language a').count()) await page.locator('#language a[lang="es"]').click();
+    else await page.locator('#language').selectOption('en');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.evaluate(() => {
       const gl = document.querySelector('#viewport canvas').getContext('webgl2');

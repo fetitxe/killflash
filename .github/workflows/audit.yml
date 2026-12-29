@@ -21,6 +21,7 @@ jobs:
       - run: npm run test:equivalence
       - run: npm run test:recovery
       - run: npm run build
+      - run: npm run test:seo
       - run: npx playwright install --with-deps --only-shell chromium firefox webkit
       - run: npm run test:full
       - run: npm run stress

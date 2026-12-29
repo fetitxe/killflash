@@ -26,7 +26,7 @@ test('a late real mesh cannot unlock an invalid draft or replace the next revisi
   await expect(field).toHaveAttribute('aria-invalid', 'true');
   await page.evaluate(() => window.deliverLate());
   await expect(page.locator('[data-export]:enabled')).toHaveCount(0);
-  await page.locator('#language').selectOption('en');
+  await page.locator('#language a[lang="en"]').click();
   await expect(page.locator('[data-export]:enabled')).toHaveCount(0);
   await field.fill('7.125');
   await ready(page);

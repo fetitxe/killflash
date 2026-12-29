@@ -18,6 +18,7 @@ jobs:
       - run: npm test
       - run: npm run test:equivalence
       - run: npm run build
+      - run: npm run test:seo
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npx playwright test --project=chromium --grep @smoke
       - uses: actions/upload-artifact@v4

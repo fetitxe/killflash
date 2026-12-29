@@ -5,7 +5,7 @@ test('a cone uses the same reference from guide to section and back in both lang
   await page.locator('[name=shape][value=cone]').click();
   await ready(page);
   for (const language of ['es', 'en']) {
-    await page.locator('#language').selectOption(language);
+    await page.locator('#language a[lang="' + language + '"]').click();
     for (const field of ['diameter', 'diameterEnd']) {
       const label = await page.locator('[data-control-label="' + field + '"]').textContent();
       const mark = page.locator('[data-measurement="' + field + '"]');
@@ -36,7 +36,7 @@ test('optical explanation follows layer, angle, language and invalidation on mob
   await expect(reading).toContainText('0,1°');
   await expect(page.locator('#opt-angle')).toBeFocused();
   await fits(page);
-  await page.locator('#language').selectOption('en');
+  await page.locator('#language a[lang="en"]').click();
   await expect(reading).toContainText('At 0.1°');
   await page.locator('#opt-assembly').press('Enter');
   await expect(reading).toContainText('With the mount');

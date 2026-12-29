@@ -24,7 +24,7 @@ test('returning to a design restores independent surfaces, ES/EN and exact files
   await page.reload();
   await ready(page);
   await expect(page.locator('#height')).toHaveValue('8');
-  await page.locator('#language').selectOption('en');
+  await page.locator('#language a[lang="en"]').click();
   await expect(page.locator('#resume-work')).toHaveText('Resume design');
   await page.setViewportSize({ width: 320, height: 680 });
   await fits(page);

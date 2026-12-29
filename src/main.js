@@ -25,7 +25,8 @@ import { exportFile, saveFile } from './exports.js';
 import { createCorrectionQueue } from './corrections.js';
 import { createFallback } from './fallback.js';
 import { createValidationFeedback } from './validation-ui.js';
-import { t, getLanguage, setLanguage, readLanguage, translatePage, formatNumber } from './i18n.js';
+import { setupLanguages } from './navigation.js';
+import { t, getLanguage, formatNumber } from './i18n.js';
 import { localizeModel, summaryLines, formatRingID } from './model-text.js';
 import { downloadEvent } from './application/public.js';
 import { createAnalytics } from './analytics.js';
@@ -34,8 +35,8 @@ import { configureContact, CONTACT_FORM_ID } from './contact.js';
 const $ = id => document.getElementById(id);
 configureContact($('contact'), import.meta.env.VITE_TALLY_FORM_ID ?? CONTACT_FORM_ID);
 let languageStorage;
-try { languageStorage = window.localStorage; } catch { /* The selector also works without storage. */ }
-setLanguage(readLanguage(languageStorage)); translatePage(); $('language').value = getLanguage();
+try { languageStorage = window.localStorage; } catch { /* Language links also work without storage. */ }
+setupLanguages(languageStorage, refreshLanguage);
 const analytics = createAnalytics({ production: import.meta.env.PROD, language: getLanguage });
 const form = $('parameters'), loading = $('loading'), status = $('status'), state = $('model-state');
 const exportButtons = [...document.querySelectorAll('[data-export]')];
@@ -258,8 +259,9 @@ form.addEventListener('click', event => {
     $('reset-parameters').focus({ preventScroll: true });
   }
 });
-$('language').addEventListener('change', event => {
-  setLanguage(event.target.value, languageStorage); translatePage(); translateControls(form);
+function refreshLanguage() {
+  if (!form.elements.length) return;
+  translateControls(form);
   recovery.translate();
   state.textContent = t(stateKey);
   const lastModel = session.model(session.revision);
@@ -276,7 +278,7 @@ $('language').addEventListener('change', event => {
   optics.translate();
   edits.refresh();
   assistance.refresh();
-});
+}
 
 document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => {
   optics.close();

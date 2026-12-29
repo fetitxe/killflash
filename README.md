@@ -89,6 +89,9 @@ npm run dev
 | `npm run test:resources` | Recorre diez veces la matriz en Chromium y mide los recursos gráficos, la memoria y los workers. Requiere el build local. |
 | `npm run test:rollback` | Abre un diseño de cuatro piezas en compilaciones aisladas de la 3.6.0 y de los fuentes locales y compara las descargas al regresar. |
 | `npm run build` | Compila la aplicación en `dist/`. |
+| `npm run test:seo` | Comprueba los dos HTML compilados, los recursos, los enlaces de idioma y el mapa del sitio. |
+| `npm run seo:baseline` | Extrae las señales del HTML original de la 4.1.0 a partir del commit `0b82b19`. |
+| `npm run seo:capture` | Actualiza la imagen de ejemplo a partir del visor de la compilación local con Chromium. Vuelve a compilar para incluirla. |
 | `npm run preview:subpath` | Sirve el build en `http://127.0.0.1:4175/killflash/`. |
 | `npm run examples` | Genera STL y ZIP de los ejemplos en `artifacts/examples/v5/`. |
 

@@ -7,6 +7,9 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
+    "seo:baseline": "node scripts/site/audit.mjs --baseline",
+    "test:seo": "node scripts/site/audit.mjs",
+    "seo:capture": "node scripts/site/capture.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "test": "npm run check:contracts && node --test tests/*.test.js",
     "check:contracts": "tsc --noEmit && node scripts/architecture.mjs",
@@ -35,6 +38,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.13.0",
     "@playwright/test": "1.66.1",
+    "parse5": "7.3.0",
     "typescript": "5.9.3",
     "vite": "7.3.8"
   },

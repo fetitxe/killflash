@@ -85,7 +85,7 @@ test('@smoke grouped edits, invalid states, shortcuts, view-only changes and new
   await height.pressSequentially('2');
   await ready(page);
   await expect(height).toHaveValue('12');
-  await page.locator('#language').selectOption('en');
+  await page.locator('#language a[lang="en"]').click();
   await expect(undo).toHaveAccessibleName(/^Undo · /);
   await page.locator('#inspect').click();
   await page.keyboard.press('Control+z');

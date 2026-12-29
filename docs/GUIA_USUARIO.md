@@ -1,7 +1,10 @@
 # Guía de uso
 
-El selector Español / English cambia el idioma y recuerda la elección. Las
-medidas, la vista y el modelo calculado se conservan al cambiarlo.
+La dirección principal abre el generador en inglés. Usa **Español** para
+abrir la versión en castellano y guarda esa dirección en tus favoritos.
+Al cambiar de idioma con los enlaces de la cabecera se conservan las medidas,
+la vista, el modelo y el historial de edición. Ambos idiomas comparten el
+guardado local en el mismo navegador.
 
 ## 1. Mide el visor
 

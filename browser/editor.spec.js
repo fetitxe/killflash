@@ -19,11 +19,11 @@ test('@smoke keyboard navigation, validation, undo and language persistence', as
   await ready(page);
   await expect(height).toHaveValue('8');
   await expect(height).not.toHaveAttribute('aria-invalid');
-  await page.locator('#language').selectOption('en');
+  await page.locator('#language a[lang="en"]').click();
   await page.reload();
   await ready(page);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  await expect(page.locator('#language')).toHaveValue('en');
+  await expect(page.locator('#language [aria-current="page"]')).toHaveAttribute('lang', 'en');
   await page.locator('a[href="#downloads"]').press('Enter');
   await page.keyboard.press('Tab');
   await expect(page.locator('#download')).toBeFocused();
@@ -114,7 +114,7 @@ test('axe checks the editor, dimensional errors and optical inspection', async (
   await page.locator('#reset-parameters').click();
   await ready(page);
   await importFile(page, 'examples/v5/captured.json');
-  await page.locator('#language').selectOption('en');
+  await page.locator('#language a[lang="en"]').click();
   await page.locator('#inspect').click();
   await page.locator('#assembly-mode').click();
   await expect(page.locator('#fit-readout')).not.toBeEmpty();

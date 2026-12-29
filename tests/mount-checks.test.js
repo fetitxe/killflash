@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import Module from 'manifold-3d';
 import { matrixDefaults } from '../src/matrix.js';
-import { validateConfig, serializeConfig } from '../src/config.js';
+import { validateConfig, serializeConfig } from '../src/io/config.js';
 import { generateAssembly } from '../src/assembly.js';
 import { summaryLines, packageNotes } from '../src/model-text.js';
 import { FIELDS } from '../src/controls.js';

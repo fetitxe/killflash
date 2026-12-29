@@ -1,9 +1,10 @@
+import { translator, resolveLanguage, numberIn } from './ui/language.js';
+export { resolveLanguage };
 import es from './locales/es.js';
 import en from './locales/en.js';
 
 export const dictionaries = { es, en };
 export const LANGUAGE_KEY = 'killflash.language';
-export const resolveLanguage = value => Object.hasOwn(dictionaries, value) ? value : 'es';
 let language = 'es';
 export const getLanguage = () => language;
 
@@ -17,22 +18,12 @@ export function setLanguage(value, storage) {
   return language;
 }
 export function formatNumber(value, digits = 2, locale = language) {
-  return new Intl.NumberFormat(resolveLanguage(locale), { maximumFractionDigits: digits }).format(value);
+  return numberIn(resolveLanguage(locale), value, digits);
 }
-export function translate(locale, key, params = {}) {
-  const dict = dictionaries[resolveLanguage(locale)];
-  const template = dict[key] ?? es[key];
-  if (template === undefined) throw new Error(`Missing translation: ${key}`);
-  const values = { ...params };
-  if (Object.hasOwn(dict, `field.${values.field}`)) values.field = dict[`field.${values.field}`];
-  if (Object.hasOwn(dict, values.piece)) values.piece = dict[values.piece];
-  return template.replace(/\{(\w+)\}/g, (_, name) => {
-    if (!Object.hasOwn(values, name)) throw new Error(`Missing value ${name}: ${key}`);
-    return typeof values[name] === 'number' ? formatNumber(values[name], 6, locale) : String(values[name]);
-  });
-}
-export const t = (key, params) => translate(language, key, params);
-export const createTranslator = locale => (key, params) => translate(locale, key, params);
+const translations = { es: translator(dictionaries, 'es'), en: translator(dictionaries, 'en') };
+export const createTranslator = (locale = language) => translations[resolveLanguage(locale)];
+export const translate = (locale, key, params) => createTranslator(locale)(key, params);
+export const t = (key, params) => translations[language](key, params);
 export function errorMessage(error, locale = language) {
   if (error?.code === 'error.import' && error.cause) return translate(locale, 'error.import', { detail: errorMessage(error.cause, locale) });
   return translate(locale, Object.hasOwn(es, error?.code) ? error.code : 'error.generation', error?.params);

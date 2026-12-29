@@ -1,13 +1,18 @@
 import Module from 'manifold-3d';
 import wasmURL from 'manifold-3d/manifold.wasm?url';
 import { createOpticalAudit } from './optics.js';
+import { readRequest, PROTOCOL } from './application/protocol.js';
 
 let audit, travel;
-self.onmessage = async ({ data: { id, model, options, chart, chartOnly, report, release } }) => {
-  if (release) {
+self.onmessage = ({ data }) => {
+  if (data.release && data.protocol === PROTOCOL) {
     try { audit?.dispose(); } finally { self.close(); }
     return;
   }
+  return project(data, readRequest(data, 'optics'));
+};
+
+async function project({ model, options, chart, chartOnly, report }, job) {
   try {
     if (model) {
       const wasm = await Module({ locateFile: name => name.endsWith('.wasm') ? wasmURL : name });
@@ -20,10 +25,10 @@ self.onmessage = async ({ data: { id, model, options, chart, chartOnly, report, 
       if (travel && (options.radial || options.axial)) {
         result.centered = audit.measure({ angle: options.angle, azimuth: options.azimuth }, false).net;
       }
-      self.postMessage({ id, result });
+      self.postMessage({ ...job, result });
     }
-    if (chart) self.postMessage({ id, samples: audit.curve(options) });
+    if (chart) self.postMessage({ ...job, samples: audit.curve(options) });
   } catch {
-    self.postMessage({ id, failed: true });
+    self.postMessage({ ...job, failed: true });
   }
-};
+}

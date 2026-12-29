@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import Module from 'manifold-3d';
 import { generateAssembly } from '../src/assembly.js';
-import { validateConfig, serializeConfig, toEditorConfig } from '../src/config.js';
+import { validateConfig, serializeConfig, toEditorConfig } from '../src/io/config.js';
 import { matrixDefaults, createDrafts } from '../src/matrix.js';
 import { summaryLines, packageNotes } from '../src/model-text.js';
-import { encodeSTL } from '../src/stl.js';
+import { encodeSTL } from '../src/io/stl.js';
 import { rayX } from './ray.js';
 
 const wasm = await Module(); wasm.setup();

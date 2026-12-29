@@ -4,10 +4,11 @@ import fs from 'node:fs';
 import Module from 'manifold-3d';
 import { dictionaries, translate, errorMessage, formatNumber, readLanguage, setLanguage, getLanguage, LANGUAGE_KEY } from '../src/i18n.js';
 import { GROUPS } from '../src/controls.js';
-import { defaultsForMode, validateConfig, migrateConfig } from '../src/config.js';
+import { defaultsForMode } from '../src/io/legacy.js';
+import { validateConfig, toEditorConfig as migrateConfig } from '../src/io/config.js';
 import { generateAssembly } from '../src/assembly.js';
 import { localizeModel, summaryLines, packageNotes } from '../src/model-text.js';
-import { encodeSTL } from '../src/stl.js';
+import { encodeSTL } from '../src/io/stl.js';
 
 const wasm = await Module(); wasm.setup();
 const placeholders = text => [...text.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();

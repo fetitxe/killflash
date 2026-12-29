@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import Module from 'manifold-3d';
 import { generateAssembly } from '../src/assembly.js';
 import { matrixDefaults, resolveMatrix, AXES } from '../src/matrix.js';
-import { validateConfig } from '../src/config.js';
+import { validateConfig } from '../src/io/config.js';
 import { detailFields, measurementPlanes } from '../src/measurement-guide.js';
 import { fieldPresentation, measurementGuideData } from '../src/field-text.js';
 import { FIELDS, groupsFor } from '../src/controls.js';

@@ -1,3 +1,5 @@
+import { workspaceProjection, revealDelta } from './ui/workspace.js';
+
 // The keyboard, a sticky preview and inline diagnostics all change how
 // much of the editor is actually visible, independently of layout width.
 export function setupWorkspace(form, panel) {
@@ -28,14 +30,9 @@ export function setupWorkspace(form, panel) {
       if (form.contains(input)) top = Math.max(top, heading.getBoundingClientRect().bottom + 8);
     }
     const field = input.getBoundingClientRect();
-    const available = bottom - top;
-    if (available < field.height || input === settings) return;
-    // Keep the label in view when possible, but prioritise the actual control.
+    if (input === settings) return;
     const group = input.closest('[data-field],.metric-preset');
-    const box = group?.getBoundingClientRect();
-    const rect = box && box.height <= available ? box : field;
-    const delta = rect.top < top ? Math.floor(rect.top - top)
-      : rect.bottom > bottom ? Math.ceil(rect.bottom - bottom) : 0;
+    const delta = revealDelta(top, bottom, field, group?.getBoundingClientRect());
     if (delta) {
       if (mobile.matches) window.scrollBy({ top: delta, behavior: 'instant' });
       else settings.scrollTop += delta;
@@ -46,15 +43,16 @@ export function setupWorkspace(form, panel) {
   }
   function resize() {
     const height = viewport?.height ?? innerHeight;
-    const sticky = mobile.matches && height >= 500 && panel.offsetHeight + nav.offsetHeight <= height * .64;
-    panel.classList.toggle('unpinned', mobile.matches && !sticky);
+    const layout = workspaceProjection({ mobile: mobile.matches, height, preview: panel.offsetHeight,
+      nav: nav.offsetHeight, enlarged: panel.classList.contains('enlarged') });
+    panel.classList.toggle('unpinned', layout.unpinned);
     const root = document.documentElement.style;
-    const pinned = sticky && getComputedStyle(panel).position === 'sticky';
+    const pinned = mobile.matches && !layout.unpinned && getComputedStyle(panel).position === 'sticky';
     root.setProperty('--preview-height', (pinned ? panel.offsetHeight : 0) + 'px');
     root.setProperty('--nav-height', nav.offsetHeight + 'px');
     root.setProperty('--alert-height', (getComputedStyle(feedback).position === 'sticky' ? feedback.offsetHeight : 0) + 'px');
     const canvas = panel.querySelector('canvas');
-    if (canvas) canvas.tabIndex = mobile.matches && !panel.classList.contains('enlarged') ? -1 : 0;
+    if (canvas) canvas.tabIndex = layout.canvasTabIndex;
     schedule();
   }
 

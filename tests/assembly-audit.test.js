@@ -4,10 +4,10 @@ import Module from 'manifold-3d';
 import { generateAssembly } from '../src/assembly.js';
 import { assemblyFit, auditAssembly, auditPairs, auditTravel } from '../src/assembly-audit.js';
 import { assemblyItems, displacement } from '../src/assembly-view.js';
-import { serializeConfig, validateConfig } from '../src/config.js';
+import { serializeConfig, validateConfig } from '../src/io/config.js';
 import { matrixDefaults } from '../src/matrix.js';
-import { sectionDimensions } from '../src/section-dimensions.js';
-import { encodeSTL } from '../src/stl.js';
+import { sectionDimensions } from '../src/ui/section.js';
+import { encodeSTL } from '../src/io/stl.js';
 
 const wasm = await Module(); wasm.setup();
 const preset = axes => matrixDefaults({ position: 'external', ...axes });

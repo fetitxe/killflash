@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import Module from 'manifold-3d';
 import { generateAssembly } from '../src/assembly.js';
-import { defaultsForDesign, serializeConfig, validateConfig } from '../src/config.js';
+import { defaultsForDesign } from '../src/io/historical.js';
+import { serializeConfig, validateConfig } from '../src/io/config.js';
 import { createSection, validateMesh } from '../src/geometry.js';
 import { localizeModel, summaryLines } from '../src/model-text.js';
-import { encodeSTL } from '../src/stl.js';
+import { encodeSTL } from '../src/io/stl.js';
 
 const wasm = await Module(); wasm.setup();
 const config = (design, changes) => ({ ...defaultsForDesign(design), ...changes });

@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { crc32 } from 'node:zlib';
-import { encodeSTL } from '../src/stl.js';
+import { encodeSTL } from '../src/io/stl.js';
 import { expect } from './app.js';
-import { serializeConfig } from '../src/config.js';
+import { serializeConfig } from '../src/io/config.js';
 
 export async function download(page, kind) {
   const event = page.waitForEvent('download');
@@ -14,7 +14,7 @@ export async function download(page, kind) {
   return { name, data };
 }
 
-function unpack({ name, data }) {
+export function unpack({ name, data }) {
   expect(name).toMatch(/_mm\.zip$/);
   const files = new Map();
   let at = 0;

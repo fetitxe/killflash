@@ -4,7 +4,7 @@ import { crc32 } from 'node:zlib';
 import { workerSlot } from '../src/worker-slot.js';
 import { encodeZIP } from '../src/zip.js';
 import { validateMesh } from '../src/geometry.js';
-import { positiveSection, polygonsOf, extrudeSection, revolveSection } from '../src/sections.js';
+import { positiveSection, polygonsOf, extrudeSection, revolveSection } from '../src/adapters/sections.js';
 
 test('native contour copies and containers are released on early exits', () => {
   let live = 0;
@@ -31,11 +31,11 @@ function harness(options) {
     const task = {
       postMessage(data) { this.request = data; },
       terminate() { this.stopped = true; },
-      respond() { this.onmessage({ data: { id: this.request.id } }); },
+      respond() { this.onmessage({ data: { ...this.request, result: {} } }); },
     };
     tasks.push(task);
     return task;
-  }, options);
+  }, { kind: 'optics', ...options });
   const run = model => {
     slot.run({}, data => results.push(data.id), error => results.push(error), { model });
     return tasks.at(-1);

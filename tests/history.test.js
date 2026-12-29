@@ -4,8 +4,8 @@ import { createHistory, shortcut } from '../src/history.js';
 import { AXES, createDrafts, choiceConflict, matrixDefaults } from '../src/matrix.js';
 import { FIELDS } from '../src/controls.js';
 import { references } from '../scripts/reference.mjs';
-import { serializeConfig, validateConfig } from '../src/config.js';
-import { automaticMark } from '../src/branding.js';
+import { serializeConfig, validateConfig } from '../src/io/config.js';
+import { automaticMark } from '../src/domain/resolution/mark.js';
 
 test('100 actions, one step per numeric edit, redo branch and invalid drafts', () => {
   const h = createHistory();

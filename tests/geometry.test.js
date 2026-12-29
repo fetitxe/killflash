@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import Module from 'manifold-3d';
 import { DEFAULTS, createSection, generateMesh, validateParameters, validateMesh, polygonArea } from '../src/geometry.js';
-import { encodeSTL } from '../src/stl.js';
+import { encodeSTL } from '../src/io/stl.js';
 const wasm = await Module(); wasm.setup();
 
 function dimensions(positions) {

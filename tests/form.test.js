@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { AXES, matrixDefaults, resolveMatrix } from '../src/matrix.js';
-import { validateConfig, toEditorConfig } from '../src/config.js';
+import { validateConfig, toEditorConfig } from '../src/io/config.js';
 import { FIELDS, groupsFor } from '../src/controls.js';
 import { fieldPresentation, groupLabel, groupSummary } from '../src/field-text.js';
 

@@ -67,14 +67,22 @@ npm run dev
 
 | Comando | Resultado |
 | --- | --- |
-| `npm test` | Ejecuta las pruebas geométricas y de exportación. |
+| `npm test` | Comprueba los contratos y ejecuta las pruebas de Node, geometría y exportación. |
+| `npm run check:contracts` | Comprueba tipos, dependencias, unidades del [catálogo](docs/ARQUITECTURA.md#catálogo-de-parámetros) y estructura del JSON v5. |
+| `npm run test:equivalence` | Compara [cotas, perfiles, límites](docs/ARQUITECTURA.md#resolución-dimensional), geometría, archivos y eventos con la etiqueta Git `v3.6.0`. Reabre los JSON nuevos con esa versión y compara los STL regenerados. |
+| `npm run test:control` | Contrasta dos copias de la etiqueta e introduce cambios deliberados en guías, cotas, errores, archivos, probetas, ensamblaje y mapas ópticos para verificar el comparador. |
 | `npm run benchmark` | Mide el cálculo y la exportación de las 90 configuraciones. |
+| `npm run benchmark:paired` | Alterna tres lotes de la etiqueta y del código local. Compara los tiempos y verifica las firmas de los 90 diseños por lote. |
+| `npm run benchmark:generation` | Mide el mismo diseño en ambas versiones seguidas, alterna el orden y compara los STL de las tres pasadas. |
 | `npm run memory` | Comprueba la memoria del motor con una rejilla densa y 100 generaciones. |
+| `npm run test:kernel` | Recorre los 90 diseños con Manifold, mide el grabado y comprueba la liberación de recursos por diseño. Para diez vueltas usa `npm run test:kernel -- 10`. |
 | `npm run test:browser` | Comprueba edición, accesibilidad y descargas en Chromium, Firefox y WebKit. |
 | `npm run test:full` | Recorre también las 90 configuraciones desde el formulario y por importación en cada motor. |
 | `npm run test:reference` | Compara los STL, el JSON y los resultados ópticos con la referencia versionada. |
-| `npm run test:history` | Repite la comparación al deshacer y rehacer las 90 configuraciones. |
+| `npm run test:history` | Compara los STL, el JSON y la óptica de 90 diseños al importar, deshacer y rehacer en la sesión del editor. |
 | `npm run stress` | Repite ediciones, importaciones y cambios de incidencia en Chromium. |
+| `npm run test:resources` | Recorre diez veces la matriz en Chromium y mide los recursos gráficos, la memoria y los workers. Requiere el build local. |
+| `npm run test:rollback` | Abre un diseño de cuatro piezas en compilaciones aisladas de la 3.6.0 y de los fuentes locales y compara las descargas al regresar. |
 | `npm run build` | Compila la aplicación en `dist/`. |
 | `npm run preview:subpath` | Sirve el build en `http://127.0.0.1:4175/killflash/`. |
 | `npm run examples` | Genera STL y ZIP de los ejemplos en `artifacts/examples/v5/`. |

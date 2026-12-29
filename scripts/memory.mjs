@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import Module from 'manifold-3d';
 import { generateAssembly } from '../src/assembly.js';
 import { matrixDefaults } from '../src/matrix.js';
-import { toEditorConfig } from '../src/config.js';
+import { toEditorConfig } from '../src/io/config.js';
 import { opticalInput, createOpticalAudit } from '../src/optics.js';
 
 // Inspect the exported linear memory without changing the production loader.

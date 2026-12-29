@@ -1,28 +1,18 @@
-// Only editor data belongs in these checkpoints. In particular, do not
-// retain meshes, validation objects, DOM nodes or workers in the history.
+import { emptyHistory, record, move } from './application/session/history.js';
+
+// Compatibility API for history replay and callers outside the editor.
 export function createHistory() {
-  const past = [], future = [];
-  let editing;
-  function finish() { editing = undefined; }
-  function record(before, action, group) {
-    if (group && group === editing) return;
-    editing = group;
-    past.push({ state: before, action });
-    if (past.length > 100) past.shift();
-    future.length = 0;
-  }
-  function move(direction, present) {
-    finish();
-    const [from, to] = direction === 'undo' ? [past, future] : [future, past];
-    const entry = from.pop();
-    if (!entry) return;
-    to.push({ state: present, action: entry.action });
-    return entry.state;
-  }
+  let stack = emptyHistory();
   return {
-    record, move, finish,
-    get undo() { return past.at(-1)?.action; },
-    get redo() { return future.at(-1)?.action; },
+    finish() { stack = { ...stack, group: undefined }; },
+    record(before, action, group) { stack = record(stack, before, action, group); },
+    move(direction, present) {
+      const next = move(stack, direction, present);
+      if (next) stack = next.history;
+      return next?.state;
+    },
+    get undo() { return stack.past.at(-1)?.action; },
+    get redo() { return stack.future.at(-1)?.action; },
   };
 }
 

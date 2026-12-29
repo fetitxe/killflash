@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import Module from 'manifold-3d';
 import { generateAssembly } from '../src/assembly.js';
-import { encodeSTL } from '../src/stl.js';
+import { encodeSTL } from '../src/io/stl.js';
 import { encodeZIP } from '../src/zip.js';
 import { localizeModel } from '../src/model-text.js';
-import { serializeConfig, toEditorConfig } from '../src/config.js';
+import { serializeConfig, toEditorConfig } from '../src/io/config.js';
 const wasm = await Module(); wasm.setup();
 const outputDirectory = 'artifacts/examples/v5';
 fs.mkdirSync(outputDirectory, { recursive: true });

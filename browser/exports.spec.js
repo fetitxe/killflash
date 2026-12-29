@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import Module from 'manifold-3d';
 import { matrixDefaults } from '../src/matrix.js';
-import { serializeConfig, toEditorConfig } from '../src/config.js';
+import { serializeConfig, toEditorConfig } from '../src/io/config.js';
 import { generateAssembly } from '../src/assembly.js';
-import { download, checkSTL, verifyBundle, asFile } from './downloads.js';
+import { download, checkSTL, verifyBundle, asFile, unpack } from './downloads.js';
 import { test, expect, importFile, openApp, ready, visibleFocus } from './app.js';
 
 let wasm;
@@ -46,6 +46,29 @@ test('all components, assemblies, samples and reimport keep their nominal coordi
   }
   await importFile(page, 'examples/v4/insert.json');
   expect(JSON.parse((await download(page, 'config')).data).schemaVersion).toBe(5);
+});
+
+test('historical files round trip through the v5 record inside the actual ZIP', async ({ page }) => {
+  await openApp(page, '?view=svg');
+  for (const raw of [
+    { schemaVersion: 1, diameter: 42, height: 6, clearance: 0 },
+    ...await Promise.all(['v2/sleeve_cone', 'v3/cartridge_visor', 'v4/plug'].map(async name =>
+      JSON.parse(await readFile('examples/' + name + '.json', 'utf8')))),
+  ]) {
+    await test.step('v' + raw.schemaVersion, async () => {
+      await importFile(page, asFile(raw));
+      const archive = await download(page, 'all');
+      const record = unpack(archive).get('configuracion_v5.json');
+      expect(JSON.parse(record).schemaVersion).toBe(5);
+      expect(record.equals((await download(page, 'config')).data)).toBe(true);
+      await page.locator('#height').fill('0');
+      await expect(page.locator('[data-export]:enabled')).toHaveCount(0);
+      await importFile(page, { name: 'configuracion_v5.json', mimeType: 'application/json', buffer: record });
+      const restored = await download(page, 'all');
+      expect(restored.name).toBe(archive.name);
+      expect(restored.data.equals(archive.data)).toBe(true);
+    });
+  }
 });
 
 test('a malformed import locks downloads and a verified correction restores them', async ({ page }) => {

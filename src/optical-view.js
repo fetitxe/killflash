@@ -1,7 +1,9 @@
+import { opticalProjection, opticalReport, curveProjection } from './ui/optics.js';
 import { svgElement, polygonPath } from './fallback.js';
 import { t, formatNumber } from './i18n.js';
-import { opticalOffset, opticalInput } from './optics.js';
+import { opticalOffset, opticalInput } from './analysis/rays.js';
 import { workerSlot } from './worker-slot.js';
+import { PROTOCOL } from './application/protocol.js';
 
 const $ = id => document.getElementById(id);
 const fmt = value => formatNumber(Math.abs(value) < 0.000005 ? 0 : value, Math.abs(value) < 0.01 ? 5 : 2);
@@ -13,20 +15,20 @@ function text(tag, value) {
   return node;
 }
 
-function map(grid, result, isolated) {
+function map(grid, result, view) {
   const { radius: r } = grid;
   const span = r * 1.15;
   const svg = svgElement('svg', { viewBox: [-span, -span, 2 * span, 2 * span].join(' '),
-    role: 'img', 'aria-label': t('opt.map', { area: area(isolated ? result.angular : result.net),
+    role: 'img', 'aria-label': t('opt.map', { area: area(view.clear),
       angle: result.angle, azimuth: result.azimuth }) });
   const path = (cells, cls) => svg.append(svgElement('path', { d: polygonPath(cells), class: cls, 'fill-rule': 'evenodd' }));
   svg.append(svgElement('circle', { r, class: 'opt-solid' }));
   path(grid.holes, 'opt-angle-loss');
-  path(result.cells, isolated ? 'opt-open' : 'opt-obstruction');
-  if (!isolated) path(result.visible, 'opt-open');
+  if (view.obstruction) path(view.obstruction, 'opt-obstruction');
+  path(view.open, 'opt-open');
   svg.append(svgElement('circle', { r, class: 'opt-outline', 'vector-effect': 'non-scaling-stroke' }));
-  if (!isolated && result.rim) {
-    const { center, radius } = result.rim;
+  if (view.rim) {
+    const { center, radius } = view.rim;
     svg.append(svgElement('circle', { cx: center[0], cy: -center[1], r: radius, class: 'opt-reference',
       'vector-effect': 'non-scaling-stroke' }));
   }
@@ -39,7 +41,7 @@ function map(grid, result, isolated) {
 
 function graph(samples, result) {
   const svg = svgElement('svg', { viewBox: '0 0 342 118', role: 'img', 'aria-label': t('opt.chart') });
-  const end = Math.max(samples.at(-1).angle, result.angle);
+  const { points, end } = curveProjection(samples, result);
   const x = value => 37 + 279 * value / end;
   const y = value => 94 - value * 82 / result.aperture;
   const label = (cx, cy, value, anchor = 'middle') => {
@@ -52,7 +54,6 @@ function graph(samples, result) {
     label(32, top + 3, n * 100 + '%', 'end');
   }
   for (let i = 0; i <= 4; i++) label(x(end * i / 4), 110, fmt(end * i / 4) + '°');
-  const points = [...samples, result].sort((a, b) => a.angle - b.angle);
   svg.append(svgElement('line', { x1: x(result.angle), x2: x(result.angle), y1: 12, y2: 94, class: 'opt-cursor' }));
   for (const key of ['angular', 'net']) {
     const pointsText = points.map(s => x(s.angle) + ',' + y(s[key])).join(' ');
@@ -77,40 +78,25 @@ function graph(samples, result) {
   $('opt-plot').replaceChildren(key, svg, table);
 }
 
-function breakdown(result, isolated) {
-  const r = result;
+function breakdown(r, isolated, view) {
+  const { rows, notes } = opticalReport(r, isolated, t, area, percent);
   const dl = document.createElement('dl');
-  const row = (key, value) => dl.append(text('dt', t('opt.' + key)), text('dd', value));
-  row('aperture', area(r.aperture));
-  row('web', area(r.web) + ' · ' + percent(r.web, r.aperture));
-  row('normal', area(r.open) + ' · ' + percent(r.open, r.aperture));
-  row('complete', String(r.total - r.partial));
-  row('partial', String(r.partial));
-  row('angular', area(r.angular));
-  if (!isolated) {
-    for (const loss of r.losses) row(loss.key, '−' + area(loss.area));
-    if (r.angular > 0) row('relative', percent(r.extra, r.angular));
-    row('net', area(r.net));
-    if (r.rimArea) row('rimRatio', percent(r.net, r.rimArea));
-  }
-  const report = $('opt-values');
-  report.replaceChildren(dl);
-  if (!r.angular) report.append(text('p', t('opt.blocked')));
-  if (!isolated && r.losses.length) {
-    const main = r.losses.reduce((a, b) => a.area > b.area ? a : b);
-    report.append(text('p', t('opt.limiter', { component: t('opt.' + main.key) })));
-    report.append(text('p', t('opt.order')));
-  }
-  if (!isolated) report.append(text('p', t(r.rim ? 'opt.outline' : 'opt.unknown')));
+  for (const { label, value } of rows) dl.append(text('dt', label), text('dd', value));
+  const explanation = text('p', t(view.explanation, {
+    angle: r.angle, grid: area(r.angular), clear: area(view.clear), reference: area(view.reference),
+  }));
+  explanation.id = 'opt-reading';
+  const legend = t('opt.reading') + (isolated ? '' : ' ' + t('opt.mounting'));
+  $('opt-values').replaceChildren(explanation, text('p', legend), dl, ...notes.map(note => text('p', note)));
 }
 
 // A model edit, a different angle or a view change invalidates both replies
 // (the map and the optional curve), including messages already in the queue.
 export function opticalJobs(spawn = () => new Worker(new URL('./optical.worker.js', import.meta.url), { type: 'module' })) {
-  const slot = workerSlot(spawn, { release: worker => worker.postMessage({ release: true }) });
-  function run({ model, ...request }, receive) {
+  const slot = workerSlot(spawn, { kind: 'optics', release: worker => worker.postMessage({ protocol: PROTOCOL, release: true }) });
+  function run({ model, revision, ...request }, receive) {
     slot.run(request, receive, () => receive({ failed: true }), {
-      model, more: data => request.chart && !!data.result,
+      model, revision, more: data => request.chart && !!data.result,
     });
   }
   return { run, cancel: slot.cancel, dispose: slot.dispose };
@@ -123,7 +109,7 @@ export function createOpticalView(inspector) {
   const controls = ['angle', 'azimuth', 'radial', 'direction', 'axial'];
   const control = key => $('opt-' + key);
   const jobs = opticalJobs();
-  let timer, model, result, samples, lastCurve, failed = false, isolated = false;
+  let timer, model, revision, result, samples, lastCurve, failed = false, isolated = false;
   const options = () => Object.fromEntries(controls.map(key => [key, control(key).valueAsNumber]));
   function labels() {
     const values = options(), travel = model?.travel;
@@ -148,10 +134,10 @@ export function createOpticalView(inspector) {
       $('opt-net').textContent = t(!model ? 'state.pending' : failed ? 'opt.failed' : 'opt.working');
       return;
     }
-    const value = isolated ? r.angular : r.net;
-    $('opt-net').textContent = area(value);
-    $('opt-ratio').textContent = t('opt.ratio', { ratio: percent(value, r.aperture) });
-    $('opt-hidden').textContent = t('opt.hidden', { count: isolated ? r.gridHidden : r.hidden, total: r.total });
+    const view = opticalProjection(r, isolated);
+    $('opt-net').textContent = area(view.clear);
+    $('opt-ratio').textContent = t('opt.ratio', { ratio: percent(view.clear, view.reference) });
+    $('opt-hidden').textContent = t('opt.hidden', { count: view.hidden, total: view.total });
     const key = $('opt-key');
     key.replaceChildren();
     function line(name, value) {
@@ -160,13 +146,11 @@ export function createOpticalView(inspector) {
       row.append(text('span', t('opt.' + name)), text('b', area(value)));
       key.append(row);
     }
-    line('walls', r.web);
-    line('inclined', r.open - r.angular);
-    if (!isolated) line('loss', r.extra);
-    $('opt-delta').textContent = t('opt.delta', { area: area(r.net - (r.centered ?? r.net)) });
-    map(model.grid, r, isolated);
+    for (const loss of view.losses) line(loss.key, loss.area);
+    $('opt-delta').textContent = t('opt.delta', { area: area(view.delta) });
+    map(model.grid, r, view);
     if (report.open) {
-      if (isolated || r.attributed) breakdown(r, isolated);
+      if (isolated || r.attributed) breakdown(r, isolated, view);
       else $('opt-values').textContent = t(failed ? 'opt.failed' : 'opt.working');
     }
     if (curve.open) {
@@ -193,7 +177,7 @@ export function createOpticalView(inspector) {
     render();
     if (reuse && !chart) return;
     timer = setTimeout(() => {
-      jobs.run({ model, options: settings, chart, chartOnly: !!reuse, report: attribute }, data => {
+      jobs.run({ model, revision, options: settings, chart, chartOnly: !!reuse, report: attribute }, data => {
         if (data.failed) failed = true;
         if (data.result) result = { ...data.result, attributed: attribute };
         if (data.samples) { samples = data.samples; lastCurve = cache; }
@@ -244,7 +228,8 @@ export function createOpticalView(inspector) {
     tab.disabled = true;
     render();
   }
-  function update(data, sample) {
+  function update(data, sample, ownerRevision) {
+    revision = ownerRevision;
     invalidate();
     if (sample) { close(); tab.disabled = false; return; }
     model = opticalInput(data);

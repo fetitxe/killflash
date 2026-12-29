@@ -1,15 +1,10 @@
 import { createTranslator, formatNumber } from './i18n.js';
-import { extendedRing } from './designs.js';
-import { ringIDLimit } from './o-ring.js';
+import { extendedRing } from './domain/options.js';
+import { ringIDLimit } from './domain/resolution/o-ring.js';
 import { ribFitText } from './field-text.js';
-import { seatDiameter } from './mount-checks.js';
-import { componentIds } from './matrix.js';
-
-export function constructionLabel(p, translate) {
-  const count = componentIds(p).length;
-  return translate(count === 1 ? 'option.onePart' : 'option.manyParts',
-    { count, name: translate('option.construction.' + p.construction) });
-}
+import { seatDiameter } from './domain/resolution/mount-checks.js';
+import { constructionLabel, partsList } from './ui/summary.js';
+export { constructionLabel, partsList };
 
 export function formatRingID(groove, language) {
   const max = groove.seat ?? groove.diameter;
@@ -30,17 +25,7 @@ export function localizeModel(model, language) {
     couponDescription: t(coupon.key, coupon.params),
   };
 }
-export function partsList(model, t) {
-  const hardware = [];
-  if (model.parameters.mode === 'slotted') hardware.push(t('summary.clampItem'));
-  const count = model.dimensions.oRings?.grooves.length ?? 0;
-  if (count) hardware.push(t('summary.ringItem', { count }));
-  const total = model.components.length + count + Number(model.parameters.mode === 'slotted');
-  const lines = [t('summary.printed', { count: model.components.length,
-    parts: model.components.map(piece => t(piece.labelKey)).join(' + ') })];
-  if (hardware.length) lines.push(t('summary.hardware', { parts: hardware.join(' + '), total }));
-  return lines;
-}
+
 export function summaryLines(model, language) {
   const t = createTranslator(language), fmt = (n, digits = 2) => formatNumber(n, digits, language);
   const { stats: s, dimensions: d, parameters: p } = model;

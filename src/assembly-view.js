@@ -1,12 +1,7 @@
 import { createTranslator, getLanguage } from './i18n.js';
 import { numberText } from './diagnostics.js';
 
-// A signed fraction of the available stroke. Only the section moves.
-export function displacement(travel, lateral, axial) {
-  const x = travel.radial * lateral / 100;
-  const z = (axial < 0 ? -travel.low : travel.high) * axial / 100;
-  return { x, z };
-}
+export { displacement } from './analysis/travel.js';
 
 export function assemblyItems(model, dimensions, offset = { x: 0, z: 0 }, language = getLanguage()) {
   const { audit: a, dimensions: d, parameters: p } = model;

@@ -1,0 +1,34 @@
+import { test, expect, openApp, ready } from './app.js';
+
+test('moving a cartridge through both axial stops updates the optical map and restores the original curve', async ({ page }) => {
+  await openApp(page, '?view=svg');
+  await page.locator('[name=position][value=external]').click();
+  await ready(page);
+  await page.locator('[name=construction][value=visor]').click();
+  await ready(page);
+  await page.locator('#optics').click();
+  const map = page.locator('#opt-map svg');
+  const net = page.locator('#opt-net');
+  await expect(map).toBeVisible();
+  const original = await net.textContent();
+  await page.locator('#opt-curve summary').click();
+  const rows = page.locator('#opt-plot tbody tr');
+  await expect(rows).toHaveCount(17);
+  const initial = await rows.allTextContents();
+  await page.locator('#opt-motion summary').click();
+  const axial = page.locator('#opt-axial');
+  await axial.press('Home');
+  await expect(axial).toHaveValue('-100');
+  await expect(rows).toHaveCount(17);
+  await axial.press('End');
+  await expect(axial).toHaveValue('100');
+  await page.locator('#opt-radial').press('End');
+  await expect(rows).toHaveCount(17);
+  await expect(map).toBeVisible();
+  await expect(net).not.toHaveText(original);
+  await expect(page.locator('#download')).toBeEnabled();
+  await page.locator('#opt-reset').click();
+  await expect(axial).toHaveValue('0');
+  await expect(rows).toHaveText(initial);
+  await expect(net).toHaveText(original);
+});

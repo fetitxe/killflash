@@ -200,6 +200,36 @@ test('optional features, derived sizes and mounting choices are reversible in or
   expect(await json(page)).toEqual(custom);
 });
 
+test('changing ring count and undo restore the same conical fields in the editor and JSON', async ({ page }) => {
+  await openApp(page, '?view=svg');
+  await axis(page, 'position', 'external');
+  await axis(page, 'construction', 'visor');
+  await axis(page, 'shape', 'cone');
+  await page.locator('#retention').selectOption('rings');
+  const group = page.locator('[data-control-group="group.retention"]');
+  if (!await group.evaluate(node => node.open)) await group.locator(':scope > summary').click();
+  const count = page.locator('#oRingCount');
+  const second = page.locator('#oRingSecondID');
+  await count.selectOption('two');
+  await expect(second).toBeVisible();
+  await second.fill('38.5');
+  await ready(page);
+  const pair = await json(page);
+  expect(pair.fit.oRingSecondID).toBe(38.5);
+  await count.selectOption('one');
+  await expect(second).toBeHidden();
+  await ready(page);
+  const single = await json(page);
+  expect(single.fit.oRingCount).toBe('one');
+  expect(single.fit).not.toHaveProperty('oRingSecondID');
+  expect(single.fit).not.toHaveProperty('oRingSecondPosition');
+  await step(page, 'undo');
+  await ready(page);
+  await expect(second).toHaveValue('38.5');
+  await expect(page.locator('[data-field="oRingSecondID"]')).toHaveJSProperty('hidden', false);
+  expect(await json(page)).toEqual(pair);
+});
+
 test('undo cancels a late import and failed files never create an edit', async ({ page }) => {
   await page.addInitScript(() => {
     const read = File.prototype.text;

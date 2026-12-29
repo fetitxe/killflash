@@ -1,3 +1,4 @@
+import { sceneProjection } from './ui/scene.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PALETTE } from './palette.js';
@@ -114,7 +115,7 @@ export function createViewer(container, onUnavailable = () => {}) {
   function build() {
     clear(); silhouetteDirty = true; if (!model) return;
     const bounds = new THREE.Box3();
-    for (const [index, piece] of model.pieces.entries()) {
+    for (const { piece, index, visible, x } of sceneProjection(model, options).slots) {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.BufferAttribute(piece.positions, 3)); geometry.setIndex(new THREE.BufferAttribute(piece.indices, 1));
       const flat = geometry.toNonIndexed(); geometry.dispose(); flat.computeVertexNormals();
@@ -126,8 +127,7 @@ export function createViewer(container, onUnavailable = () => {}) {
         inspectionMaterial: new THREE.LineBasicMaterial({ color: piece.color,
           transparent: true, opacity: 0.85, depthWrite: false, depthTest: false }) };
       mesh.userData = { surfaceMaterial: mesh.material, pieceIndex: index, edge, piece };
-      const x = options.separated ? index * model.stats.diameter * 1.15 : 0;
-      mesh.position.x = x; edge.position.x = x; mesh.visible = options[piece.id]; stylePiece(mesh);
+      mesh.position.x = x; edge.position.x = x; mesh.visible = visible; stylePiece(mesh);
       scene.add(mesh, edge); objects.push(mesh, edge);
       if (mesh.visible) bounds.expandByObject(mesh);
     }
@@ -179,8 +179,11 @@ export function createViewer(container, onUnavailable = () => {}) {
   }
   const observer = new ResizeObserver(size); observer.observe(container);
   document.addEventListener('visibilitychange', requestRender);
-  renderer.domElement.addEventListener('webglcontextlost', event => { event.preventDefault(); onUnavailable(); });
-  renderer.domElement.addEventListener('keydown', event => {
+  function contextLost(event) {
+    event.preventDefault();
+    onUnavailable();
+  }
+  function keydown(event) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const direction = { ArrowRight: [-1, 0], ArrowLeft: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[event.key];
     if (direction) {
@@ -196,7 +199,9 @@ export function createViewer(container, onUnavailable = () => {}) {
     if (event.key === '+' || event.key === '=') camera.zoom = Math.min(camera.zoom * 1.15, 8);
     else if (event.key === '-') camera.zoom = Math.max(camera.zoom / 1.15, 0.35); else return;
     event.preventDefault(); camera.updateProjectionMatrix(); requestRender();
-  });
+  }
+  renderer.domElement.addEventListener('webglcontextlost', contextLost);
+  renderer.domElement.addEventListener('keydown', keydown);
   setView('perspective');
   return {
     setMesh(data, value) { model = data; options = { ...options, ...value }; build(); },
@@ -208,14 +213,15 @@ export function createViewer(container, onUnavailable = () => {}) {
       if (previous.clamp !== options.clamp || previous.oRings !== options.oRings ||
           (model.reference && previous.body !== options.body)) { build(); return; }
       const bounds = new THREE.Box3();
+      const { slots } = sceneProjection(model, options);
       for (const mesh of objects) {
         const data = mesh.userData;
         if (!data.piece) continue;
         if (!data.reference) {
-          const x = options.separated ? data.pieceIndex * model.stats.diameter * 1.15 : 0;
+          const { x, visible } = slots[data.pieceIndex];
           mesh.position.x = data.edge.position.x = x;
           if (data.silhouette) data.silhouette.position.x = x;
-          mesh.visible = options[data.piece.id];
+          mesh.visible = visible;
           stylePiece(mesh);
         }
         if (mesh.visible) bounds.expandByObject(mesh);
@@ -226,11 +232,18 @@ export function createViewer(container, onUnavailable = () => {}) {
     setEdges(value) { edgesVisible = value; objects.forEach(stylePiece); requestRender(); },
     setWireframe(value) { wireframeVisible = value; silhouetteDirty = true; objects.forEach(stylePiece); requestRender(); },
     dispose() {
+      if (disposed) return;
       disposed = true; cancelAnimationFrame(frame); observer.disconnect();
+      renderer.domElement.removeEventListener('keydown', keydown);
+      renderer.domElement.removeEventListener('webglcontextlost', contextLost);
       document.removeEventListener('visibilitychange', requestRender);
       reduced.removeEventListener('change', adaptMotion);
       controls.removeEventListener('change', requestRender);
-      controls.dispose(); clear(); renderer.dispose(); renderer.domElement.remove();
+      controls.dispose(); clear(); renderer.dispose();
+      // Three.js owns scratch framebuffers and placeholder textures for the
+      // lifetime of the context. This canvas will never be used again.
+      if (!renderer.getContext().isContextLost()) renderer.forceContextLoss();
+      renderer.domElement.remove();
     },
   };
 }

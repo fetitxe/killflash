@@ -4,9 +4,10 @@ import fs from 'node:fs';
 import Module from 'manifold-3d';
 import { matrixDefaults } from '../src/matrix.js';
 import { generateAssembly } from '../src/assembly.js';
-import { migrateConfig, serializeConfig, validateConfig, SCHEMA_VERSION } from '../src/config.js';
+import { toEditorConfig as migrateConfig, serializeConfig, validateConfig } from '../src/io/config.js';
+import { SCHEMA_VERSION } from '../src/domain/defaults.js';
 import { METRIC_PITCHES, metricProfile, metricSelection, threadSection } from '../src/thread.js';
-import { sectionDimensions } from '../src/section-dimensions.js';
+import { sectionDimensions } from '../src/ui/section.js';
 
 const wasm = await Module(); wasm.setup();
 const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' ≠ ' + b);

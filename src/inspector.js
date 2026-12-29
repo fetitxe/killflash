@@ -1,14 +1,14 @@
 import { setupWorkspace } from './workspace.js';
-import { sectionDimensions } from './section-dimensions.js';
+import { sectionDimensions } from './ui/section.js';
 import { drawSection, polygonPath, svgElement } from './fallback.js';
 import { t, formatNumber } from './i18n.js';
-import { fullLengthCoupon } from './designs.js';
+import { couponDimensions, dimensionFor, sectionView } from './ui/inspection.js';
 import { metricSelection } from './thread.js';
 import { assemblyItems, displacement } from './assembly-view.js';
 
 const $ = id => document.getElementById(id);
 
-export function createInspector(form, focus, onOpen) {
+export function createInspector(form, focus, onOpen, label) {
   const panel = $('preview'), tab = $('inspect'), tools = $('section-tools');
   const choice = $('dimension-choice'), edit = $('dimension-edit'), zoom = $('dimension-zoom');
   const plot = $('longitudinal'), badge = $('dimension-value');
@@ -21,7 +21,6 @@ export function createInspector(form, focus, onOpen) {
   let model, planes, items = [], selected = 'total', expanded = false, coupon = false;
   let follow = true, returning = false, desired, svg, geometry, overlay;
   const control = key => form.elements.namedItem(key);
-  const label = key => control(key).closest('[data-field]').querySelector('[data-control-label]').textContent;
   const title = item => item.title ? t('inspect.' + item.title) : label(item.field);
   const active = () => items.find(item => item.id === selected);
   const canEdit = item => item?.field && !control(item.field)?.disabled && !control(item.field)?.closest('[hidden]');
@@ -97,8 +96,7 @@ export function createInspector(form, focus, onOpen) {
     desired = null;
     render();
   });
-  const preferred = { clearance: 'fitGap', cartridgeClearance: 'play' };
-  const forKey = key => items.find(i => i.id === (preferred[key] ?? key)) || items.find(i => i.field === key);
+  const forKey = key => dimensionFor(items, key);
   form.addEventListener('focusin', e => {
     const key = e.target.id === 'metric-pitch' ? 'threadPitch' : e.target.name;
     if (returning || coupon || !key) return;
@@ -119,15 +117,7 @@ export function createInspector(form, focus, onOpen) {
     model = data;
     coupon = sample;
     mode.hidden = sample;
-    if (sample) {
-      const from = Math.min(...data.pieces.map(c => c.bounds.min[2]));
-      const to = Math.max(...data.pieces.map(c => c.bounds.max[2]));
-      const field = fullLengthCoupon(data.parameters) ? null : 'couponLength';
-      items = [{ id: 'coupon', title: 'coupon', field, axis: 'z', from, to, at: data.stats.diameter / 2, value: to - from }];
-      planes = null;
-    } else {
-      ({ planes, items } = sectionDimensions(data));
-    }
+    ({ planes, items } = sample ? couponDimensions(data) : sectionDimensions(data));
     nominal = items;
     const travel = model.audit.travel;
     if (travel) {
@@ -201,9 +191,7 @@ export function createInspector(form, focus, onOpen) {
   function render() {
     const item = active();
     if (!model || !item || tools.hidden) return;
-    const sector = model.parameters.mode === 'slotted' &&
-      ['skirt', 'chamfer', 'clampRecess', 'clampPosition', 'clampWidth', 'bandSpace', 'fitGap'].includes(item.id);
-    const view = ['plan', 'slot'].includes(item.axis) ? item.axis : sector ? 'sector' : 'section';
+    const view = sectionView(model.parameters, item);
     if (!svg || svg.dataset.cut !== view) buildGeometry(view);
     if (auditing) {
       $('fit-readout').textContent = item.detail;

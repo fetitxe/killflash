@@ -1,6 +1,6 @@
 import { test, expect, ready, openApp } from './app.js';
 import { references } from '../scripts/reference.mjs';
-import { serializeConfig, validateConfig } from '../src/config.js';
+import { serializeConfig, validateConfig } from '../src/io/config.js';
 import { componentIds } from '../src/matrix.js';
 import { download } from './downloads.js';
 

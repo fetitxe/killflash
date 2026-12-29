@@ -1,10 +1,9 @@
-import { createHistory, shortcut } from './history.js';
+import { shortcut } from './history.js';
 import { t } from './i18n.js';
 import { fieldPresentation } from './field-text.js';
 import { FIELDS } from './controls.js';
 
-export function setupHistory(form, capture, restore, focus) {
-  const stack = createHistory();
+export function setupHistory(form, stack, focus) {
   const buttons = { undo: document.getElementById('undo'), redo: document.getElementById('redo') };
   const inline = document.createElement('button');
   inline.type = 'button';
@@ -34,19 +33,13 @@ export function setupHistory(form, capture, restore, focus) {
     if (inline.parentNode !== row) row.append(inline);
   }
 
-  function record(kind, field, numeric = false) {
-    const before = capture();
-    stack.record(before, { kind, field, numeric, context: before.parameters },
-      numeric && kind === 'edit' ? field : undefined);
-  }
   function move(direction, local = false) {
     if (!stack[direction]) return;
     const field = stack[direction].field;
     const button = buttons[direction];
     const hadFocus = button === document.activeElement;
     const active = form.contains(document.activeElement) ? document.activeElement : null;
-    restore(stack.move(direction, capture()));
-    refresh();
+    stack.move(direction);
     if (local) focus(form.elements[field]);
     else if (hadFocus && button.disabled) buttons[direction === 'undo' ? 'redo' : 'undo'].focus({ preventScroll: true });
     else if (active) {
@@ -66,7 +59,6 @@ export function setupHistory(form, capture, restore, focus) {
     move(direction);
   });
   form.addEventListener('focusout', stack.finish);
-  form.addEventListener('submit', stack.finish);
   refresh();
-  return { record, refresh, finish: stack.finish };
+  return { refresh };
 }

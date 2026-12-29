@@ -1,7 +1,7 @@
 import { createTranslator, formatNumber, getLanguage } from './i18n.js';
 import { fieldPresentation, fieldErrorMessage, fieldUnit } from './field-text.js';
-import { fieldLimits } from './limits.js';
-import { sectionDimensions } from './section-dimensions.js';
+import { fieldLimits } from './domain/resolution/limits.js';
+import { sectionDimensions } from './ui/section.js';
 
 const suffix = (field, t) => {
   const unit = fieldUnit(field);

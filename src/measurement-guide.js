@@ -1,47 +1,12 @@
-import { fieldPresentation, measurementGuideData } from './field-text.js';
-import { faceLimit, lensDatum, seatDiameter } from './mount-checks.js';
-import { opticEnd } from './mount-profile.js';
-import { threadSection, threaded } from './thread.js';
-import { withORings } from './o-ring.js';
+import { opticEnd } from './domain/resolution/mount-profile.js';
+import { threaded } from './domain/options.js';
+import { threadGuide } from './ui/measurements.js';
+import { detailFields } from './domain/catalog.js';
 import { t, formatNumber } from './i18n.js';
+export { detailFields };
 export { MEASUREMENT_SYMBOLS, measurementSymbols } from './field-text.js';
 
-const positive = n => Number.isFinite(n) && n > 0;
-
-// The optic is drawn before applying clearance. In the longitudinal view,
-// positive Z points down, as in the actual section, even for an insert.
-export function measurementPlanes(p) {
-  const inside = p.mode === 'insert', cone = p.shape === 'cone', stopped = p.stop !== 'none';
-  const face = p.construction === 'visor', recessed = face && inside;
-  const length = p.mountLength, offset = stopped ? p.stopPosition : 0;
-  const base = lensDatum(p);
-  const frontZ = p.construction === 'integral' || recessed ? 0 : base;
-  const rearZ = frontZ - length;
-  const first = { key: 'diameter', diameter: p.diameter, z: inside ? frontZ : rearZ };
-  const last = { key: cone ? 'diameterEnd' : 'diameter', diameter: opticEnd(p), z: inside ? rearZ : frontZ };
-  const limit = faceLimit(p);
-  const outer = p.frontFace === 'flush' ? limit : p.visorRimOuter;
-  const valid = positive(first.diameter) && positive(last.diameter) && Number.isFinite(frontZ) &&
-    Number.isFinite(rearZ) && (positive(length) || (length === 0 && !cone && inside &&
-      !stopped && p.construction === 'integral' && !threaded(p))) &&
-    (!stopped || (positive(offset) && offset < length));
-  return {
-    inside, valid, rear: inside ? last : first, front: inside ? first : last,
-    stop: stopped && valid ? { z: frontZ - offset, diameter: seatDiameter(p), span: length - offset } : null,
-    face: face ? { z: base, limit, outer, inner: p.visorRimOpening, automatic: p.frontFace === 'flush',
-      valid: positive(limit) && positive(outer) && outer <= limit && positive(p.visorRimOpening) && p.visorRimOpening < outer } : null,
-    lens: { datum: base, z: Number.isFinite(p.lensRecess) ? base - p.lensRecess : null },
-  };
-}
-
-export function detailFields(p) {
-  const groups = { 'group.reference': ['lensRecess'] };
-  if (threaded(p)) groups['group.thread'] = ['threadPitch', 'threadDepth', 'threadFlat', 'threadAngle'];
-  if (p.mode === 'slotted') groups['group.slots'] = ['clampWidth'];
-  if (withORings(p)) groups['group.retention'] = ['oRingID',
-    ...(p.shape === 'cone' && p.oRingCount === 'two' ? ['oRingSecondID'] : []), 'oRingSection'];
-  return groups;
-}
+export { measurementPlanes } from './ui/measurements.js';
 
 const html = (tag, cls, text) => {
   const node = document.createElement(tag);
@@ -107,12 +72,14 @@ function unavailable(figure, height, key = 'guide.invalid') {
   figure.append(warning);
 }
 
+const isFace = m => m.field === 'visorRimOuter' || m.field === 'visorRimOpening';
+
 function drawProfile(figure, p, data, planes) {
   const { inside, rear, front, stop, face } = planes;
   const title = t(threaded(p) ? inside ? 'guide.minor' : 'guide.major' : inside ? 'guide.bore' : 'guide.body');
   figure.append(html('strong', 'measure-title', title));
   if (!planes.valid) return unavailable(figure, 204);
-  const fields = data.measurements.filter(m => !['B', 'C'].includes(m.symbol));
+  const fields = data.measurements.filter(m => !isFace(m));
   if (data.onRim) {
     const d = drawing(figure, 136, fields, title);
     d.circle(150, 68, 61, 'material');
@@ -164,7 +131,7 @@ function drawFace(figure, p, data, planes) {
   const title = t(inside ? 'guide.faceIn' : 'guide.faceOut');
   figure.append(html('strong', 'measure-title measure-divider', title));
   if (!face.valid) return unavailable(figure, 148, 'guide.invalidFace');
-  const fields = data.measurements.filter(m => ['B', 'C'].includes(m.symbol));
+  const fields = data.measurements.filter(m => isFace(m));
   const d = drawing(figure, 148, fields, title);
   const radius = diameter => 61 * (diameter / opticEnd(p));
   const outer = radius(face.outer), inner = radius(face.inner);
@@ -174,10 +141,10 @@ function drawFace(figure, p, data, planes) {
   d.circle(78, 74, inner, 'bore');
   if (!face.automatic) d.across(78 - outer, 78 + outer, 49, 74, 'visorRimOuter');
   d.across(78 - inner, 78 + inner, face.automatic ? 74 : 99, 74, 'visorRimOpening');
-  const source = threaded(p) && !inside ? t('guide.sourceMinor') : data.measurements[p.shape === 'cone' ? 1 : 0].symbol;
-  d.text(160, 30, face.automatic ? t('guide.faceAuto', { source }) : 'B · ' + t('guide.outer'));
+  const source = threaded(p) && !inside ? t('guide.sourceMinor') : data.measurements.find(m => m.field === planes.last.key).symbol;
+  d.text(160, 30, face.automatic ? t('guide.faceAuto', { source }) : fields.find(m => m.field === 'visorRimOuter').symbol + ' · ' + t('guide.outer'));
   d.text(160, 51, mm(face.outer));
-  d.text(160, 98, 'C · ' + t('guide.inner'));
+  d.text(160, 98, fields.find(m => m.field === 'visorRimOpening').symbol + ' · ' + t('guide.inner'));
   d.text(160, 119, mm(face.inner));
   const note = t(face.automatic ? 'guide.faceFlat' : 'guide.faceMeasured');
   figure.append(html('p', 'measure-note', note + (threaded(p) && !inside ? ' ' + t('guide.faceThread') : '')));
@@ -185,19 +152,10 @@ function drawFace(figure, p, data, planes) {
 
 // Elevation represents radius, not diameter. Equal XY scale preserves the flank angle.
 function drawThread(figure, p, fields) {
-  const { flank, lowFlat } = threadSection(p);
-  if (![p.threadPitch, p.threadDepth, p.threadFlat, p.threadAngle, flank, lowFlat].every(positive) || p.threadAngle >= 180) {
-    return unavailable(figure, 178);
-  }
+  const guide = threadGuide(p);
+  if (!guide) return unavailable(figure, 178);
   const d = drawing(figure, 178, fields, t('guide.thread'));
-  const female = p.mode === 'insert';
-  const scale = Math.min(84 / p.threadPitch, 60 / p.threadDepth);
-  const step = scale * p.threadPitch, flat = scale * p.threadFlat, run = scale * flank;
-  const bottom = 115, top = bottom - scale * p.threadDepth;
-  // Show two full crests of the optic. For a female thread these are at the minor diameter.
-  const left = 154 - step, right = 154 + step;
-  const level = female ? top : bottom, crest = female ? bottom : top;
-  const width = female ? scale * lowFlat : flat;
+  const { female, step, flat, run, bottom, top, left, right, level, crest, width } = guide;
   let profile = `M${left} ${level}`;
   for (const center of [154 - step / 2, 154 + step / 2]) {
     const x = center - width / 2;
@@ -286,9 +244,7 @@ export function createMeasurementGuides(form, open) {
   }
 }
 
-export function updateMeasurementGuides(form, p, fields) {
-  const data = measurementGuideData(p), planes = measurementPlanes(p);
-  const active = detailFields(p);
+export function updateMeasurementGuides(form, p, { data, planes, details: active }) {
   for (const panel of form.querySelectorAll('[data-measure-group]')) {
     const key = panel.dataset.measureGroup, main = key === 'group.diameter';
     panel.hidden = !main && !active[key];
@@ -301,8 +257,7 @@ export function updateMeasurementGuides(form, p, fields) {
       figure.append(html('p', 'measure-note', [data.caption, data.orientation, threaded(p) && t('guide.crests')].filter(Boolean).join(' ')));
       if (planes.face) drawFace(figure, p, data, planes);
     } else {
-      const items = active[key].map(id => fieldPresentation(fields.find(field => field.key === id), p));
-      details[key][1](figure, p, items, planes);
+      details[key][1](figure, p, active[key], planes);
     }
     figure.append(html('figcaption', '', t('guide.instruction')));
   }

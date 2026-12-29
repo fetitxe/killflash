@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultsForMode, validateConfig } from '../src/config.js';
+import { defaultsForMode } from '../src/io/legacy.js';
+import { validateConfig } from '../src/io/config.js';
 import { createSection } from '../src/geometry.js';
-import { ParameterError } from '../src/validation.js';
+import { ParameterError } from '../src/domain/resolution/validation.js';
 import { FIELDS } from '../src/controls.js';
 
 const config = (mode, changes) => ({ ...defaultsForMode(mode), ...changes });

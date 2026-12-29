@@ -72,8 +72,10 @@ encuadre de la vista actual.
 
 **Importar JSON** admite las versiones 1 a 5. Al abrir un archivo anterior,
 el editor actualiza la configuración en memoria y conserva las referencias
-originales de cálculo. Descarga el JSON para guardar una copia en v5. El editor rechaza archivos
-sin versión que no contienen ningún parámetro del inserto original.
+originales de cálculo. Descarga el JSON para guardar una copia en v5.
+Si tienes un ZIP, extrae primero el archivo de configuración y selecciona
+ese JSON. El tamaño máximo admitido es de 100 000 bytes. Los archivos sin
+versión deben incluir al menos un parámetro del inserto original.
 
 Cada campo indica su unidad: milímetros (mm) para las medidas lineales y grados
 (°) para el giro. Los recuentos se expresan en ranuras o segmentos.
@@ -451,6 +453,18 @@ El porcentaje principal usa siempre la misma superficie de referencia, el
 interior del marco antes de descontar los tabiques. Así puedes comparar
 ambas vistas aunque el reborde del visor sea más estrecho que el panal.
 
+Abre **Áreas y obstrucciones** para leer el cálculo de tu modelo. El paso
+óptico es la superficie blanca del mapa, medida en mm² en el plano frontal
+del panal. Divide esa superficie por el área interior del marco y multiplica
+por 100 para obtener el porcentaje principal. Una celda parcialmente tapada
+aporta solo su parte libre.
+
+En **Solo panal**, un rayo debe entrar y salir por la misma celda. A 0°
+puede atravesar toda la abertura. Al inclinarlo, puede chocar con un tabique
+antes de salir. En **Conjunto** se descuenta además la sombra del montaje
+y del reborde del visor cuando se conoce. Si dos piezas tapan la misma
+zona, esa superficie se descuenta una sola vez.
+
 | Color | Interpretación |
 |---|---|
 | Blanco | Paso abierto en la dirección elegida. |
@@ -464,11 +478,19 @@ hacia dónde avanza el rayo al acercarse al visor, con 0° a la derecha y 90°
 hacia arriba. **Paso según la incidencia** compara las dos curvas para esa
 orientación. Los puntos representan muestras y las líneas los unen.
 
-En **Áreas y obstrucciones** se indica cuánto recorta cada zona. Por ejemplo,
-en el acople exterior cilíndrico de dos piezas con las medidas iniciales,
-el panal deja 725,58 mm² abiertos a 0°. El reborde de abertura Ø33 mm
-reduce el paso a 596,53 mm². Se pierde un 17,79 % del área abierta del panal.
-Los 596,53 mm² equivalen a un 69,75 % de la abertura del visor.
+El acople exterior cilíndrico de dos piezas con las medidas iniciales tiene
+1.051,30 mm² dentro del marco. Con la orientación a 0° se obtienen estos valores.
+
+| Incidencia | Solo panal | Conjunto | Paso del conjunto sobre el interior del marco |
+|---|---:|---:|---:|
+| 0° | 725,58 mm² | 596,53 mm² | 56,74 % |
+| 9° | 353,92 mm² | 306,21 mm² | 29,13 % |
+
+A 0°, el reborde de abertura Ø33 mm bloquea el 17,79 % de lo que deja
+pasar el panal. Los 596,53 mm² restantes ocupan el 69,75 % de la abertura
+del visor. Ambos porcentajes usan referencias distintas del 56,74 % principal.
+Para comparar montajes con el mismo panal, usa el porcentaje principal
+a la misma incidencia y orientación.
 
 En **Conjunto → Desplazar cartucho** puedes combinar la distancia radial,
 su dirección y el recorrido axial dentro de las holguras disponibles.
@@ -508,7 +530,7 @@ se utiliza una planta SVG; también puedes solicitarla con `?view=svg`.
 | STL del casquillo | Pieza flexible independiente, cuando corresponde. |
 | STL del cartucho / tapón | Piezas desmontables independientes, cuando corresponden. |
 | Conjunto ZIP | Piezas completas, configuración JSON y notas. |
-| Probeta de ajuste | STL o ZIP con todas las piezas necesarias para comprobar el ajuste. |
+| Probeta de ajuste | STL si consta de una pieza. Si tiene varias, un ZIP con sus STL, la configuración y las notas. |
 | Configuración JSON | Medidas para recuperar la configuración. |
 
 Selecciona milímetros al abrir el STL en el laminador. El acople puede ocupar

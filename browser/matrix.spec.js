@@ -1,6 +1,6 @@
 import Module from 'manifold-3d';
 import { references } from '../scripts/reference.mjs';
-import { serializeConfig, toEditorConfig } from '../src/config.js';
+import { serializeConfig, toEditorConfig } from '../src/io/config.js';
 import { generateAssembly } from '../src/assembly.js';
 import { verifyBundle, asFile } from './downloads.js';
 import { test, expect, importFile, openApp } from './app.js';

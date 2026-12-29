@@ -1,36 +1,210 @@
 # Arquitectura y geometría
 
-La aplicación utiliza JavaScript, Vite, Three.js y Manifold WASM. El cálculo
+La aplicación utiliza JavaScript, contratos TypeScript, Vite, Three.js y Manifold WASM. El cálculo
 geométrico se ejecuta en un Web Worker; el hilo principal gestiona el formulario,
 la previsualización y las descargas.
 
 | Módulo de `src/` | Función |
 | --- | --- |
-| `geometry.js` | Patrón hexagonal, recorte, anchura de huecos y validación de mallas. |
-| `i18n.js`, `locales/`, `model-text.js` | Diccionarios ES/EN, formatos y textos del modelo. |
-| `matrix.js` | Compatibilidad entre opciones, valores iniciales y memoria de las selecciones. |
-| `history.js`, `editor-history.js` | Historial de operaciones, agrupación por campo, botones y atajos de teclado. |
-| `config.js`, `designs.js` | Esquema v5, resolución automática y migración de configuraciones. |
-| `mount-profile.js` | Diámetros de ajuste en ambos extremos, perfil axial y chaflán de entrada. |
-| `mount-checks.js` | Recorrido de montaje, apoyo efectivo, paso del casquillo, distancia a la lente y precisión de cotas. |
-| `thread.js`, `thread-mesh.js` | Perfil, avance y malla helicoidal del cuerpo rígido. |
-| `sleeve.js`, `sleeve-ribs.js` | Perfil del casquillo, nervios, pestaña y sólido independiente. |
-| `slotted.js` | Dimensiones de las ranuras, banda de abrazadera y cortadores compartidos. |
-| `legacy-config.js`, `cartridge-config.js` | Cálculo v1–v3 para conservar importaciones y regresiones. |
-| `assembly.js` | Sólidos completos, probetas y secciones. |
-| `cartridge-solver.js`, `cartridge.js` | Encaje y sólidos de los cartuchos desmontables. |
+| `geometry.js`, `kernel/mesh-validation.js` | Patrón hexagonal, recorte, anchura de huecos y validación de mallas. |
+| `i18n.js`, `locales/`, `ui/language.js`, `model-text.js` | Selección de idioma, diccionarios ES/EN, formatos y textos del modelo. |
+| `domain/options.js`, `domain/resolution/selection.js` | Compatibilidad entre opciones y valores iniciales compartidos por el editor y los lectores de archivos. |
+| `matrix.js` | Memoria de las selecciones y transferencia de medidas entre borradores. |
+| `application/session/reducer.js`, `editor.js`, `history.js` | Transiciones, revisión activa, borradores e historial de la sesión. |
+| `application/session/jobs.js`, `proposals.js` | Turnos de cálculo, cancelación, caducidad y comprobación de propuestas. |
+| `history.js`, `editor-history.js` | Adaptador del historial, botones, foco y atajos de teclado. |
+| `io/config.js`, `io/legacy.js`, `io/historical.js`, `io/v5.js` | Lectura de archivos v1–v5, migración al estado del editor y escritura v5. |
+| `domain/resolution/resolve.js` | Resolución de cotas, comprobaciones y colocación del grabado. |
+| `domain/resolution/mount-profile.js`, `domain/resolution/mount-checks.js` | Diámetros, entrada, apoyo, recorrido de montaje, lente y precisión. |
+| `domain/resolution/integrated.js`, `cartridge-solver.js` | Panal integrado, alojamiento del cartucho, aro, apoyos y tapón. |
+| `domain/resolution/thread.js`, `domain/resolution/o-ring.js`, `domain/resolution/sleeve-ribs.js`, `slots.js` | Rosca, juntas, nervios, ranuras y banda de abrazadera. |
+| `kernel/build.js`, `kernel/integrated.js`, `kernel/cartridge.js` | Construcción del cuerpo, cartucho y tapón. |
+| `domain/resolution/coupon.js`, `kernel/coupon.js` | Selección de la superficie funcional y recorte de las probetas. |
+| `kernel/thread.js`, `kernel/features.js` | Malla helicoidal, casquillo, gargantas, rebaje y ranuras. |
+| `kernel/resources.js`, `adapters/manifold.js`, `adapters/sections.js` | Propiedad de los objetos nativos, operaciones de Manifold y extracción de secciones y mallas. |
+| `assembly.js`, `cartridge.js` | Coordinación de la generación, resumen del montaje y presentación de las piezas. |
 | `generator.worker.js` | Carga del kernel y transferencia de buffers. |
-| `optics.js`, `optical.worker.js`, `optical-view.js` | Proyección de los sólidos, áreas de paso, mapa y gráfica de incidencia. |
-| `branding.js` | Contorno y dimensiones del rebaje lateral del cuerpo. |
-| `controls.js`, `workspace.js`, `main.js` | Formulario, foco, espacio de edición y estado del modelo. |
-| `worker-slot.js`, `corrections.js` | Cancelación, reutilización del motor y verificación de alternativas. |
-| `exports.js` | Archivos de las piezas y probetas a partir del conjunto validado, sin transformaciones de cámara. |
-| `field-text.js`, `measurement-guide.js` | Definición común de nombres, referencias de medida, ayudas y errores; esquemas de cilindro y cono sin escala. |
-| `analytics.js` | Métricas opcionales de uso mediante Umami Cloud. |
-| `validation.js`, `validation-ui.js` | Asociación de errores a campos y gestión del foco. |
+| `analysis/pairs.js`, `analysis/travel.js` | Interferencias permitidas, entrada y recorrido del cartucho. |
+| `analysis/optics.js`, `analysis/rays.js`, `analysis/cells.js`, `analysis/features.js` | Paso por celda, proyección angular, atribución de pérdidas y curva. |
+| `adapters/analysis.js` | Intersecciones y proyecciones en Manifold a partir de las mallas exportables. |
+| `optical.worker.js`, `optical-view.js` | Ejecución del análisis y presentación del mapa y la curva. |
+| `kernel/engraving.js`, `domain/resolution/mark.js` | Contorno, dimensiones y corte del rebaje lateral del cuerpo. |
+| `domain/catalog.js`, `domain/options.js` | Definición de los parámetros, condiciones de edición, opciones y compatibilidad. |
+| `domain/defaults.js`, `domain/bindings.js` | Valores iniciales por montaje y correspondencia con los archivos de diseño. |
+| `controls.js`, `workspace.js`, `main.js` | Formulario, espacio de edición y conexión de la sesión con el navegador. |
+| `worker-slot.js`, `corrections.js` | Temporizadores del navegador y conexión de la cola de propuestas con el generador. |
+| `io/exports.js`, `exports.js`, `adapters/download.js` | Selección de piezas, nombres, notas traducidas y entrega del archivo al navegador. |
+| `ui/form.js`, `ui/measurements.js`, `ui/summary.js` | Controles, referencias, perfiles de medida, leyendas y resumen de piezas. |
+| `ui/section.js`, `ui/inspection.js`, `ui/section-types.ts` | Planos, cotas y vínculos entre la sección y los campos. |
+| `ui/scene.js`, `ui/optics.js`, `ui/workspace.js` | Despiece, áreas ópticas y espacio útil de edición. |
+| `controls.js`, `measurement-guide.js`, `field-text.js` | Controles HTML, guías SVG y adaptación de los textos al idioma activo. |
+| `application/public.js`, `adapters/umami.js` | Enlace de contacto, clasificación de eventos y envío opcional a Umami. |
+| `domain/resolution/validation.js`, `validation-ui.js` | Asociación de errores a campos y gestión del foco. |
 | `viewer.js`, `fallback.js` | Vista 3D, planta SVG y sección longitudinal. |
 | `silhouette.js` | Silueta según la cámara, solo para presentación; conserva intacta la malla exportable. |
-| `stl.js`, `zip.js` | Serialización STL binaria y paquetes ZIP. |
+| `io/stl.js`, `io/zip.js` | Serialización STL binaria y paquetes ZIP. |
+
+## Contratos y dependencias
+
+`src/domain/contracts.ts` define las medidas, sus unidades, los ejes, los
+estados de edición y la resolución dimensional. Los tipos distinguen holguras
+diametrales, espesores radiales y distancias axiales aunque todos se expresen
+en mm. La validación numérica sigue en los cálculos de cada montaje.
+
+`src/application/ports.ts` describe el archivo agrupado v5, las piezas, las
+descargas y los mensajes. El dominio es independiente del navegador. La capa
+de aplicación depende del dominio. Los adaptadores y los puntos de entrada
+conectan estas capas con Manifold y el navegador. Los módulos de la raíz de
+`src/` coordinan la aplicación y los workers. Las capas internas y los
+adaptadores importan directamente los módulos que necesitan. El contrato de
+perfiles y ajustes está en `domain/resolution/types.ts`. Solo se incluyen en
+cada informe las interfaces presentes en ese montaje.
+
+`npm run check:contracts` comprueba en modo estricto el dominio, la aplicación,
+el kernel, el análisis, el intercambio de archivos, las proyecciones de interfaz, los adaptadores y
+sus pruebas de tipos sin generar JavaScript. Recorre el grafo de módulos de
+`src/`, incluidas las referencias de tipos en JSDoc, las reexportaciones,
+las cargas dinámicas y las URL de workers. Rechaza ciclos, dependencias
+prohibidas y módulos de la raíz que solo reexporten símbolos. Contrasta los identificadores y las
+opciones del formulario con los tipos y comprueba los JSON generados para la
+matriz y los ejemplos. Un cambio de campo debe actualizar su contrato.
+
+El protocolo de los workers tiene versión propia. Cada petición identifica
+la operación, el trabajo y la revisión. El generador, la comprobación de
+propuestas y la óptica usan la revisión del editor y una secuencia de
+trabajos por canal. Solo el turno activo puede entregar un resultado. Una
+respuesta de otra tarea se descarta y un mensaje incompatible del trabajo
+actual interrumpe el turno. Una corrección devuelve únicamente su veredicto.
+El visor y la exportación reciben las mallas del generador validado.
+
+## Comparación entre versiones
+
+Se necesita Git con la etiqueta `v3.6.0`, Node compatible, las dependencias de
+`npm ci` y la utilidad `tar`. Si el clon es superficial y falta la etiqueta,
+puedes obtenerla con `git fetch origin tag v3.6.0`.
+
+| Comando | Comparación | Informe en `artifacts/equivalence/` |
+| --- | --- | --- |
+| `npm run test:control` | Dos copias de la etiqueta y doce alteraciones deliberadas en memoria para probar el comparador. | `control/` |
+| `npm run test:equivalence` | Etiqueta frente a los fuentes locales de `src/`, incluidos los cambios sin commit. | `candidate/` |
+
+Cada ejecución comprueba el commit de referencia y la versión de Manifold.
+Extrae la etiqueta en una carpeta temporal y ejecuta las dos copias en
+procesos separados con el mismo motor y los mismos archivos de entrada.
+Las firmas originales de la etiqueta se verifican antes de aceptar la base.
+Se comparan decisiones, transiciones, ediciones numéricas, diagnósticos,
+importaciones, cotas, auditorías de montaje, muestras ópticas, STL, JSON y
+paquetes en ambos idiomas. Las pruebas de navegador cubren el transporte
+real entre el editor y los workers.
+
+Para cada conjunto, `presentation` conserva los planos de medida, una firma por
+cota con su campo de edición y las proyecciones y cortes de cada pieza y
+probeta. También compara guías, grupos y resúmenes en español e inglés. El
+control incluye la alteración de una cota y de la guía en inglés.
+
+La firma de referencia usa 9° de incidencia y 37° de acimut. El comparador
+añade mapas a incidencia normal, a 9° con otro acimut, al 99,9 % del ángulo
+de corte y en el propio corte. Con cartucho ensaya los dos extremos axiales
+al máximo desplazamiento radial en tres direcciones y una curva desplazada.
+Compara también la descripción, los límites, el volumen y la sección longitudinal
+de cada probeta.
+
+En los ZIP se reconstruye el resultado esperado con la firma vigente
+de ALPHA WOLVES TACTICAL en la primera línea de `LEEME.txt`. En las llamadas
+directas con parámetros v3 también se actualiza el nombre de la marca en la
+nota de Manada. Las medidas y el resto de esa nota se comparan íntegramente. El comparador
+exige igualdad de todos los bytes del archivo así reconstruido. El control
+entre dos copias de la etiqueta conserva la firma histórica.
+
+`scripts/equivalence/interchange.mjs` comprueba nombres, tipos, inventario,
+CRC y contenido de los archivos. Compara los eventos en memoria en español
+e inglés y verifica el título de la marca que corresponde a cada versión.
+`reopen.mjs` entrega los JSON nuevos a un proceso que carga exclusivamente
+los módulos de la etiqueta. La 3.6.0 debe reproducir el mismo JSON al guardar
+y, para los modelos completos, los mismos STL de piezas y probetas.
+
+`summary.json` recoge el resultado de la ejecución y `changes.json` localiza
+las diferencias por caso y propiedad. `baseline.json` y `comparison.json`
+contienen las mediciones y firmas. Los cambios inesperados hacen fallar el
+comando. El control guarda sus diferencias deliberadas por separado
+en `negative-controls.json`.
+
+El comparador dimensional usa la semilla `360040`. Para cada límite observado
+prueba la igualdad, ambos números contiguos en precisión doble, un paso del
+control en cada sentido y la conversión a Float32. También varía tres entradas
+por ensayo y prueba campos ausentes, vacíos, no finitos e inactivos. Cada
+evaluación vuelve a calcular las cotas dependientes. Compara los errores, el
+orden y el sentido de los límites, los valores derivados y muestras de los
+perfiles axiales. Estos ensayos se ejecutan sin generar una malla por edición.
+
+## Catálogo de parámetros
+
+Cada parámetro tiene un identificador estable en `domain/contracts.ts` y una
+entrada en `domain/catalog.js`. El formulario, las guías de medición, las
+cotas y las correcciones consultan el catálogo. Las etiquetas localizadas
+se resuelven en `ui/measurements.js` con las referencias del montaje activo.
+
+| Consulta | Significado |
+| --- | --- |
+| `fieldFor(key)` | Tipo de control, unidad, paso, símbolo, grupo, claves de texto y rutas de archivo. |
+| `field.show(p)` | Si se puede editar el campo en este montaje. |
+| `automatic(key, p)` | Si otra elección determina la cota. |
+| `editableField(key, p)` | Control al que conduce la cota interactiva. |
+| `errorSources(key, p)` | Campos que permiten resolver un error sobre una medida calculada. |
+| `field.persist(p)` | Si el formato v5 conserva el dato en la configuración activa. |
+| `affectedBy(key)` | Parámetros que consultan esa entrada al decidir su visibilidad, opciones, mínimo del control, modo automático, destino del diagnóstico o persistencia. |
+
+Al seleccionar el diámetro óptico de un cartucho con aro efectivo, la cota
+del aro conduce a `opticalDiameter`. El archivo mantiene ambos valores.
+En cambio, las dimensiones de una segunda junta se omiten cuando solo se
+elige una. El diámetro interior independiente de la segunda junta solo se
+guarda en superficies cónicas.
+
+Las reglas de `domain/options.js` declaran los datos que leen. Al combinarlas
+se reúnen sus dependencias. Los límites numéricos entre medidas se obtienen
+del cálculo dimensional. El paso de edición indica el incremento del control.
+Las comparaciones de geometría conservan la precisión del valor introducido.
+
+La marca `measured` protege las medidas del visor frente a correcciones
+automáticas. `transfer` identifica los valores compartidos al cambiar de
+montaje. Un tamaño de ejemplo editado o importado queda protegido aunque
+coincida con el valor inicial. Los campos opcionales distinguen una entrada
+vacía válida de una cifra incompleta.
+
+Al añadir un parámetro hay que definir su tipo, su valor inicial, sus reglas
+y su ruta v5. `npm run check:contracts` contrasta el catálogo con los tipos
+y el JSON generado. `tests/catalog.test.js` comprueba las dependencias, los
+campos activos y la conservación de tamaños manuales.
+
+## Resolución dimensional
+
+`validateConfig` recibe un archivo o borrador. El adaptador de archivo lee los
+grupos del JSON y `resolveDesign` recibe el diseño plano v5. El dominio comprueba
+los ejes, calcula el modo y resuelve las medidas sobre una copia privada. El
+editor y el worker usan el mismo cálculo. Las funciones de perfil se quedan en
+el proceso que las creó.
+
+1. `selection.js` aplica las restricciones de la matriz. `resolve.js` comprueba
+   los selectores y las medidas opcionales y calcula el perfil de rosca.
+2. El panal integrado y el cartucho comparten el perfil de ajuste. El primero
+   dimensiona el paso a través del cuerpo y el apoyo. El segundo calcula antes
+   el alojamiento, el desplazamiento radial, los apoyos y el diámetro disponible
+   para el panal. La base numérica del inserto también admite las medidas
+   históricas sin volver a leer un archivo.
+3. Las comprobaciones de entrada, apoyo y precisión preceden al cálculo de
+   las juntas. `fit.js` determina los márgenes de montaje y el recorrido del
+   cartucho. El grabado se sitúa en la banda disponible una vez conocidas las
+   gargantas. La comprobación de los sólidos se realiza después de generarlos.
+
+La versión del archivo y `calculation` tienen funciones distintas. Al guardar
+una configuración importada se mantiene su estrategia de cálculo.
+
+| Estrategia | Referencia que conserva |
+| --- | --- |
+| `legacy` | Origen axial histórico y referencia de lente de los diseños migrados. |
+| `resolved` | Referencia de apoyo actual. En el cartucho retenido por el visor, el alojamiento automático parte de la abertura y del apoyo exigido. |
+| `housing` | Alojamiento calculado desde el cuerpo y el reborde del visor, con espesor mínimo de aro. |
+| `extendedRing` | Cartucho con espesor efectivo de aro o diámetro de panal y prolongación trasera. |
 
 ## Matriz de montaje
 
@@ -55,7 +229,27 @@ comercial y la falda ranurada añade una abrazadera al recuento del conjunto.
 
 ## Referencias de interfaz
 
-`groupsFor` distribuye los controles de `controls.js` según la construcción
+Las funciones de `src/ui/` reciben el borrador o el modelo validado y
+devuelven los datos que necesita cada vista. Solo dependen del dominio y
+de los contratos de aplicación. Reciben los traductores y formatos como
+argumentos. Los adaptadores de navegador conservan el foco, el estado de
+los desplegables y la precisión de las medidas calculadas. Durante la
+edición actualizan los controles existentes sin reescribir el número activo.
+
+`formProjection` resuelve las alternativas disponibles, los motivos de
+bloqueo y el texto de cada campo. El diagrama y el inspector consultan la
+misma etiqueta por identificador. `dimensionFor` prioriza la holgura radial
+al editar la holgura diametral y el juego del cartucho al editar su ajuste.
+Una dimensión automática dirige al selector que gobierna su cálculo.
+
+`sceneProjection` asigna a cada pieza una posición en el despiece antes
+de ocultar componentes. WebGL y la planta SVG usan los mismos desplazamientos.
+En la vista ensamblada SVG ordena las capas por su extremo frontal. Los
+vértices, las coordenadas del inspector y los archivos conservan los valores
+nominales. `workspaceProjection` y `revealDelta` calculan si cabe la vista
+fija y cuánto desplazar el editor para mostrar el control con su etiqueta.
+
+`groupsFor` distribuye los controles del catálogo según la construcción
 y la sujeción. Los campos conservan su identificador y su valor al plegar
 los apartados. La visibilidad de cada campo depende de su condición `show`.
 `groupSummary` resume el borrador actual. Las cotas del visor y los archivos
@@ -86,9 +280,26 @@ mitad del sector para mostrar la banda. Las cotas nominales se calculan antes
 de transformar el dibujo a píxeles. La ampliación solo cambia la vista.
 Al invalidar el modelo se retiran el valor y las líneas de cota.
 
-`toEditorConfig` migra las entradas históricas al esquema v5. El estado
-plano es interno al editor y al worker. `serializeConfig` escribe un único
-formato agrupado para las configuraciones sueltas y las de cada ZIP.
+## Intercambio de archivos
+
+`io/config.js` separa la lectura pública (`toEditorConfig`) del cálculo
+(`validateConfig`). El estado plano v5 es interno al editor y al worker.
+En un archivo v5, `io/v5.js` comprueba los grupos y la coherencia de los
+ejes de montaje antes de aplicar los valores iniciales. Los lectores copian
+solo los campos reconocidos. Una cota pendiente puede abrirse en el editor.
+El cálculo exige que estén completas todas las medidas aplicables.
+
+`io/legacy.js` conserva las reglas de v1–v3. `io/historical.js` lee v4
+y transforma las versiones anteriores a v5 conservando sus referencias de
+cálculo. `serializeConfig` usa el mismo escritor v5 para el JSON suelto y
+el de cada ZIP. El formato de archivo es independiente de las rutas internas de los módulos.
+
+`prepareDownload` selecciona las mallas del conjunto validado y produce
+nombre, tipo, contenido y clase de descarga. El idioma afecta a las notas
+del ZIP. La cámara, la separación visual y las piezas ocultas quedan fuera
+del cálculo. `adapters/download.js` retira el enlace temporal después del
+clic y revoca la URL diez segundos después para permitir la lectura del
+archivo. Si falla la preparación o el clic, la revoca de inmediato.
 
 ## Coordenadas
 
@@ -338,7 +549,7 @@ corta. Sin acople se genera un aro de altura min(H, couponLength).
 
 ### Nervios interiores del casquillo
 
-`sleeve-ribs.js` mide x desde la boca de la falda, con Z = x − L.
+`domain/resolution/sleeve-ribs.js` mide x desde la boca de la falda, con Z = x − L.
 El tramo útil empieza en max(0, chaflán − espesor axial de pestaña), tomando
 espesor cero si no hay pestaña. Termina en L − `sleeveFrontGap`. Para una
 longitud útil U, n nervios de anchura w dejan n+1 intervalos iguales de
@@ -359,7 +570,7 @@ de falda y casquillo, sin recortar los nervios.
 
 ### Gargantas para juntas tóricas
 
-`o-ring.js` resuelve los cinco perfiles antes de la revolución del cuerpo.
+`domain/resolution/o-ring.js` resuelve los cinco perfiles antes de la revolución del cuerpo.
 Cada probeta con juntas usa el mismo perfil de acople que el cuerpo.
 
 #### Inserto con juntas exteriores
@@ -436,18 +647,34 @@ Para la referencia gráfica, el radio de cada punto de la elipse varía en
 
 ## Validación, estado y recursos
 
-El editor observa una ejecución síncrona de `validateConfig` mediante
-`observeLimits`. Cada comparación registra el campo, el valor, la desigualdad
+El editor observa una ejecución mediante
+`observeLimits(ctx => validateConfig(borrador, ctx))`. Cada evaluación tiene
+su propio registro, incluso dentro de otra evaluación. Sin observador se
+aplican los mismos predicados sin guardar la traza.
+Cada comparación registra el campo, el valor, la desigualdad
 y la cota. Las relaciones inversas de `guide` solo orientan la edición.
 El primer error detiene el cálculo. La comparación del borrador en **Cotas**
 usa esos valores y se descarta al editar. Las cotas del conjunto proceden de
 `sectionDimensions` y solo se activan al recibir el modelo validado.
 Las comparaciones y los textos quedan fuera del JSON y del STL.
 
-`assembly-audit.js` separa las referencias dimensionales del visor de las
-piezas exportables. Reconstruye cada sólido a partir de sus triángulos
-Float32 y obtiene las intersecciones por parejas para el modelo y la probeta
-de forma independiente. El umbral numérico para distinguir el solape del
+### Probetas y auditoría del conjunto
+
+`couponPlan` resuelve la estrategia antes de construir las piezas. El inserto
+sin prolongación ni juntas usa un anillo de altura limitada por el panal.
+En un tramo cilíndrico recortable, si la longitud solicitada no supera el
+chaflán, el corte se sitúa a mitad de camino entre el fin del chaflán y el
+fondo. La pestaña trasera del casquillo se conserva fuera de esa longitud.
+Conos, topes, ranuras, juntas, nervios y roscas conservan el contacto completo.
+En los desmontables, el aro de prueba reproduce la posición y altura del
+cartucho, incluida su prolongación. Se conserva el cuerpo sin grabado y,
+cuando corresponda, el tapón y el casquillo.
+
+`analysis/pairs.js` verifica que el modelo y la probeta contengan las piezas
+previstas por la matriz, en el orden de exportación. El adaptador reconstruye
+los sólidos de cada grupo a partir de sus triángulos Float32 y obtiene las
+intersecciones por parejas dentro de ese grupo. Un error en cualquiera de
+los dos grupos invalida la generación. El umbral numérico para distinguir el solape del
 contacto es 10⁻⁶ mm³. Solo se admite interferencia en la banda del tapón
 o entre cuerpo y casquillo con interferencia explícita y ajuste exterior
 negativo. Se comprueban los límites axiales y el perfil radial por facetas.
@@ -459,7 +686,10 @@ axial completo se exige además el semijuego diametral en cualquier dirección
 frente a cada pieza fija. El cálculo usa los planos de contacto redondeados
 a Float32 y un margen numérico radial de cuatro épsilon de Float32 a escala
 del radio. Las juntas y el casquillo pueden requerir cargar el cartucho
-primero. Los desplazamientos de la sección se aplican solo al SVG.
+primero. La sección y el análisis angular usan la misma conversión entre
+porcentaje del recorrido y desplazamiento en mm. La sección muestra una
+traslación lateral con signo. El mapa descompone el desplazamiento radial
+según la dirección elegida. Ambos conservan las coordenadas del STL.
 
 `prediction.js` contrasta las relaciones inversas con el validador del
 formulario. Solo varía el campo activo y vuelve a resolver los valores
@@ -491,25 +721,52 @@ otra mucho mayor. La validación de la malla final sigue siendo obligatoria.
 El recorte de la probeta usa la envolvente de los sólidos y los planos de
 profundidad del visor 3D se adaptan al tamaño del conjunto.
 
-Cada edición cancela el trabajo anterior y bloquea las exportaciones. El cálculo
-se inicia tras 550 ms; los identificadores de trabajo descartan respuestas
+Cada edición bloquea las exportaciones y cancela el trabajo anterior. El cálculo
+se inicia tras 550 ms. Los identificadores de trabajo descartan respuestas
 obsoletas. El tiempo máximo es 25 s. Los errores dimensionales incluyen claves
 `fields` que la interfaz asocia a los controles y a sus ayudas accesibles.
 
 El generador y el análisis óptico tienen cada uno un worker reutilizable.
-`worker-slot.js` permite una sola solicitud activa por worker. La siguiente
+`application/session/jobs.js` permite una sola solicitud activa por worker. La siguiente
 puede reutilizar el motor tras una respuesta completa. Un error o la cancelación
 de trabajo en curso descartan el worker. Tras 24 solicitudes o 30 segundos
 de inactividad se libera la instancia para acotar la memoria retenida por WASM.
 Estos valores regulan la reutilización y no limitan las dimensiones del modelo.
 
-Los objetos nativos temporales de Manifold y CrossSection se liberan
-con `.delete()` en `finally`. El adaptador `sections.js` controla también
-las copias de vectores de contornos al convertir, extruir y revolucionar
-secciones. Usa los enlaces nativos de Manifold 3.5.5. Al cambiar de versión,
-revisa el constructor, la regla de relleno positivo y la propiedad de las
-copias con las pruebas de memoria y equivalencia.
+### Construcción y propiedad de los sólidos
 
+`kernel/ports.ts` distingue las secciones 2D, los sólidos y los datos de malla.
+Las recetas reciben las operaciones mediante `Kernel`. El adaptador de Manifold
+registra cada objeto nativo al crearlo. Una pieza que también sirve de
+probeta puede compartir el sólido durante el cálculo. Cada exportación recibe
+su propia copia de las posiciones y los índices.
+
+El cuerpo integrado se genera a partir del perfil axial y los recortes del
+panal. En el conjunto desmontable se construyen por separado panal con aro,
+alojamiento y, cuando corresponda, tapón y casquillo. Ambas rutas comparten
+el corte lateral del cuerpo. La probeta conserva su perfil funcional previo
+al corte. El color y el texto se asignan por identificador al salir del kernel.
+
+Cada operación de generación tiene un ámbito de recursos. Las proyecciones,
+los cortes y las intersecciones de auditoría usan ámbitos más cortos. Al salir,
+`finally` llama a `.delete()` en orden inverso dentro de cada ámbito. Si falla
+un destructor, se intentan los demás y se propaga el fallo con su causa.
+Una conversión que pierde su resultado por un error al liberar el vector
+temporal también destruye ese resultado. Los sólidos de construcción se
+liberan antes de la auditoría independiente de los triángulos Float32.
+
+`adapters/sections.js` usa los enlaces nativos de Manifold 3.5.5. Al cambiar de versión,
+revisa el constructor, la regla de relleno positivo y la propiedad de las
+copias de vectores. `npm run test:kernel` registra en
+`artifacts/kernel/audit.json` los objetos entregados por los enlaces, sus
+liberaciones y el máximo simultáneo. Verifica el saldo tras cada montaje y
+mide la profundidad del grabado sobre la malla. La capacidad reservada por
+WASM se mide por separado con `npm run memory`.
+
+Los contratos de `analysis/ports.ts` separan los cálculos de las operaciones
+nativas. El adaptador libera cada intersección al terminar de revisar la pareja
+y las regiones proyectadas al terminar cada incidencia. Un fallo de proyección
+afecta al informe óptico y deja intactas las mallas validadas para descarga.
 Los sólidos ópticos se conservan mientras
 se inspecciona el mismo modelo. Al cerrar la vista o cambiar de modelo
 se liberan los sólidos y se cierra el worker. Si está ocupado, se termina
@@ -529,6 +786,15 @@ accesibles sin repetir el cálculo. Solo el idioma se guarda en `localStorage`,
 con la clave `killflash.language`.
 
 ## Paso geométrico de rayos paralelos
+
+`ui/optics.js` selecciona la superficie visible y las pérdidas que se
+representan en el mapa y el desglose. La lectura principal usa
+`100 × angular / aperture` para el panal y `100 × net / aperture` para el
+conjunto. `aperture` es el área del polígono interior del marco, con el
+mismo radio y número de segmentos que la rejilla. El desglose puede mostrar
+también la pérdida relativa al panal a ese ángulo y la fracción de abertura
+del visor cuando se conoce. Al cambiar de idioma se reutiliza el resultado
+geométrico de la revisión activa.
 
 El plano de referencia es la cara frontal del panal, a altura Zf. Para
 incidencia α y acimut β, `u = tan(α) · (cos β, sen β)`. Al recorrer la celda
@@ -620,7 +886,28 @@ fallar la prueba. El conjunto básico de Chromium se ejecuta con
 Las pruebas automáticas se complementan con revisión manual del foco, lector
 de pantalla, teclado virtual y gestos en dispositivos reales.
 
-## Historial del editor
+## Sesión del editor
+
+`application/session/reducer.js` calcula el estado siguiente a partir del
+estado actual y un comando. `editor.js` coordina los efectos a través de
+los contratos de `types.ts`. El reloj, la lectura del formulario, los
+trabajos y la presentación se pueden sustituir por separado.
+
+| Operación | Resultado |
+| --- | --- |
+| Editar | Abre una revisión, revoca las descargas y evalúa el borrador. El cálculo diferido usa esa evaluación. |
+| Importar | Reserva una revisión al seleccionar el archivo. Solo la lectura vigente puede sustituir el borrador. Una lectura fallida deja el historial intacto. |
+| Restablecer, deshacer o rehacer | Restaura los datos de edición y solicita un cálculo inmediato en otra revisión. |
+| Comprobar propuestas | Mantiene los resultados en el lote hasta que termina o vence su plazo. Solo se puede aplicar una alternativa verificada del diagnóstico actual. |
+| Descargar | El botón indica la revisión para la que se habilitó. La sesión entrega el conjunto únicamente si esa revisión sigue lista. |
+| Salir | Cancela las tareas y cierra la sesión. Se descartan incluso las respuestas ya encoladas. |
+
+El visor puede conservar la geometría anterior mientras se edita. Esa vista
+no autoriza una descarga. Cambiar de idioma, manipular la cámara o seleccionar
+una probeta conserva la revisión. Una proyección óptica fallida afecta solo
+al informe angular.
+
+### Historial del editor
 
 Cada paso conserva los parámetros del borrador, los valores por montaje y
 posición, las dimensiones editadas explícitamente, la referencia anterior
@@ -633,6 +920,13 @@ La restauración invalida el trabajo pendiente y vuelve a validar el borrador
 antes de regenerar las mallas. Se mantienen los valores opcionales vacíos
 y la precisión de las dimensiones derivadas. El historial no almacena
 geometría, archivos cargados, estados de cámara ni recursos de WebGL.
+
+`npm run test:history` importa los 90 diseños a través de la sesión y compara
+los resultados autorizados para descarga al generar, deshacer y rehacer.
+`node --test tests/session.test.js` comprueba la caducidad de lecturas,
+propuestas y trabajos con reloj simulado. Para reproducir las 105 ediciones
+y el límite de 100 pasos en los tres motores, compila y ejecuta
+`npx playwright test browser/history.spec.js --grep "105 edits"`.
 
 ## Profundidad del grabado
 
@@ -665,6 +959,27 @@ Al importar un diseño anterior se recalcula a partir de sus dimensiones.
   Con un informe anterior como argumento compara las huellas SHA-256 de cada
   STL, la configuración y los resultados ópticos. El informe lleva la versión
   del proyecto en el nombre y se reemplaza en cada ejecución.
+- `npm run benchmark:paired` ejecuta tres pares de lotes, primero con
+  `v3.6.0` y después con la copia local. Cada proceso calienta el motor
+  y comprueba las firmas contra la misma matriz. En
+  `artifacts/audit/performance/summary.json`, `alerts` recoge las operaciones
+  cuyo p95 aumentó más del 10 % en al menos dos pares. Una alerta merece
+  investigar los tiempos por diseño y repetir en condiciones estables.
+  La verificación de las firmas es independiente de estos tiempos.
+- `npm run benchmark:generation` aísla el tiempo de generación. Usa una
+  instancia de Manifold por versión, alterna el orden para cada diseño y
+  lo invierte en la pasada siguiente. Compara los STL fuera del intervalo
+  cronometrado. `artifacts/audit/generation/` contiene las parejas y su
+  resumen. El cambio mediano por pareja compara cada diseño consigo mismo.
+  Los p95 se calculan sobre los 90 tiempos de cada versión por separado.
+- `npm run test:resources` necesita la compilación local y Chromium.
+  Recorre diez veces la matriz por importación. Registra el heap, los
+  almacenes de datos del navegador, los nodos, los listeners, los workers y
+  las altas y bajas de objetos WebGL en `artifacts/browser-resources.json`.
+  Tras cada vuelta comprueba la misma escena. Al cerrar el visor verifica
+  por separado la liberación de los recursos de las mallas y el cierre del
+  contexto cuando Chromium ofrece `WEBGL_lose_context`. Son contadores de
+  objetos, no una medición de memoria de vídeo.
 - `npm run memory` observa la capacidad de la memoria lineal WASM y la memoria
   de Node tras la recolección de basura. Repite cinco modelos en el mismo
   motor después de una rejilla densa. La capacidad reservada puede permanecer
@@ -682,7 +997,29 @@ Compara ejecuciones en la misma máquina con una carga similar. Los tiempos
 del navegador incluyen la interacción, el envío de datos y la actualización
 de la página. Las mediciones de Node aíslan el cálculo.
 
+## Ensayo de reversión
+
+`npm run test:rollback` necesita Chromium y el historial de Git con
+`v3.6.0` y `dd772f7` (3.6.0 con la identidad y los enlaces actualizados).
+Compila las tres copias por separado y las sirve sucesivamente en
+`127.0.0.1:4194/killflash/`. El recorrido empieza y acaba con el código local.
+En cada cambio recarga la página completa, comprueba los workers de esa
+compilación y abre el JSON v5 guardado en el paso anterior. Compara los
+nombres y las firmas del JSON y los cuatro STL, además del área óptica.
+El informe queda en `artifacts/audit/rollback/summary.json`.
+
+Para cambiar de compilación, guarda el diseño válido en JSON y mantén juntos
+el HTML, los scripts, los workers y sus recursos. Al recargar se pierde el
+historial de la sesión. Los borradores con errores no se exportan.
+
 ## Métricas de uso
+
+`application/public.js` limita los campos y las combinaciones de pieza y
+formato admitidas. `adapters/umami.js` comprueba el entorno y las señales
+de privacidad antes de cargar el script. Las pruebas de navegador simulan
+la ruta pública con la compilación local e interceptan todas las peticiones.
+Comprueban también que editar y descargar sigue siendo posible si se bloquea
+el script.
 
 Umami Cloud se carga solo en la aplicación publicada en `fetitxe.github.io/killflash/`.
 El identificador del sitio es público; no permite consultar el panel. Las visitas

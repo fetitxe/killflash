@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AXES, matrixDefaults, resolveMatrix } from '../src/matrix.js';
-import { validateConfig } from '../src/config.js';
+import { validateConfig } from '../src/io/config.js';
 import { FIELDS } from '../src/controls.js';
-import { observeLimits, fieldLimits } from '../src/limits.js';
+import { observeLimits, fieldLimits } from '../src/domain/resolution/limits.js';
 import { describeConflict, hintText, numberText, classifyNotes } from '../src/diagnostics.js';
 
 function assess(axes, change = {}) {
   const p = { ...matrixDefaults({ position: 'external', ...axes }), ...change };
-  const draft = observeLimits(() => validateConfig(p));
+  const draft = observeLimits(ctx => validateConfig(p, ctx));
   return { ...draft, p };
 }
 
@@ -25,7 +25,7 @@ test('stop thickness can equal P, but P must leave usable length', () => {
   assert.equal(b.conflict.op, '<');
   assert.equal(b.conflict.field, 'stopPosition');
   assert.match(describeConflict(b.error, b.conflict, b.p, FIELDS).message, /0 mm de encaje/);
-  assert.deepEqual(observeLimits(() => validateConfig(good.p)).result.p, validateConfig(good.p).p);
+  assert.deepEqual(observeLimits(ctx => validateConfig(good.p, ctx)).result.p, validateConfig(good.p).p);
 });
 
 test('each family reports the failed dimension in its own units', () => {
@@ -92,7 +92,7 @@ test('90 presets keep their accepted dimensions and quantify rejected numeric ed
         assert.ok(valid[op], f.key);
       }
       for (const value of [0, 100]) {
-        const { conflict, error } = observeLimits(() => validateConfig({ ...p, [f.key]: value }));
+        const { conflict, error } = observeLimits(ctx => validateConfig({ ...p, [f.key]: value }, ctx));
         if (error) assert.ok(conflict?.failed, f.key + ' ' + error.code);
       }
     }

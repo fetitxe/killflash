@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import Module from 'manifold-3d';
 import { createDrafts, matrixDefaults } from '../src/matrix.js';
-import { validateConfig, serializeConfig, toEditorConfig } from '../src/config.js';
+import { validateConfig, serializeConfig, toEditorConfig } from '../src/io/config.js';
 import { generateAssembly } from '../src/assembly.js';
-import { encodeSTL } from '../src/stl.js';
+import { encodeSTL } from '../src/io/stl.js';
 
 const wasm = await Module(); wasm.setup();
 const config = construction => matrixDefaults({ position: 'external', retention: 'slotted', construction, oRingCount: 'two' });

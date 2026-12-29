@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import Module from 'manifold-3d';
 import { createSilhouetteTopology, writeSilhouette } from '../src/silhouette.js';
-import { defaultsForMode } from '../src/config.js';
+import { defaultsForMode } from '../src/io/legacy.js';
 import { generateAssembly } from '../src/assembly.js';
-import { encodeSTL } from '../src/stl.js';
+import { encodeSTL } from '../src/io/stl.js';
 
 function cylinder({ alternate = false, upperRadius = 20 } = {}) {
   const positions = [], indices = [], n = 96;

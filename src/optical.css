@@ -57,6 +57,7 @@
 #optical-tools summary { font-size: inherit; margin: 0; font-weight: 650; cursor: pointer; color: var(--accent); padding: 10px 0; }
 #optical-tools p { margin: 4px 0 10px; color: var(--alpha-muted); }
 #optical-tools .optical-hint { margin: 6px 0 0; }
+#optical-tools #opt-reading { font-size: inherit; color: var(--alpha-carbon); font-weight: 600; }
 #opt-values dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; margin: 4px 0 12px; }
 #opt-values dd { margin: 0; text-align: right; font-weight: 600; }
 #opt-plot { max-width: 480px; margin: auto; }

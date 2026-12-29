@@ -1,3 +1,5 @@
+import { summaryProjection } from './ui/summary.js';
+import { errorSources, exampleSizes } from './domain/catalog.js';
 import './palette.css';
 import './styles.css';
 import './brand.css';
@@ -7,22 +9,23 @@ import './assistance.css';
 import './optical.css';
 import './workspace.css';
 import { createOpticalView } from './optical-view.js';
-import { workerSlot } from './worker-slot.js';
+import { createSession } from './application/session/editor.js';
+import { workerSlot, later } from './worker-slot.js';
 import { createAssistance } from './assistance-ui.js';
 import { describeConflict } from './diagnostics.js';
 import { assess, planCorrections } from './prediction.js';
 import { createInspector } from './inspector.js';
-import { toEditorConfig } from './config.js';
+import { toEditorConfig } from './io/config.js';
 import { setupHistory } from './editor-history.js';
 import { createDrafts, matrixDefaults } from './matrix.js';
-import { FIELDS, renderControls, readControls, updateControls, translateControls, switchRingSizing } from './controls.js';
+import { FIELDS, controlLabel, renderControls, readControls, updateControls, translateControls, switchRingSizing, writeCorrection } from './controls.js';
 import { exportFile, saveFile } from './exports.js';
 import { createCorrectionQueue } from './corrections.js';
 import { createFallback } from './fallback.js';
 import { createValidationFeedback } from './validation-ui.js';
 import { t, getLanguage, setLanguage, readLanguage, translatePage, formatNumber } from './i18n.js';
 import { localizeModel, summaryLines, formatRingID } from './model-text.js';
-import { ModelError } from './validation.js';
+import { downloadEvent } from './application/public.js';
 import { createAnalytics } from './analytics.js';
 import { configureContact, CONTACT_FORM_ID } from './contact.js';
 
@@ -34,64 +37,54 @@ setLanguage(readLanguage(languageStorage)); translatePage(); $('language').value
 const analytics = createAnalytics({ production: import.meta.env.PROD, language: getLanguage });
 const form = $('parameters'), loading = $('loading'), status = $('status'), state = $('model-state');
 const exportButtons = [...document.querySelectorAll('[data-export]')];
-const drafts = createDrafts();
+const exportRevisions = new WeakMap();
 const feedback = createValidationFeedback(form, $('model-feedback'), status, $('error-fields'));
-let current = matrixDefaults(), viewer, lastModel, displayedModel, requestID = 0, debounce;
-let visibleModel, lastEditedField, currentError, currentNotice;
+let viewer, visibleModel, closed = false;
 let stateKey = 'state.preparing', statusText = { key: 'status.initializing' };
 const fmt = formatNumber;
-const inspector = createInspector(form, feedback.focus, () => optics.close());
+const inspector = createInspector(form, feedback.focus, () => optics.close(), key => controlLabel(form, key));
 const optics = createOpticalView(inspector);
 const spawnGenerator = () => new Worker(new URL('./generator.worker.js', import.meta.url), { type: 'module' });
-const generation = workerSlot(spawnGenerator);
+const generation = workerSlot(spawnGenerator, { kind: 'generate' });
 const corrections = createCorrectionQueue(spawnGenerator);
 const assistance = createAssistance(form, inspector, feedback.focus, applyCorrection);
-const assessDraft = () => assess(readControls(form));
-let lastValid, applying = false;
-const edits = setupHistory(form, () => ({
-  parameters: current, bank: drafts.snapshot(), lastValid, lastEditedField, notice: currentNotice,
-}), state => {
-  invalidate();
-  drafts.restore(state.bank);
-  loadDraft(state.parameters, state.notice);
-  lastValid = state.lastValid;
-  lastEditedField = state.lastEditedField;
-  regenerate();
-}, feedback.focus);
+const session = createSession(matrixDefaults(), {
+  later, bank: createDrafts(), generation, checks: corrections, decode: toEditorConfig,
+  assess, plan: (draft, field, previous) => planCorrections(draft, field, FIELDS, previous),
+  edit: editControls, render: loadDraft,
+  view: {
+    lock: invalidate, history: () => edits.refresh(),
+    pending: () => message('status.pending'),
+    evaluated: assistance.setDraft,
+    generating() {
+      setState('state.generating'); loading.hidden = false;
+      message('status.calculating');
+    },
+    ready: publishModel, error: reportError, suggestions: assistance.corrections,
+  },
+});
+const edits = setupHistory(form, session, feedback.focus);
 
 function applyCorrection(error, field, value) {
-  if (currentError !== error || !error.verified?.some(c => c.field === field && c.value === value)) return;
   const input = form.elements[field];
-  if (input.disabled || input.type !== 'number') return;
+  if (!input || input.disabled || input.type !== 'number' || !session.correct(error, field, value)) return;
   $('preview').classList.remove('enlarged');
-  applying = true;
-  try {
-    input.value = String(value);
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    feedback.focus(input);
-  } finally { applying = false; edits.finish(); }
+  feedback.focus(input);
 }
 
 function setState(key) { stateKey = key; state.textContent = t(key); }
-function message(key, params) { currentError = null; statusText = { key, params }; feedback.clear(); status.textContent = t(key, params); }
+function message(key, params) { statusText = { key, params }; feedback.clear(); status.textContent = t(key, params); }
 function showError(error, focus = false) {
-  currentError = error;
-  const p = readControls(form), aliases = { mode: ['position'], design: ['construction'], lensDistance: ['lensRecess'],
-    visorRimOuter: p.frontFace === 'flush' ? [p.shape === 'cone' ? 'diameterEnd' : 'diameter', 'frontFace'] : ['visorRimOuter'],
-    chamfer: p.chamferMode === 'auto' ? ['chamferMode', 'skirt', 'mountLength'] : ['chamfer'],
-    cartDiameter: p.cartSizing === 'auto' ? ['cartSizing', 'cartridgeClearance', 'diameter'] : ['cartDiameter'],
-    opticalDiameter: p.openingMode === 'auto' ? ['openingMode', p.construction === 'integral' ? 'rim' : 'cartridgeRim'] : ['opticalDiameter'],
-    slotLength: p.slotSizing === 'auto' ? ['mountLength', 'bridge', 'slotWidth', 'slotSizing'] : ['slotLength'],
-    clampPosition: p.clampSizing === 'auto' ? ['mountLength', 'clampWidth', 'clampSizing'] : ['clampPosition'],
-    stopOpening: p.shoulderSizing === 'auto' ? ['shoulderSizing', 'stopPosition', 'opticalDiameter'] : ['stopOpening'] };
+  const p = readControls(form);
   const diagnostic = describeConflict(error, error.conflict, p, FIELDS);
   const keys = error.code === 'error.stopLength' && diagnostic.field
     ? ['stopPosition', p.stopPosition < p.mountLength ? 'stopThickness' : 'mountLength'] : error.fields || [];
-  const fields = [diagnostic.field, ...keys].filter(Boolean).flatMap(key => aliases[key] || [key]);
-  feedback.show({ ...error, fields, message: diagnostic.message }, { focus, preferredField: lastEditedField });
+  const fields = [diagnostic.field, ...keys].filter(Boolean).flatMap(key => errorSources(key, p));
+  feedback.show({ ...error, fields, message: diagnostic.message }, { focus, preferredField: session.preferred });
   assistance.compare(diagnostic, fields, error);
 }
 function enableFallback(reason = 'view.fallback') {
+  if (closed) return;
   $('oring-controls').hidden = $('clamp-controls').hidden = true;
   viewer?.dispose(); $('webgl-error').hidden = false;
   $('webgl-error').dataset.i18n = reason; $('webgl-error').textContent = t(reason);
@@ -118,12 +111,12 @@ async function start() {
     else if (!window.WebGL2RenderingContext) enableFallback();
     else {
       const { createViewer } = await import('./viewer.js');
+      if (closed) return;
       viewer = createViewer($('viewport'), () => setTimeout(enableFallback, 0));
     }
   } catch (error) { console.warn(error); enableFallback(); }
   finally { main.inert = false; }
-  loadDraft(current);
-  regenerate({ initial: true });
+  if (!closed) session.start();
 }
 function viewOptions() { return { body: $('show-body').checked, sleeve: $('show-sleeve').checked, cartridge: $('show-cartridge').checked, retainer: $('show-retainer').checked, separated: $('separated').checked, clamp: $('show-clamp').checked, oRings: $('show-orings').checked }; }
 function updatePartLabels() {
@@ -135,6 +128,7 @@ function updatePartLabels() {
   }
 }
 function showModel() {
+  const lastModel = session.model(session.revision);
   if (!lastModel) return;
   const data = localizeModel(lastModel, getLanguage());
   const pieces = $('preview-kind').value === 'coupon' ? data.coupons : data.components;
@@ -143,13 +137,12 @@ function showModel() {
   try { viewer.setMesh(visibleModel, viewOptions()); }
   catch (error) { console.warn(error); enableFallback(); }
   inspector.update(visibleModel, pieces === data.coupons);
-  optics.update(visibleModel, pieces === data.coupons);
+  optics.update(visibleModel, pieces === data.coupons, session.revision);
 }
 function invalidate() {
-  generation.cancel();
-  requestID++; clearTimeout(debounce); corrections.cancel();
-  lastModel = null; currentError = null;
-  exportButtons.forEach(b => { b.disabled = true; }); loading.hidden = true;
+  exportButtons.forEach(b => { b.disabled = true; exportRevisions.delete(b); });
+  loading.hidden = true;
+  if (closed) return;
   feedback.clear(); $('coupon-description').hidden = true; $('coupon-description').textContent = '';
   for (const key of ['oRingID', 'oRingSecondID', 'oRingPosition', 'oRingSecondPosition']) $(key).placeholder = t('controls.auto');
   setState('state.pending');
@@ -163,11 +156,11 @@ function invalidate() {
   $('dimensions').classList.add('stale'); $('longitudinal').classList.add('stale');
 }
 function updateSummary(data, { fresh = true, resetOptions = false } = {}) {
-  const s = data.stats, p = data.parameters;
+  const view = summaryProjection(data, fmt);
   if (fresh) {
-    $('stat-diameter').textContent = `${fmt(s.diameter)} mm`;
-    $('stat-height').textContent = `${fmt(s.totalLength)} mm`;
-    $('stat-cells').textContent = fmt(s.cells, 0); $('stat-volume').textContent = `${fmt(s.volume / 1000)} cm³`;
+    $('stat-diameter').textContent = view.diameter;
+    $('stat-height').textContent = view.length;
+    $('stat-cells').textContent = view.cells; $('stat-volume').textContent = view.volume;
     $('dimensions').replaceChildren(...summaryLines(data, getLanguage()).map(text => {
       const line = document.createElement('p'); line.textContent = text; return line;
     }));
@@ -177,22 +170,17 @@ function updateSummary(data, { fresh = true, resetOptions = false } = {}) {
     $('coupon-description').textContent = t('summary.coupon', { description: data.couponDescription });
     $('coupon-description').hidden = false;
   }
-  if (fresh) assistance.summary(lastModel);
-  $('clamp-controls').hidden = p.mode !== 'slotted' || $('show-clamp').disabled;
-  $('download-coupon').textContent = t('ui.sampleFile', { format: data.coupons.length > 1 ? 'ZIP' : 'STL' });
+  if (fresh) assistance.summary(session.model(session.revision));
+  $('clamp-controls').hidden = !view.clamp || $('show-clamp').disabled;
+  $('download-coupon').textContent = t('ui.sampleFile', { format: view.coupon });
   for (const id of ['sleeve', 'cartridge', 'retainer']) {
-    const present = data.components.some(piece => piece.id === id);
+    const present = view.parts.includes(id);
     $(`${id}-controls`).hidden = !present; $(`download-${id}`).hidden = !present;
   }
-  $('separated-controls').hidden = data.components.length < 2;
-  $('oring-controls').hidden = !data.dimensions.oRings || $('wireframe').disabled;
+  $('separated-controls').hidden = !view.separate;
+  $('oring-controls').hidden = !view.rings || $('wireframe').disabled;
   const rings = data.dimensions.oRings;
-  const sectionHelp = p.mode === 'slotted' ? 'ui.sectionSlottedRings' : rings?.external ? 'ui.sectionInsertRings' : p.construction === 'integral' ? 'ui.sectionIntegratedRings' : 'ui.sectionRings';
-  const cartSection = p.construction !== 'integral' && {
-    sleeve: 'ui.sectionCartridgeSleeve', slotted: 'ui.sectionCartSlots',
-    insert: p.construction === 'visor' ? 'ui.sectionRecess' : 'ui.sectionInsertPlug',
-  }[p.mode];
-  document.querySelector('[data-i18n="ui.sectionHelp"]').textContent = t(cartSection || (rings ? sectionHelp : 'ui.sectionHelp'));
+  document.querySelector('[data-i18n="ui.sectionHelp"]').textContent = t(view.help);
   if (fresh && rings) {
     const [first, second] = rings.grooves;
     $('oRingID').placeholder = formatRingID(first, getLanguage());
@@ -204,78 +192,55 @@ function updateSummary(data, { fresh = true, resetOptions = false } = {}) {
   }
   if (resetOptions) for (const id of ['body', 'sleeve', 'cartridge', 'retainer']) $(`show-${id}`).checked = true;
 }
-function regenerate({ focusErrors = false, initial = false } = {}) {
-  invalidate();
-  const draft = assessDraft(), { result, error } = draft;
-  assistance.setDraft(draft);
-  if (error) {
-    generation.dispose();
-    const { conflict, choices } = planCorrections(draft, lastEditedField, FIELDS, lastValid);
-    Object.assign(error, { conflict, verified: [], checking: choices.length > 0 });
-    setState('state.invalid'); showError(error, focusErrors);
-    corrections.verify(error, choices, draft.input, assistance.corrections);
-    analytics.error('configuration', current.mode); return;
+function publishModel(data, initial) {
+  loading.hidden = true;
+  updateSummary(localizeModel(data, getLanguage()), { resetOptions: true });
+  showModel();
+  if (session.model(data.revision) !== data) return;
+  setState('state.ready');
+  message('status.ready', { count: data.components.length + data.coupons.length, triangles: fmt(data.stats.triangles, 0) });
+  for (const button of exportButtons) {
+    button.disabled = button.hidden;
+    if (!button.hidden) exportRevisions.set(button, data.revision);
   }
-  const parameters = result.p;
-  const id = requestID; setState('state.generating'); loading.hidden = false;
-  message('status.calculating');
-  const fail = error => {
-    if (id !== requestID) return;
-    loading.hidden = true;
-    setState(error.code === 'error.workerStart' ? 'state.unavailable' : 'state.failed');
-    showError(error, focusErrors);
-    const workerError = ['error.workerStart', 'error.workerRun'].includes(error.code);
-    analytics.error(error.code === 'error.timeout' ? 'timeout' : workerError ? 'worker' : 'geometry', current.mode);
-  };
-  generation.run({ parameters }, data => {
-    if (id !== requestID) return;
-    if (!data.ok) { fail(data.error); return; }
-    loading.hidden = true;
-    lastModel = displayedModel = data;
-    lastValid = draft.input;
-    updateSummary(localizeModel(data, getLanguage()), { resetOptions: true }); showModel();
-    setState('state.ready');
-    message('status.ready', { count: data.components.length + data.coupons.length, triangles: fmt(data.stats.triangles, 0) });
-    exportButtons.forEach(b => { b.disabled = b.hidden; });
-    analytics.generated(data.parameters, { initial });
-  }, code => fail(new ModelError(code)));
+  analytics.generated(data.parameters, { initial });
 }
-function loadDraft(p, notice) {
-  lastValid = undefined;
-  current = p; currentNotice = notice; lastEditedField = undefined;
+
+function reportError(error, focus, source) {
+  loading.hidden = true;
+  if (source === 'generation') {
+    setState(error.code === 'error.workerStart' ? 'state.unavailable' : 'state.failed');
+    const worker = ['error.workerStart', 'error.workerRun'].includes(error.code);
+    source = error.code === 'error.timeout' ? 'timeout' : worker ? 'worker' : 'geometry';
+  } else setState('state.invalid');
+  showError(error, focus);
+  analytics.error(source, session.draft.mode);
+}
+
+function loadDraft(p, notice, focus) {
   $('import-notice').textContent = notice ? t(notice.key, notice.params) : '';
   renderControls(form, p);
+  if (focus) form.querySelector('[name="' + focus + '"]:checked, select[name="' + focus + '"]')?.focus({ preventScroll: true });
 }
-form.addEventListener('input', event => {
-  invalidate();
-  const key = event.target.id === 'metric-pitch' ? 'threadPitch' : event.target.name;
-  const numeric = event.target.type === 'number';
-  const kind = applying ? 'correction' : event.target.id === 'metric-pitch' ? 'metric' : 'edit';
-  edits.record(kind, key, numeric);
-  if (!numeric) lastValid = undefined;
-  lastEditedField = key;
+
+function editControls(key, previous, example, correction) {
+  if (correction !== undefined) writeCorrection(form.elements[key], correction);
   if (key === 'openingMode') switchRingSizing(form);
-  if (['position', 'shape', 'construction', 'retention'].includes(key)) {
-    loadDraft(drafts.change(current, key, event.target.value));
-    form.querySelector('[name="' + key + '"]:checked, select[name="' + key + '"]')?.focus({ preventScroll: true });
-  } else {
-    if (key === 'stop' || key === 'oRingCount') {
-      const next = drafts.change(current, key, event.target.value);
-      for (const field of ['bridge', 'sleeveFrontGap']) {
-        if (!Object.is(current[field], next[field])) form.elements[field].value = next[field];
-      }
-    } else if (['bridge', 'sleeveFrontGap', 'slotSizing', 'slotLength'].includes(key)) {
-      drafts.protect(current);
-    }
-    current = readControls(form);
-    updateControls(form, current);
+  if (example) for (const field of exampleSizes) {
+    if (!Object.is(previous[field], example[field])) form.elements[field].value = example[field];
   }
-  edits.refresh();
-  message('status.pending');
-  assistance.setDraft(assessDraft());
-  debounce = setTimeout(regenerate, 550);
+  const input = readControls(form);
+  updateControls(form, input);
+  return input;
+}
+
+form.addEventListener('input', event => {
+  const metric = event.target.id === 'metric-pitch';
+  const field = metric ? 'threadPitch' : event.target.name;
+  const kind = metric ? 'metric' : 'edit';
+  session.edit({ kind, field, numeric: event.target.type === 'number' }, event.target.value);
 });
-form.addEventListener('submit', event => { event.preventDefault(); regenerate({ focusErrors: true }); });
+form.addEventListener('submit', event => { event.preventDefault(); session.submit(); });
 form.addEventListener('click', event => {
   const field = event.target.closest('[data-measurement]')?.dataset.measurement;
   if (field) {
@@ -284,17 +249,17 @@ form.addEventListener('click', event => {
     return;
   }
   if (event.target.id === 'reset-parameters') {
-    edits.record('reset');
-    loadDraft(drafts.reset(current));
-    edits.refresh();
+    session.reset();
     $('reset-parameters').focus({ preventScroll: true });
-    regenerate();
   }
 });
 $('language').addEventListener('change', event => {
   setLanguage(event.target.value, languageStorage); translatePage(); translateControls(form);
   state.textContent = t(stateKey);
-  if (displayedModel) updateSummary(localizeModel(displayedModel, getLanguage()), { fresh: Boolean(lastModel) });
+  const lastModel = session.model(session.revision);
+  const { notice: currentNotice, error: currentError } = session;
+  if (lastModel) updateSummary(localizeModel(lastModel, getLanguage()));
+  else if (visibleModel) updateSummary(visibleModel, { fresh: false });
   if (currentError) showError(currentError);
   else status.textContent = t(statusText.key, statusText.key === 'status.ready' && lastModel
     ? { count: lastModel.components.length + lastModel.coupons.length, triangles: fmt(lastModel.stats.triangles, 0) } : statusText.params);
@@ -320,37 +285,30 @@ $('wireframe').addEventListener('change', event => {
 for (const id of ['show-body', 'show-sleeve', 'show-cartridge', 'show-retainer', 'separated', 'show-clamp', 'show-orings']) $(id).addEventListener('change', () => viewer.setOptions(viewOptions()));
 $('preview-kind').addEventListener('change', showModel);
 for (const button of exportButtons) button.addEventListener('click', () => {
+  const lastModel = session.model(exportRevisions.get(button));
   if (!lastModel || button.disabled || button.hidden) return;
   const file = exportFile(lastModel, button.dataset.export, getLanguage());
   if (!file) return;
   saveFile(file);
-  analytics.download({ mode: lastModel.parameters.mode, kind: file.kind, format: file.name.split('.').pop() });
+  analytics.download(downloadEvent(lastModel.parameters.mode, file));
 });
 $('choose-config').addEventListener('click', () => $('import-config').click());
-$('import-config').addEventListener('change', async event => {
-  const file = event.target.files[0]; if (!file) return;
-  invalidate(); edits.finish(); $('import-notice').textContent = ''; message('status.pending');
-  const importID = requestID;
-  try {
-    if (file.size > 100000) throw new ModelError('error.fileSize');
-    const raw = await file.text(); if (requestID !== importID) return;
-    let input; try { input = JSON.parse(raw); } catch { throw new ModelError('error.invalidConfig'); }
-    const { config, notice } = toEditorConfig(input);
-    edits.record('import');
-    drafts.remember(current);
-    drafts.protect(config);
-    loadDraft(config, notice); edits.refresh(); regenerate({ focusErrors: true });
-  } catch (error) {
-    if (requestID !== importID) return;
-    currentNotice = null;
-    setState('state.invalid');
-    showError({ code: 'error.import', cause: error.code ? error : new ModelError('error.invalidConfig'), fields: [] }, true);
-    analytics.error('import', current.mode);
-  } finally { event.target.value = ''; }
+$('import-config').addEventListener('change', event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = '';
+  $('import-notice').textContent = '';
+  session.importFile(file);
 });
 window.addEventListener('pagehide', () => {
-  requestID++; clearTimeout(debounce); corrections.cancel();
-  generation.dispose(); optics.close(); viewer?.dispose();
+  closed = true;
+  session.dispose();
+  optics.close();
+  optics.invalidate();
+  inspector.invalidate();
+  assistance.invalidate();
+  viewer?.dispose();
+  visibleModel = viewer = undefined;
 });
 window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });
 start();

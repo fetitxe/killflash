@@ -6,21 +6,28 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24.22.1
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: npm run test:control
+      - run: npm run test:equivalence
       - run: npm run build
       - run: npx playwright install --with-deps --only-shell chromium firefox webkit
       - run: npm run test:full
       - run: npm run stress
       - run: npm run memory
       - run: npm run test:history
+      - run: npm run test:kernel -- 10
+      - run: npm run test:resources
+      - run: npm run test:rollback
       - uses: actions/upload-artifact@v4
         if: always()
         with:

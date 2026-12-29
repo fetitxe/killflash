@@ -4,7 +4,7 @@ import Module from 'manifold-3d';
 import { generateAssembly } from '../src/assembly.js';
 import { AXES, matrixDefaults, resolveMatrix } from '../src/matrix.js';
 import { FIELDS } from '../src/controls.js';
-import { validateConfig, serializeConfig } from '../src/config.js';
+import { validateConfig, serializeConfig } from '../src/io/config.js';
 import { assess, planCorrections, predictField } from '../src/prediction.js';
 import { describeConflict, functionalSummary, hintText } from '../src/diagnostics.js';
 

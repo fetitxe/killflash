@@ -3,7 +3,7 @@
 **Alpha Wolves** es el colectivo fundador. **Autonomía en común** es el lema. La denominación de la herramienta y las direcciones de acceso se mantienen.
 
 - [Firma de cabecera](../public/brand/alpha-wolves-tactical-white.svg) · Firma v2 aprobada con Manada y dos líneas de texto a bandera izquierda. Usa el archivo completo, sin recrear las letras con una fuente web.
-- [Símbolo](../public/brand/manada.svg) · Su contorno coincide con [la geometría del grabado](../src/branding.js). Conserva los puntos, su orden y la orientación.
+- [Símbolo](../public/brand/manada.svg) · Su contorno coincide con [la geometría del grabado](../src/kernel/engraving.js). Conserva los puntos, su orden y la orientación.
 - [Paleta](../src/palette.css) · Carbón y blanco mineral dominan. Oliva identifica acciones y rojo óxido se reserva para acentos.
 
 ## Contrato de la marca

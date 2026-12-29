@@ -1,8 +1,7 @@
-import { validateConfig } from './config.js';
-import { fieldLimits, observeLimits } from './limits.js';
+import { validateConfig } from './io/config.js';
+import { fieldLimits, observeLimits } from './domain/resolution/limits.js';
+import { isCount, isMeasurement } from './domain/catalog.js';
 
-const counts = new Set(['ribCount', 'slotCount', 'threadStarts']);
-const measurements = new Set(['diameter', 'diameterEnd', 'visorRimOpening', 'visorRimOuter', 'lensRecess']);
 const lower = op => op === '>' || op === '≥';
 const strict = op => op === '<' || op === '>';
 const tidy = x => Number(x.toPrecision(14));
@@ -12,7 +11,7 @@ const violates = (x, r) => lower(r.op) ? x < r.bound || (strict(r.op) && x === r
 // Always probe a fresh editor record. In particular automatic sizes must be
 // recomputed, not copied from the preceding solved geometry.
 export function assess(p) {
-  return { ...observeLimits(() => validateConfig(p)), input: p };
+  return { ...observeLimits(ctx => validateConfig(p, ctx)), input: p };
 }
 
 function check(p, field) {
@@ -57,7 +56,7 @@ function boundary(ok, good, bad, integer) {
 // Validate each end with the other controls fixed. A chamfer, an automatic
 // pocket or a tapered groove can move the limiting surface as we edit.
 export function predictField(draft, field) {
-  const p = draft.input, value = p[field], integer = counts.has(field);
+  const p = draft.input, value = p[field], integer = isCount(field);
   const known = fieldLimits(draft.limits, field);
   if (!draft.result || field === 'rotation') return [];
   const ok = check(p, field);
@@ -117,7 +116,7 @@ export function predictField(draft, field) {
 
 function correction(draft, control, previous) {
   const { input: p } = draft, field = control.key, actual = p[field];
-  const integer = counts.has(field), step = control.step;
+  const integer = isCount(field), step = control.step;
   if (!Number.isFinite(actual)) return;
   const ok = check(p, field);
   const rules = fieldLimits(draft.limits, field).filter(r => violates(actual, r));
@@ -172,7 +171,7 @@ export function planCorrections(draft, preferred, fields, previous) {
   let diagnostic = conflict;
   for (const key of keys) {
     const control = fields.find(f => f.key === key);
-    if (!control?.step || !control.show(p) || (measurements.has(key) && key !== preferred)) continue;
+    if (!control?.step || !control.show(p) || (isMeasurement(key) && key !== preferred)) continue;
     const choice = correction(draft, control, previous);
     if (!choice) continue;
     if (key === preferred && choice.rule) {
@@ -182,7 +181,7 @@ export function planCorrections(draft, preferred, fields, previous) {
       const nearest = predictField(restored, key).find(r => violates(p[key], r));
       diagnostic = nearest ? { ...nearest, actual: p[key] } : choice.rule;
     }
-    if (measurements.has(key)) continue;
+    if (isMeasurement(key)) continue;
     choices.push(choice);
     if (choices.length === 4) break;
   }

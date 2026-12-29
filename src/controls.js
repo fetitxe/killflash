@@ -1,152 +1,19 @@
 import { t, formatNumber } from './i18n.js';
-import { validateConfig } from './config.js';
-import { threaded, METRIC_PITCHES, metricProfile, metricSelection } from './thread.js';
-import { AXES, choiceConflict } from './matrix.js';
-import { constructionLabel } from './model-text.js';
-import { extendedRing, fullLengthCoupon } from './designs.js';
+import { validateConfig } from './io/config.js';
+import { METRIC_PITCHES, metricProfile } from './thread.js';
+import { formProjection, openGuide } from './ui/form.js';
 import { createMeasurementGuides, updateMeasurementGuides } from './measurement-guide.js';
-import { fieldPresentation, groupLabel, groupSummary } from './field-text.js';
-import { withORings, needsRingStop } from './o-ring.js';
-import { crestFit, withRibs } from './sleeve-ribs.js';
-const sleeve = p => p.mode === 'sleeve', slots = p => p.mode === 'slotted';
-const detachable = p => p.construction !== 'integral', visor = p => p.construction === 'visor', plug = p => p.construction === 'retainer';
-const mounted = p => p.mountLength > 0;
-const number = (key, label, step, hint = '', show = () => true, nullable = false) => ({ key, label, step, hint: hint || 'hint.' + key, show, nullable });
-const choice = (key, label, options, hint = '', show = () => true) => ({ key, label, options, hint: hint || 'hint.' + key, show });
-const axis = (key, segmented = false, show) => ({
-  ...choice(key, 'field.' + key, AXES[key].map(value => [value, 'option.' + key + '.' + value]), '', show), segmented,
-});
-const check = (key, label, hint, show) => ({ key, label, checkbox: true, hint, show });
-const sizing = (key, label, hint, show = () => true) => choice(key, label, [['auto', 'option.automatic'], ['custom', 'option.custom']], hint, show);
-export const GROUPS = [
-  ['group.mode', [
-    axis('position', true),
-    axis('shape', true),
-    axis('construction', true),
-    axis('retention'),
-    axis('stop', false, p => (!detachable(p) && mounted(p)) || p.stop !== 'none'),
-  ]],
-  ['group.diameter', [
-    number('diameter', 'field.diameter', 0.1),
-    number('diameterEnd', 'field.diameterEnd', 0.1, 'hint.diameterEnd', p => p.shape === 'cone'),
-    number('mountLength', 'field.mountLength', 0.1, 'hint.engagement'),
-    choice('frontFace', 'field.frontFace', [['flush', 'option.frontFaceFlush'], ['measured', 'option.frontFaceMeasured']], 'hint.frontFace', visor),
-    number('visorRimOuter', 'field.visorRimOuter', 0.1, 'hint.visorRimOuter', p => visor(p) && p.frontFace !== 'flush'),
-    number('visorRimOpening', 'field.visorRimOpening', 0.1, 'hint.frontOpening', visor),
-  ]],
-  ['group.hexSize', [
-    number('hexSize', 'field.hexSize', 0.1),
-    number('wall', 'field.wall', 0.05),
-    number('height', 'field.height', 0.1, 'hint.height'),
-  ]],
-  ['group.thread', [
-    number('threadPitch', 'field.threadPitch', 0.05, '', threaded),
-    number('threadDepth', 'field.threadDepth', 0.01, '', threaded),
-    number('threadAngle', 'field.threadAngle', 1, '', threaded),
-    number('threadFlat', 'field.threadFlat', 0.01, '', threaded),
-    number('threadStarts', 'field.threadStarts', 1, '', threaded),
-    choice('threadHand', 'field.threadHand', [['right', 'option.threadRight'], ['left', 'option.threadLeft']], '', threaded),
-    number('threadRunout', 'field.threadRunout', 0.05, '', threaded),
-    number('threadRelief', 'field.threadRelief', 0.1, '', threaded),
-  ], true],
-  ['group.sleeve', [
-    number('sleeveThickness', 'field.sleeveThickness', 0.1, 'hint.sleeveThickness', sleeve),
-    number('innerFit', 'field.innerFit', 0.05, 'hint.innerFit', sleeve),
-    number('outerFit', 'field.outerFit', 0.05, 'hint.outerFit', sleeve),
-    number('ribCount', 'field.ribCount', 1, '', sleeve),
-    number('ribHeight', 'field.ribHeight', 0.05, '', withRibs),
-    number('ribWidth', 'field.ribWidth', 0.1, '', withRibs),
-    check('interference', 'field.interference', 'hint.interference', p => sleeve(p) && (p.innerFit < 0 || p.outerFit < 0 || p.interference || (p.shape === 'cone' && p.diameterEnd > p.diameter) || (withRibs(p) && crestFit(p) < 0))),
-    number('sleeveFrontGap', 'field.sleeveFrontGap', 0.1, 'hint.sleeveFrontGap', sleeve),
-    check('sleeveLip', 'field.sleeveLip', 'hint.sleeveLip', sleeve),
-    number('lipWidth', 'field.lipWidth', 0.1, '', p => sleeve(p) && p.sleeveLip),
-    number('lipThickness', 'field.lipThickness', 0.1, '', p => sleeve(p) && p.sleeveLip),
-  ], true],
-  ['group.slots', [
-    number('slotCount', 'field.slotCount', 1, '', slots),
-    number('slotWidth', 'field.slotWidth', 0.1, 'hint.slotWidth', slots),
-    sizing('slotSizing', 'field.slotSizing', 'hint.slotSizing', slots),
-    number('bridge', 'field.bridge', 0.1, 'hint.bridge', slots),
-    number('slotLength', 'field.slotLength', 0.1, 'hint.slotLength', p => slots(p) && p.slotSizing === 'custom'),
-    number('clampWidth', 'field.clampWidth', 0.1, 'hint.hardwareWidth', slots),
-    sizing('clampSizing', 'field.clampSizing', 'hint.clampSizing', slots),
-    number('clampPosition', 'field.clampPosition', 0.1, '', p => slots(p) && p.clampSizing === 'custom'),
-    number('clampRecess', 'field.clampRecess', 0.1, 'hint.clampRecess', slots),
-  ], true],
-  ['group.retention', [
-    choice('oRingCount', 'field.oRingCount', [['none', 'option.noRing'], ['one', 'option.oneRing'], ['two', 'option.twoRings']], '', p => slots(p) || withORings(p)),
-    number('oRingSection', 'field.oRingSection', 0.1, '', withORings),
-    number('oRingID', 'field.oRingID', 0.1, '', withORings, true),
-    number('oRingSecondID', 'field.oRingSecondID', 0.1, '', p => withORings(p) && p.shape === 'cone' && p.oRingCount === 'two', true),
-    number('oRingSqueeze', 'field.oRingSqueeze', 1, '', withORings),
-    number('oRingPosition', 'field.oRingPosition', 0.1, '', withORings, true),
-    number('oRingSecondPosition', 'field.oRingSecondPosition', 0.1, '', p => withORings(p) && p.oRingCount === 'two', true),
-  ], true],
-  ['group.cartridge', [
-    number('cartridgeRim', 'field.minimumFrame', 0.1, 'hint.minimumFrame', p => detachable(p) && (!extendedRing(p) || p.openingMode === 'auto')),
-    number('gridStandOff', 'field.gridStandOff', 0.01, 'hint.gridStandOff', detachable),
-    choice('cartSizing', 'field.cartSizing', [['auto', 'option.automatic'], ['fixed', 'option.fixedDiameter']], 'hint.cartSizing', detachable),
-    number('cartDiameter', 'field.cartDiameter', 0.1, '', p => detachable(p) && p.cartSizing === 'fixed'),
-    number('cartridgeOverlap', 'field.cartridgeOverlap', 0.1, 'hint.cartridgeOverlap', detachable),
-    number('cartridgeClearance', 'field.cartridgeClearance', 0.05, 'hint.cartridgeClearance', detachable),
-    number('cartridgeAxialPlay', 'field.cartridgeAxialPlay', 0.05, 'hint.cartridgeAxialPlay', detachable),
-  ], true],
-  ['group.plugMount', [
-    number('cartridgeSeat', 'field.cartridgeSeat', 0.1, 'hint.cartridgeSeat', plug),
-    number('retainerThickness', 'field.retainerThickness', 0.1, 'hint.retainerThickness', plug),
-    number('retainerLength', 'field.retainerLength', 0.1, 'hint.retainerLength', plug),
-    number('retainerInterference', 'field.retainerInterference', 0.01, 'hint.retainerInterference', plug),
-    number('retainerChamfer', 'field.retainerChamfer', 0.05, 'hint.retainerChamfer', plug),
-  ], true],
-  ['group.fits', [
-    number('clearance', 'field.clearance', 0.05, 'hint.clearance', p => !sleeve(p)),
-    number('skirt', 'field.skirt', 0.1, 'hint.skirt', mounted),
-    number('rim', 'field.rim', 0.1, '', p => !detachable(p)),
-    number('frameDepth', 'field.frameDepth', 0.1, 'hint.frameDepth', p => !plug(p)),
-    number('cartridgeBodyWall', 'field.cartridgeBodyWall', 0.1, 'hint.cartridgeBodyWall', p => detachable(p) && !(visor(p) && p.mode === 'insert')),
-    sizing('chamferMode', 'field.chamferMode', 'hint.autoChamfer', mounted),
-    number('chamfer', 'field.chamfer', 0.05, 'hint.chamfer', p => mounted(p) && p.chamferMode === 'custom'),
-  ], true],
-  ['group.stop', [
-    number('stopPosition', 'field.stopPosition', 0.1, 'hint.stopPosition', p => mounted(p) && p.stop !== 'none'),
-    number('stopThickness', 'field.stopThickness', 0.1, '', p => mounted(p) && p.stop !== 'none'),
-    sizing('shoulderSizing', 'field.shoulderSizing', 'hint.shoulderSizing', p => p.stop === 'shoulder'),
-    number('stopOpening', 'field.stopOpening', 0.1, '', p => p.stop === 'shoulder' && p.shoulderSizing === 'custom'),
-    number('flangeWidth', 'field.flangeWidth', 0.1, '', p => p.stop === 'flange' || (p.mode === 'insert' && plug(p))),
-  ], true],
-  ['group.reference', [
-    sizing('openingMode', 'field.openingMode', 'hint.openingMode'),
-    number('opticalDiameter', 'field.opticalDiameter', 0.1, '', p => p.openingMode === 'custom'),
-    number('lensRecess', 'field.lensRecess', 0.1, 'hint.lensOptional', () => true, true),
-  ], true],
-  ['group.perimeterPolicy', [
-    choice('perimeterPolicy', 'field.perimeterPolicy', [['clip', 'option.perimeterPolicy.clip'], ['close', 'option.perimeterPolicy.close']]),
-    number('residualWidth', 'field.residualWidth', 0.1, 'hint.residualWidth', p => p.perimeterPolicy === 'close'),
-    number('rotation', 'field.rotation', 1),
-    choice('segments', 'field.segments', [[96, 'option.segments.96'], [192, 'option.segments.192'], [384, 'option.segments.384']]),
-    number('couponLength', 'field.couponLength', 0.1, 'hint.couponLength', p => !fullLengthCoupon(p)),
-  ], true],
-];
-export const FIELDS = GROUPS.flatMap(([, fields]) => fields);
+import { extendedRing } from './domain/options.js';
+import { FIELDS, bankFields, parseValue } from './domain/catalog.js';
+export { FIELDS, GROUPS, groupsFor } from './domain/catalog.js';
 
-// Move dependent controls together without duplicating their inputs. Only a
-// change of construction or retention changes the layout, not a numeric edit.
-export function groupsFor(p) {
-  const targets = new Map();
-  if (extendedRing(p)) {
-    targets.set('openingMode', 'group.cartridge');
-    targets.set('opticalDiameter', 'group.cartridge');
-  }
-  if (threaded(p)) targets.set('clearance', 'group.thread');
-  return GROUPS.map(([title, items, advanced]) => {
-    const own = items.filter(f => !targets.has(f.key));
-    const moved = FIELDS.filter(f => targets.get(f.key) === title);
-    return [title, title === 'group.thread' ? [...own, ...moved] : [...moved, ...own], advanced];
-  });
-}
 const states = new WeakMap();
 // Keep the full derived dimension until the user edits its rounded display.
 const derivedSizes = new WeakMap();
+export function writeCorrection(input, value) {
+  derivedSizes.delete(input);
+  input.value = String(value);
+}
 function writeMetricDepth(input, depth) {
   // Keep the full irrational depth until the user edits the displayed value.
   input.value = Number(depth.toFixed(5));
@@ -173,12 +40,13 @@ export function renderControls(form, p) {
   const expanded = new Map(Array.from(form.querySelectorAll('details[data-control-group]:not([hidden])'),
     section => [section.dataset.controlGroup, section.open]));
   const previous = states.get(form)?.parameters;
-  const sameGuide = previous && ['position', 'shape', 'construction', 'retention'].every(k => previous[k] === p[k]);
+  const sameGuide = previous && bankFields.every(k => previous[k] === p[k]);
   const showGuide = sameGuide ? form.querySelector('[data-measure-group="group.diameter"]').open
-    : p.shape === 'cone' || visor(p) || threaded(p) || p.stop !== 'none' || (p.mode === 'insert' && plug(p));
-  const groups = groupsFor(p);
-  states.set(form, { parameters: p, groups }); form.replaceChildren(); form.noValidate = true;
-  for (const [title, fields, advanced] of groups) {
+    : openGuide(p);
+  const view = formProjection(p, t);
+  states.set(form, { parameters: p });
+  form.replaceChildren(); form.noValidate = true;
+  for (const { title, controls, advanced } of view.groups) {
     const group = document.createElement(advanced ? 'details' : 'fieldset');
     group.dataset.controlGroup = title;
     const heading = document.createElement(advanced ? 'summary' : 'legend');
@@ -196,36 +64,32 @@ export function renderControls(form, p) {
       heading.append(summary, flag);
       group.append(contents);
     }
-    for (const f of fields) {
+    for (const { field: f, choices, min, hasHelp } of controls) {
       const wrap = document.createElement('div'); wrap.dataset.field = f.key;
       if (f.segmented) {
         const segment = document.createElement('fieldset');
         const legend = document.createElement('legend'); legend.dataset.controlLabel = f.key;
         const row = document.createElement('div'); row.className = 'matrix-options';
-        for (const [value, key] of f.options) {
+        for (const { value } of choices) {
           const label = document.createElement('label'), input = document.createElement('input');
           input.type = 'radio'; input.name = f.key; input.value = value; input.checked = value === p[f.key];
-          const text = document.createElement('span'); text.dataset.optionKey = key; text.textContent = t(key);
+          const text = document.createElement('span');
           label.append(input, text); row.append(label);
         }
         segment.append(legend, row); wrap.append(segment); contents.append(wrap);
         continue;
       }
       const label = document.createElement('label'); label.htmlFor = f.key;
-      const caption = document.createElement('span'); caption.dataset.controlLabel = f.key; caption.textContent = fieldPresentation(f, p).label; label.append(caption);
+      const caption = document.createElement('span'); caption.dataset.controlLabel = f.key; label.append(caption);
       let input;
       if (f.options) {
         input = document.createElement('select');
-        let options = extendedRing(p) && f.key === 'openingMode'
-          ? [['auto', 'option.byRing'], ['custom', 'option.byGrid']] : f.options;
-        if (f.key === 'oRingCount' && !slots(p) && withORings(p)) options = options.filter(([value]) => value !== 'none');
-        if (f.key === 'stop') options = options.filter(([value]) => value !== (p.mode === 'insert' ? 'shoulder' : 'flange'));
-        for (const [value, key] of options) { const option = document.createElement('option'); option.value = value; option.dataset.optionKey = key; option.textContent = t(key); input.append(option); }
+        for (const { value } of choices) input.append(new Option('', value));
       } else {
         input = document.createElement('input'); input.type = f.checkbox ? 'checkbox' : 'number';
         if (!f.checkbox) {
-          if (!['rotation', 'innerFit', 'outerFit', 'lensRecess'].includes(f.key)) input.min = ['slotCount', 'threadStarts'].includes(f.key) ? 1 : 0;
-          input.step = f.step; input.inputMode = ['threadStarts', 'slotCount', 'ribCount'].includes(f.key) ? 'numeric' : 'decimal';
+          if (min !== null) input.min = min;
+          input.step = f.step; input.inputMode = f.integer ? 'numeric' : 'decimal';
         }
       }
       input.id = input.name = f.key;
@@ -241,10 +105,10 @@ export function renderControls(form, p) {
       if (f.checkbox) { input.checked = p[f.key]; label.prepend(input); wrap.append(label); }
       else {
         input.value = p[f.key] ?? '';
-        if (f.key === 'threadDepth' && metricSelection(p)) writeMetricDepth(input, p.threadDepth);
+        if (f.key === 'threadDepth' && view.metric) writeMetricDepth(input, p.threadDepth);
         wrap.append(label, input);
       }
-      if (f.hint && !Object.hasOwn(AXES, f.key)) {
+      if (hasHelp) {
         const hint = document.createElement('p');
         hint.className = 'hint'; hint.id = 'hint-' + f.key;
         input.setAttribute('aria-describedby', hint.id);
@@ -296,7 +160,7 @@ export function renderControls(form, p) {
   const actions = document.createElement('div'); actions.className = 'form-actions';
   const reset = document.createElement('button'); reset.type = 'button'; reset.id = 'reset-parameters'; reset.className = 'secondary'; reset.textContent = t('controls.reset');
   const submit = document.createElement('button'); submit.type = 'submit'; submit.className = 'primary'; submit.textContent = t('controls.update');
-  actions.append(reset, submit); form.append(actions); updateControls(form, p);
+  actions.append(reset, submit); form.append(actions); updateControls(form, p, view);
 }
 function translatePreset(form) {
   const preset = form.querySelector('.metric-preset');
@@ -311,95 +175,64 @@ export function readControls(form) {
   for (const f of FIELDS) {
     const input = form.elements[f.key];
     if (derivedSizes.has(input)) { p[f.key] = derivedSizes.get(input); continue; }
-    if (f.checkbox) p[f.key] = input.checked;
-    else if (f.options && f.key !== 'segments') p[f.key] = input.value;
-    else if (input.value === '') p[f.key] = f.nullable && !input.validity.badInput ? null : NaN;
-    else p[f.key] = Number(input.value);
+    p[f.key] = f.checkbox ? input.checked : parseValue(f, input.value, !!input.validity?.badInput);
   }
   return p;
 }
-function updateMatrix(form, p) {
-  const notes = new Set();
-  for (const field of ['shape', 'construction', 'retention', 'stop']) {
-    if (form.querySelector('[data-field="' + field + '"]').hidden) continue;
-    const choices = form.querySelectorAll('[data-field="' + field + '"] input, [data-field="' + field + '"] option');
-    for (const option of choices) {
-      if (field === 'construction') {
-        const label = constructionLabel({ ...p, construction: option.value }, t);
-        if (option.nextElementSibling.textContent !== label) option.nextElementSibling.textContent = label;
-      }
-      let reason = choiceConflict(p, field, option.value);
-      if (reason && field === 'construction' && option.value === 'integral' && detachable(p) && withORings(p))
-        reason = slots(p) ? 'hint.toIntegralClamped' : 'hint.toIntegral';
-      option.disabled = !!reason && option.value !== p[field];
-      option.title = option.disabled ? t(reason) : '';
-      if (option.disabled && !(reason === 'error.cartridgeAxes' && needsRingStop({ ...p, stop: 'none' }) && withORings(p)))
-        notes.add(field === 'stop' ? 'hint.removeRings'
-          : reason === 'error.cartridgeAxes' && !detachable(p) ? 'hint.forCartridge' : reason);
-    }
-  }
-  const help = form.querySelector('#matrix-help');
-  if (threaded(p)) notes.add(p.position === 'internal' ? 'hint.maleThread' : 'hint.femaleThread');
-  if (p.position === 'internal') {
-    notes.delete('error.externalOnly');
-    notes.add(visor(p) ? 'hint.insertCaptured' : plug(p) ? 'hint.insertPlug' : 'hint.externalOptions');
-  }
-  if (p.position === 'external' && p.shape === 'cone' && detachable(p) && !threaded(p)) notes.add('hint.cartCone');
-  if (p.retention === 'sleeve') notes.add('hint.separateSleeve');
-  help.textContent = [...notes].map(key => t(key)).join(' ');
-  help.hidden = !notes.size;
+
+export function controlLabel(form, key) {
+  return states.get(form).captions.get(key);
 }
-export function updateControls(form, p) {
-  form.querySelector('.metric-preset').hidden = !threaded(p) || p.shape !== 'cylinder';
-  form.querySelector('#metric-pitch').value = metricSelection(p);
-  const insert = p.mode === 'insert';
+export function updateControls(form, p, view = formProjection(p, t)) {
+  states.get(form).captions = view.captions;
+  form.querySelector('.metric-preset').hidden = !view.showMetric;
+  form.querySelector('#metric-pitch').value = view.metric;
   const zeroLength = form.querySelector('#zero-length');
-  zeroLength.hidden = !insert || p.mountLength !== 0 || p.construction !== 'integral' || threaded(p) || p.shape === 'cone' || p.stop !== 'none';
+  zeroLength.hidden = !view.showZeroLength;
   zeroLength.textContent = t('controls.zeroLength');
-  for (const f of FIELDS) {
-    const wrap = form.querySelector('[data-field="' + f.key + '"]');
-    wrap.hidden = !f.show(p);
-    const input = form.elements[f.key];
-    if (!f.segmented) input.disabled = wrap.hidden;
-    if (wrap.hidden) continue;
-    const text = fieldPresentation(f, p);
-    wrap.querySelector('[data-control-label]').textContent = text.label;
-    const help = wrap.querySelector('.field-help');
-    if (!help) continue;
-    const hint = wrap.querySelector('.hint');
-    hint.textContent = text.hint;
-    // Keep consent, interference and blocked choices explicit even in compact mode.
-    help.hidden = f.key === 'interference' || f.key === 'ribHeight' || (f.key === 'oRingCount' && needsRingStop(p));
-    help.setAttribute('aria-label', t('controls.help', { label: text.label }));
-    hint.hidden = !help.hidden && help.getAttribute('aria-expanded') !== 'true';
-    if (f.nullable) input.placeholder = t(f.key === 'lensRecess' ? 'controls.unknown' : 'controls.auto');
-  }
-  for (const [title, fields, advanced] of states.get(form).groups) {
+  const description = form.querySelector('#matrix-help');
+  description.textContent = view.notes;
+  description.hidden = !view.notes;
+  for (const { title, controls, advanced, visible, label, summary } of view.groups) {
     const group = form.querySelector('[data-control-group="' + title + '"]');
-    group.hidden = !fields.some(f => f.show(p));
-    if (group.hidden) continue;
-    const label = groupLabel(title, p);
+    group.hidden = !visible;
     group.querySelector('[data-group-label]').textContent = label;
-    if (advanced) {
+    if (advanced && visible) {
       group.querySelector('fieldset').setAttribute('aria-label', label);
-      group.querySelector('.setting-values').textContent = groupSummary(title, p);
+      group.querySelector('.setting-values').textContent = summary;
       group.querySelector('.invalid-setting').textContent = t('controls.fix');
     }
+    for (const { field, text, choices, pinned, helpLabel, placeholder } of controls) {
+      const wrap = group.querySelector('[data-field="' + field.key + '"]');
+      const input = form.elements[field.key];
+      wrap.hidden = !text;
+      if (!field.segmented) input.disabled = !text;
+      if (!text) continue;
+      wrap.querySelector('[data-control-label]').textContent = text.label;
+      if (choices.length) {
+        const nodes = Array.from(field.segmented ? input : input.options);
+        for (const choice of choices) {
+          const node = nodes.find(option => option.value === choice.value);
+          const caption = field.segmented ? node.nextElementSibling : node;
+          if (caption.textContent !== choice.label) caption.textContent = choice.label;
+          node.disabled = choice.disabled;
+          node.title = choice.title;
+        }
+      }
+      const help = wrap.querySelector('.field-help');
+      if (!help) continue;
+      const hint = wrap.querySelector('.hint');
+      hint.textContent = text.hint;
+      help.hidden = pinned;
+      help.setAttribute('aria-label', helpLabel);
+      hint.hidden = !pinned && help.getAttribute('aria-expanded') !== 'true';
+      if (field.nullable) input.placeholder = placeholder;
+    }
   }
-  updateMatrix(form, p);
-  if (p.calculation !== 'legacy') form.elements.lensRecess.min = 0;
-  for (const option of form.elements.oRingCount.options) {
-    option.disabled = option.value !== 'none' && needsRingStop(p);
-    if (option.value === 'none') option.textContent = t(slots(p) ? 'option.clampOnly' : insert ? 'option.noInsertRing' : 'option.noRing');
-    if (option.value === 'two') option.textContent = t(p.shape === 'cone' ? 'option.twoConeRings' : 'option.twoRings');
-  }
-  const flush = form.elements.frontFace.options[0];
-  flush.textContent = t(threaded(p) && !insert ? 'option.threadFace' : p.shape === 'cone' ? 'option.frontFaceFlushCone' : 'option.frontFaceFlush');
-  updateMeasurementGuides(form, p, FIELDS);
+  updateMeasurementGuides(form, p, view.guide);
 }
 export function translateControls(form) {
   translatePreset(form);
-  for (const option of form.querySelectorAll('[data-option-key]')) option.textContent = t(option.dataset.optionKey);
   form.querySelector('#reset-parameters').textContent = t('controls.reset'); form.querySelector('[type="submit"]').textContent = t('controls.update');
   updateControls(form, readControls(form));
 }

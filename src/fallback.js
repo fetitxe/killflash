@@ -1,3 +1,4 @@
+import { planProjection } from './ui/scene.js';
 import { PALETTE } from './palette.js';
 import { t } from './i18n.js';
 export const NS = 'http://www.w3.org/2000/svg';
@@ -13,15 +14,11 @@ export function createFallback(container) {
   container.append(svg);
   let model, options = { body: true, sleeve: true, cartridge: true, retainer: true, separated: false };
   function draw() {
-    if (!model) return; svg.replaceChildren(); const radius = model.stats.diameter / 2, margin = radius * 0.2;
-    const shift = options.separated && model.pieces.length > 1 ? model.stats.diameter * 1.15 : 0;
-    svg.setAttribute('viewBox', `${-radius - margin} ${-radius - margin} ${2 * (radius + margin) + shift * (model.pieces.length - 1)} ${2 * (radius + margin)}`);
-    // In assembly, draw the frontmost part last: the front lip must cover the
-    // cartridge frame in projection, just as it does in the WebGL view.
-    const pieces = options.separated ? model.pieces : [...model.pieces].sort((a, b) => a.bounds.max[2] - b.bounds.max[2]);
-    for (const [index, c] of pieces.entries()) {
-      if (!options[c.id]) continue;
-      const x = index * shift;
+    if (!model) return;
+    const { radius, layers, viewBox } = planProjection(model, options);
+    svg.replaceChildren();
+    svg.setAttribute('viewBox', viewBox);
+    for (const { piece: c, x } of layers) {
       svg.append(svgElement('path', { d: polygonPath(c.plan), transform: `translate(${x} 0)`, 'fill-rule': 'evenodd', fill: c.color, stroke: PALETTE.carbon, 'stroke-width': radius * 0.002 }));
     }
   }

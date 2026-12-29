@@ -99,8 +99,19 @@ export function setupWorkspace(form, panel) {
     if (form.contains(target)) previous = target;
     if (!pressing) enterEditor();
   });
-  const observer = new ResizeObserver(resize);
+  // Pinning the preview and updating the alert height can resize another
+  // observed element. Finish the current delivery before writing layout.
+  let resizeFrame;
+  function scheduleResize() {
+    if (resizeFrame != null) return;
+    resizeFrame = requestAnimationFrame(() => {
+      resizeFrame = null;
+      resize();
+    });
+  }
+  const observer = new ResizeObserver(scheduleResize);
   for (const item of [panel, nav, feedback, form]) observer.observe(item);
-  viewport?.addEventListener('resize', resize);
-  window.addEventListener('resize', resize);
+  viewport?.addEventListener('resize', scheduleResize);
+  window.addEventListener('resize', scheduleResize);
+  resize();
 }

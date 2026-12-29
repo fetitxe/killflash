@@ -110,7 +110,15 @@ export function createInspector(form, focus, onOpen, label) {
   });
 
   setupWorkspace(form, panel);
-  new ResizeObserver(() => { if (!tools.hidden && model) position(); }).observe(plot);
+  // SVG writes must not invalidate the layout being observed in this frame.
+  let plotFrame;
+  new ResizeObserver(() => {
+    if (tools.hidden || !model || plotFrame != null) return;
+    plotFrame = requestAnimationFrame(() => {
+      plotFrame = null;
+      if (!tools.hidden && model) position();
+    });
+  }).observe(plot);
 
   function update(data, sample) {
     setAudit(false);

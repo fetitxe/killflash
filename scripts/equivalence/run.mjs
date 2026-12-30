@@ -5,14 +5,19 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { differences } from './compare.mjs';
 
-const recovery = process.argv.includes('--recovery');
-const library = process.argv.includes('--library');
-const tag = library ? 'v4.1.0' : recovery ? 'v4.0.0' : 'v3.6.0';
+const modes = {
+  comparison: ['v4.2.0', '2346156facadc923abdac1bc016b3a6866383c6a', 'compare'],
+  library: ['v4.1.0', '25c170620f6aa930e85fb4d97389699f17df01a5', 'library'],
+  recovery: ['v4.0.0', '3f101093324a717cd701185fd000c7db6d5defdc', 'recover'],
+  candidate: ['v3.6.0', '1b62b059045e3466c1852680b70a100b36673218', 'candidate'],
+};
+const mode = Object.keys(modes).find(key => process.argv.includes('--' + key)) ?? 'candidate';
+const [tag, pinned, scenario] = modes[mode];
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
 const commit = git('rev-parse', tag + '^{commit}');
-assert.equal(commit, library ? '25c170620f6aa930e85fb4d97389699f17df01a5' : recovery ? '3f101093324a717cd701185fd000c7db6d5defdc' : '1b62b059045e3466c1852680b70a100b36673218', 'Unexpected reference tag');
+assert.equal(commit, pinned, 'Unexpected reference tag');
 const self = process.argv.includes('--self');
-const out = resolve('artifacts/equivalence', library ? 'library' : recovery ? 'recovery' : self ? 'control' : 'candidate');
+const out = resolve('artifacts/equivalence', self ? 'control' : mode);
 mkdirSync(out, { recursive: true });
 const dir = mkdtempSync(out + '/trees-');
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
@@ -23,8 +28,7 @@ save('summary', { ...info, passed: false, state: 'running' });
 
 function run(name) {
   const cwd = dir + '/' + name;
-  const identity = library || recovery ? (name === 'comparison' ? (library ? 'library' : 'recover') : 'candidate')
-    : name === 'comparison' && !self ? 'candidate' : 'reference';
+  const identity = name === 'comparison' && !self ? scenario : mode === 'candidate' ? 'reference' : 'candidate';
   execFileSync(process.execPath, [probe, identity], { cwd, stdio: 'inherit' });
   const result = read(cwd + '/results.json');
   save(name, result);
@@ -50,7 +54,7 @@ try {
   assert.equal(Object.keys(fixed).length, 90);
   for (const [id, signature] of Object.entries(fixed)) assert.equal(expected.models[id]?.signature, signature, id);
   const actual = run('comparison');
-  const changes = differences(expected, actual, { identity: !self && !recovery && !library });
+  const changes = differences(expected, actual, { identity: !self && mode === 'candidate' });
   const reopen = fileURLToPath(new URL('./reopen.mjs', import.meta.url));
   execFileSync(process.execPath, [reopen, copy + '/exchange.json', tag], { cwd: base, stdio: 'inherit' });
   const reopened = read(base + '/reopened.json');

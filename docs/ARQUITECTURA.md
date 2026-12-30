@@ -855,6 +855,32 @@ un búfer de profundidad y una cámara fija. La caché se consulta al acercarse
 cada ficha a la vista. Si Canvas 2D no está disponible, se conservan los
 parámetros. Las copias portátiles omiten imágenes, mallas y revisiones locales.
 
+## Comparador de diseños
+
+`comparison.js` toma una revisión del editor y dos referencias a fichas o al
+modelo vigente. Cada ficha se reconstruye con el generador de la biblioteca.
+Las peticiones son secuenciales y se reutilizan los modelos comunes al par
+anterior. Cambiar la selección cancela el trabajo pendiente. Cambiar la revisión
+del editor cierra el comparador. Solo la apertura explícita de una ficha
+comprobada contra su versión en IndexedDB entra en el historial.
+
+`ui/comparison.js` obtiene los parámetros visibles de `formProjection` y las
+cotas de `sectionDimensions` y de los sólidos finales. Cruza identificadores
+semánticos y unidades independientes del idioma. La diferencia es B − A y el
+cambio relativo es 100 × (B − A) / |A|. Las magnitudes porcentuales usan
+puntos porcentuales. Las filas ausentes no se sustituyen por cero.
+
+`comparison-scene.js` usa una cámara ortográfica para ambos encuadres.
+El origen axial es el máximo Z del conjunto o el plano de `lensDatum`.
+La traslación se aplica a los grupos de presentación. La sección Y = 0 y la
+planta SVG usan los contornos de las mismas piezas. Al salir se liberan
+controles, geometrías, materiales y contexto WebGL.
+
+`comparison-optics.js` usa un trabajador por modelo distinto. Las curvas
+se reutilizan al cambiar solo la incidencia. Una revisión común descarta
+respuestas tardías y evita mezclar mapas de ángulos distintos. El área de
+referencia de cada panal se conserva al pasar de panal a conjunto.
+
 ## Paso geométrico de rayos paralelos
 
 `ui/optics.js` selecciona la superficie visible y las pérdidas que se

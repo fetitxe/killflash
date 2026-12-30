@@ -613,6 +613,39 @@ solo actúan sobre la ficha seleccionada. El historial del editor no revierte
 estas operaciones. Si otra pestaña ha cambiado la biblioteca, revisa la lista
 actualizada antes de guardar.
 
+### Comparar diseños
+
+Guarda al menos un diseño y pulsa **Comparar diseños**. Elige A y B entre
+las fichas guardadas y el modelo validado del editor. Si una medida del editor
+es incorrecta, puedes seguir comparando dos fichas. **⇄** intercambia los lados.
+
+- **Geometría** muestra el conjunto completo a escala común. Gira o amplía
+  ambos a la vez. Alterna entre A y B para ver qué cambia sin mover la cámara.
+  En la superposición, A es oliva y B rojo translúcido. Puedes ocultar piezas
+  de cada lado o pasar a la sección por el eje. El frente coincide por defecto.
+  Si ambos diseños tienen un tramo de acople, puedes hacer coincidir los planos
+  de referencia del visor usados para medir la distancia a la lente.
+- **Dimensiones** separa los parámetros de las cotas calculadas. Activa
+  **Solo diferencias** para destacar lo que cambia. La columna **B − A**
+  conserva las unidades de cada fila. El cambio relativo se divide por el
+  valor absoluto de A y se omite si A vale cero. Un diámetro interior y uno
+  exterior ocupan filas distintas. **No aplica** identifica un dato que no
+  corresponde a ese modelo y **Sin medir** indica que falta una medida opcional.
+- **Paso óptico** aplica la misma incidencia y orientación a ambos diseños.
+  Mueve los controles o pulsa la curva para elegir el ángulo. Alterna entre
+  **Solo panal** y **Conjunto** para localizar la obstrucción adicional del
+  montaje. Los cartuchos están centrados. Cada porcentaje se refiere al área
+  de su propio panal antes de descontar los tabiques. Si cambia el diámetro,
+  mira también los mm². La diferencia entre porcentajes se da en puntos
+  porcentuales. La curva une muestras y los mapas corresponden al ángulo elegido.
+  Cuando dos sombras coinciden, el área común se atribuye solo al primer
+  obstáculo en el orden indicado para cada diseño. Un cero significa que el
+  componente está presente y no se le atribuye pérdida adicional apreciable.
+
+**Volver al editor** conserva el trabajo en curso. **Editar A** o **Editar B**
+abre la selección como cualquier otra ficha. Puedes deshacer la apertura.
+Cambiar la vista o intercambiar los lados no modifica la biblioteca ni los STL.
+
 ### Copias de seguridad
 
 - **Descargar JSON** guarda los parámetros de una ficha en el formato del

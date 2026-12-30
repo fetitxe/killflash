@@ -15,9 +15,9 @@ function text(tag, value) {
   return node;
 }
 
-function map(grid, result, view) {
+export function map(grid, result, view, target = $('opt-map'), radius = grid.radius) {
   const { radius: r } = grid;
-  const span = r * 1.15;
+  const span = radius * 1.15;
   const svg = svgElement('svg', { viewBox: [-span, -span, 2 * span, 2 * span].join(' '),
     role: 'img', 'aria-label': t('opt.map', { area: area(view.clear),
       angle: result.angle, azimuth: result.azimuth }) });
@@ -36,7 +36,7 @@ function map(grid, result, view) {
   const arrow = svgElement('g', { transform: 'rotate(' + -result.azimuth + ') scale(' + r + ')' });
   arrow.append(svgElement('path', { class: 'opt-arrow', d: 'M1.036,-.045 L1.13,0 L1.036,.045 Z' }));
   svg.append(arrow);
-  $('opt-map').replaceChildren(svg);
+  target.replaceChildren(svg);
 }
 
 function graph(samples, result) {

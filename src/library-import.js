@@ -11,22 +11,27 @@ export async function prepareImport(designs, spawn, signal, progress) {
     for (const design of designs) {
       signal.throwIfAborted();
       progress(design.name, changes.length + 1, designs.length);
-      const parameters = validateConfig(design.config).p;
-      const model = await new Promise((resolve, reject) => {
-        const cancel = () => reject(signal.reason);
-        signal.addEventListener('abort', cancel, { once: true });
-        function fail() {
-          signal.removeEventListener('abort', cancel);
-          reject(Object.assign(new Error('invalidModel'), { design: design.name }));
-        }
-        slot.run({ parameters }, result => {
-          signal.removeEventListener('abort', cancel);
-          if (result.ok) resolve(result);
-          else fail();
-        }, fail);
-      });
+      const model = await generateSaved(slot, design, signal);
       changes.push({ design: { ...design, config: serializeConfig(model.parameters) }, thumbnail: thumbnail(model) });
     }
     return changes;
   } finally { slot.dispose(); }
+}
+
+export function generateSaved(slot, design, signal) {
+  signal.throwIfAborted();
+  const parameters = validateConfig(design.config).p;
+  return new Promise((resolve, reject) => {
+    const cancel = () => reject(signal.reason);
+    signal.addEventListener('abort', cancel, { once: true });
+    function fail() {
+      signal.removeEventListener('abort', cancel);
+      reject(Object.assign(new Error('invalidModel'), { design: design.name }));
+    }
+    slot.run({ parameters }, result => {
+      signal.removeEventListener('abort', cancel);
+      if (result.ok) resolve(result);
+      else fail();
+    }, fail);
+  });
 }

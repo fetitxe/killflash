@@ -5,6 +5,7 @@ import { backup, candidates, cleanName, copyName, nameKey, planRestore, readBack
 import { openLibrary, newId } from './library-store.js';
 import { prepareImport } from './library-import.js';
 import { thumbnail } from './thumbnail.js';
+import { compareDesigns } from './comparison.js';
 import { saveFile } from './exports.js';
 
 const label = (key, params) => t('library.' + key, params);
@@ -41,6 +42,7 @@ function panel() {
       </form>
       <p id="library-invalid" hidden>${label('invalid')}</p>
       <div class="library-tools">
+        <button id="library-compare">${t('compare.title')}</button>
         <button id="library-import">${label('import')}</button>
         <input type="file" id="library-file" accept=".json,application/json" hidden>
         <button id="library-backup">${label('backup')}</button>
@@ -100,7 +102,7 @@ function card(d, date, observe, act) {
   return item;
 }
 
-export function createLibrary(session, spawn) {
+export function createLibrary(session, spawn, suspendDownloads) {
   const trigger = document.getElementById('open-library');
   let active, current;
   const model = () => session.model(session.revision);
@@ -114,7 +116,7 @@ export function createLibrary(session, spawn) {
     const name = get('design-name'), save = get('save-design'), update = get('update-design');
     const restore = get('restore-panel'), apply = get('restore-selection'), cancel = get('cancel-restore');
     const date = new Intl.DateTimeFormat(getLanguage(), { dateStyle: 'medium', timeStyle: 'short' });
-    let db, snapshot, busy = false, batch;
+    let db, snapshot, busy = false, batch, comparison;
     const observer = typeof IntersectionObserver === 'function' && new IntersectionObserver(entries => {
       for (const { target, isIntersecting } of entries) if (isIntersecting) {
         observer.unobserve(target);
@@ -144,7 +146,8 @@ export function createLibrary(session, spawn) {
       save.textContent = label(active ? 'saveAs' : 'save');
       update.hidden = !active;
       if (active) update.textContent = label('update', active);
-      get('library-backup').disabled = !snapshot.records.length;
+      comparison?.refresh();
+      get('library-compare').disabled = get('library-backup').disabled = !snapshot.records.length;
     }
     function render() {
       observer?.disconnect();
@@ -180,6 +183,7 @@ export function createLibrary(session, spawn) {
 
     function close() {
       if (!dialog.isConnected) return;
+      comparison?.close();
       batch?.abort();
       observer?.disconnect();
       db?.close();
@@ -188,6 +192,16 @@ export function createLibrary(session, spawn) {
       current = undefined;
       trigger.focus({ preventScroll: true });
     }
+    get('library-compare').onclick = () => {
+      comparison = compareDesigns({
+        session, spawn, records: snapshot.records, back: close,
+        edit: design => act('open', design),
+        closed: () => {
+          comparison = undefined;
+          get('library-compare').focus({ preventScroll: true });
+        },
+      });
+    };
     current = { close, refresh };
     dialog.oncancel = event => { event.preventDefault(); close(); };
     get('library-close').onclick = close;
@@ -246,8 +260,14 @@ export function createLibrary(session, spawn) {
     function act(key, d) {
       return attempt(async () => {
         if (key === 'open') {
-          const file = new Blob([JSON.stringify(d.config)]);
-          await session.importFile(file);
+          const revision = session.revision;
+          const restoreDownloads = suspendDownloads();
+          try {
+            const latest = await db.list();
+            if (!dialog.open || session.revision !== revision) return;
+            if (!latest.records.some(r => r.id === d.id && r.token === d.token)) throw new Error('conflict');
+            await session.importFile(new Blob([JSON.stringify(d.config)]));
+          } finally { restoreDownloads(); }
           if (!dialog.open) return;
           active = { id: d.id, name: d.name, token: d.token };
           close();

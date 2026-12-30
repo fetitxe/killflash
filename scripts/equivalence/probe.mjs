@@ -11,7 +11,8 @@ import { checkPackage, collectEvents } from './interchange.mjs';
 
 const load = name => import(pathToFileURL(resolve('src', name + '.js')));
 const recovering = process.argv[2] === 'recover';
-const library = process.argv[2] === 'library';
+const comparing = process.argv[2] === 'compare';
+const library = comparing || process.argv[2] === 'library';
 const current = library || recovering || process.argv[2] === 'candidate';
 const { AXES, resolveMatrix, matrixDefaults, createDrafts, choiceConflict, componentIds } = await load('matrix');
 const { FIELDS, groupsFor } = await load('controls');
@@ -215,6 +216,17 @@ const wasm = await Module();
 wasm.setup();
 for (const [id, input] of cases) {
   const model = generateAssembly(wasm, input);
+  if (comparing) {
+    const { describeDesign, compareRows } = await load('ui/comparison');
+    const { createTranslator } = await load('i18n');
+    const [es,en] = ['es','en'].map(lang => describeDesign(model, createTranslator(lang)));
+    const rows = compareRows(es, en);
+    assert.ok(rows.length && rows.every(row => !row.changed), id);
+    assert.equal(rows.length, es.length, 'Duplicate metrics for ' + id);
+    assert.equal(rows.find(r => r.id === 'total').value, model.stats.totalLength);
+    assert.equal(rows.find(r => r.id === 'parts').value, model.components.length);
+    assert.equal(rows.find(r => r.id === 'cells').value, model.stats.cells);
+  }
   const audit = createOpticalAudit(wasm, opticalInput(model));
   try {
     const sample = { angle: 9, azimuth: 37 };

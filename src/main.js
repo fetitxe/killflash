@@ -70,7 +70,19 @@ const session = createSession(matrixDefaults(), {
     ready: publishModel, error: reportError, suggestions: assistance.corrections,
   },
 });
-const library = createLibrary(session, spawnGenerator);
+const library = createLibrary(session, spawnGenerator, suspendDownloads);
+
+// A library selection may need an asynchronous version check before import.
+// On conflict, restore only the buttons of the unchanged, validated editor.
+function suspendDownloads() {
+  const revision = session.revision;
+  const enabled = exportButtons.filter(button => !button.disabled);
+  for (const button of enabled) button.disabled = true;
+  return () => {
+    if (closed || session.revision !== revision || !session.model(revision)) return;
+    for (const button of enabled) button.disabled = button.hidden || exportRevisions.get(button) !== revision;
+  };
+}
 const edits = setupHistory(form, session, feedback.focus);
 
 function applyCorrection(error, field, value) {
@@ -267,6 +279,7 @@ form.addEventListener('click', event => {
 });
 function refreshLanguage() {
   if (!form.elements.length) return;
+  library.dispose();
   translateControls(form);
   recovery.translate();
   state.textContent = t(stateKey);

@@ -42,6 +42,11 @@ este navegador. Puedes buscar por nombre, filtrar por montaje y descargar
 una [copia de la biblioteca](docs/GUIA_USUARIO.md#mis-diseños) para restaurarla
 entera o elegir diseños concretos.
 
+En **Mis diseños → Comparar diseños** puedes enfrentar dos fichas o comparar
+una ficha con el modelo del editor. Revisa las piezas a la misma escala,
+las [diferencias de medidas y el paso óptico](docs/GUIA_USUARIO.md#comparar-diseños)
+antes de elegir qué variante editar.
+
 La sujeción por rosca genera un filete helicoidal en el cuerpo rígido,
 macho en un inserto y hembra en una falda. Admite cilindros y conos,
 panal integrado y ambos cartuchos. La probeta conserva el perfil de la rosca
@@ -89,6 +94,7 @@ npm run dev
 | `npm run test:full` | Recorre también las 90 configuraciones desde el formulario, por importación y tras recargar en cada motor. |
 | `npm run test:recovery` | Compara los 90 diseños recuperados con la etiqueta Git `v4.0.0`, incluidos los STL y las probetas. |
 | `npm run test:library` | Exporta y restaura la biblioteca de 90 diseños y compara los resultados con la etiqueta Git `v4.1.0`. |
+| `npm run test:comparison` | Verifica el comparador en ambos idiomas y contrasta los sólidos, archivos y resultados ópticos con `v4.2.0`. |
 | `npm run test:reference` | Compara los STL, el JSON y los resultados ópticos con la referencia versionada. |
 | `npm run test:history` | Compara los STL, el JSON y la óptica de 90 diseños al importar, deshacer y rehacer en la sesión del editor. |
 | `npm run stress` | Repite ediciones, importaciones y cambios de incidencia en Chromium. |
